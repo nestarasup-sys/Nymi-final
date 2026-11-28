@@ -9,9 +9,9 @@ impl Transform{fn key(&self,frame:u32)->Key{Key{frame,x:self.x,y:self.y,rotation
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Bone{pub id:String,pub name:String,pub parent:Option<String>,pub layer:i32,pub rect:[f64;4],pub image:String,pub transform:Transform,pub hidden:bool}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct Pose{pub name:String,pub transforms:BTreeMap<String,Transform>}
+pub struct Pose{pub name:String,pub transforms:BTreeMap<String,Transform>,#[serde(default)] pub bones:Option<Vec<Bone>>,#[serde(default)] pub source:Option<String>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct Model{pub name:String,pub slot:u8,pub bones:Vec<Bone>,pub poses:BTreeMap<u8,Pose>,pub source:Option<String>,pub warnings:Vec<String>}
+pub struct Model{pub name:String,pub slot:u8,pub bones:Vec<Bone>,pub poses:BTreeMap<u8,Pose>,pub source:Option<String>,#[serde(default)] pub source_assets:BTreeMap<String,String>,pub warnings:Vec<String>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Component{pub name:String,pub category:String,pub model:String,pub bone:String,pub image:String,pub rect:[f64;4],pub layer:i32,pub transform:Transform}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
@@ -65,7 +65,8 @@ impl Library{
         if !name_ok(&c.name)||!valid_id(&c.id)||!matches!(c.gender.as_str(),"female"|"male"){return Err(bad("character metadata"));}
         for (v,(a,b)) in c.proportions.iter().zip([(50,150),(60,150),(60,140),(60,140),(60,140),(60,140)]){if *v<a||*v>b{return Err(bad("proportions"));}}
         let pose=c.pose.map(|p|m.poses.get(&p).ok_or_else(||bad("pose missing"))).transpose()?;
-        let ids=m.bones.iter().map(|b|b.id.as_str()).collect::<BTreeSet<_>>();
+        let bones=pose.and_then(|p|p.bones.as_ref()).unwrap_or(&m.bones);
+        let ids=bones.iter().map(|b|b.id.as_str()).collect::<BTreeSet<_>>();
         if c.image_overrides.iter().any(|(id,h)|!ids.contains(id.as_str())||!valid_hash(h))||c.overrides.keys().any(|k|!ids.contains(k.as_str())){return Err(bad("unknown override"));}
         if let Some(motion)=&c.motion{
             if motion.frames==0||motion.frames>MAX_FRAMES{return Err(bad("motion duration"));}
@@ -78,7 +79,7 @@ impl Library{
             let track=format!("t-{}",id);tracks.push(Track{id:track.clone(),name:name.clone(),hidden,locked:false,muted:false});
             parts.push(Part{id,name,parent,track,layer,start:0,end:1,rect,asset:image,mask:None,opacity,keys:vec![t.key(0)]});
         };
-        for b in &m.bones{
+        for b in bones{
             let mut t=pose.and_then(|p|p.transforms.get(&b.id)).unwrap_or(&b.transform).clone();
             if let Some(motion)=&c.motion{if let Some(keys)=motion.channels.get(&b.id){t=sample_motion(keys,frame%motion.frames);}}
             let o=c.overrides.get(&b.id);if let Some(v)=o.and_then(|o|o.transform.as_ref()){t=v.clone();}
@@ -99,11 +100,11 @@ impl Library{
         if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.next_id==0{return Err(bad("library limits"));}
         for (h,m) in &self.models{
             if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
-            if let Some(src)=&m.source{store.asset(src)?;}
+            if let Some(src)=&m.source{store.asset(src)?;}for h in m.source_assets.values(){store.asset(h)?;}
             for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
             let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
             self.resolve(&c,0)?;
-            for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}c.pose=Some(*slot);self.resolve(&c,0)?;}
+            for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}if let Some(src)=&p.source{store.asset(src)?;}if let Some(bones)=&p.bones{if bones.len()>128||bones.iter().any(|b|!m.bones.iter().any(|base|base.id==b.id)){return Err(bad("pose parts"));}for b in bones{store.asset(&b.image)?;}}c.pose=Some(*slot);self.resolve(&c,0)?;}
         }
         for (slot,h) in &self.slots{if !self.models.get(h).is_some_and(|m|m.slot==*slot){return Err(bad("slot index"));}}
         for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
@@ -140,6 +141,12 @@ impl LibraryStore{
     }
 }
 /// Inline legacy FabricatorProject subset; original raw JSON retained, no writes to source.
+fn sidecar(manifest:&Path,rel:&Path)->Result<Vec<u8>>{
+    let root=manifest.parent().ok_or_else(||bad("manifest folder"))?.canonicalize()?;
+    let p=root.join(rel).canonicalize()?;if !p.starts_with(&root){return Err(bad("sidecar escapes source"));}
+    read_bounded(&p,MAX_ASSET)
+}
+/// Model or pose manifest with inline images or legacy parts/*.png sidecars.
 pub fn import_model(path:&Path,store:&Store)->Result<Model>{
     let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
     if v["schemaVersion"]!=1{return Err(bad("Fabricator schemaVersion"));}
@@ -151,12 +158,19 @@ pub fn import_model(path:&Path,store:&Store)->Result<Model>{
     let scale=(800./height).min(1500./width);
     let parts=v["parts"].as_array().ok_or_else(||bad("parts"))?;if parts.len()>128{return Err(bad("model parts"));}
     let order=v["layerOrder"].as_array().map(|a|a.iter().filter_map(Value::as_str).collect::<Vec<_>>()).unwrap_or_default();
+    let mut source_assets=BTreeMap::new();
+    if let Some(file)=v["sourceFile"].as_str().or_else(||v["sourceAssetName"].as_str()){if v["sourceDataUrl"].is_null(){if !file.starts_with("source-")||!file.bytes().all(|x|x.is_ascii_alphanumeric()||matches!(x,b'-'|b'.')){return Err(bad("source filename"));}let b=sidecar(path,Path::new(file))?;source_assets.insert("source-image".into(),store.put(&b)?);}}
     let mut bones=vec![];for(i,p)in parts.iter().enumerate(){
         let id=p["id"].as_str().ok_or_else(||bad("part ID"))?.to_owned();let name=p["name"].as_str().ok_or_else(||bad("part name"))?.to_owned();
         let (x,y,w,h,r)=(number(p,"x")?,number(p,"y")?,number(p,"width")?,number(p,"height")?,number(p,"rotation")?);
-        let url=p["dataUrl"].as_str().ok_or_else(||bad("inline image required; sidecar not yet supported"))?;
-        let (prefix,b64)=url.split_once(',').ok_or_else(||bad("data URL"))?;if !matches!(prefix,"data:image/png;base64"|"data:image/jpeg;base64"|"data:image/webp;base64"){return Err(bad("image type"));}
-        let bytes=base64::engine::general_purpose::STANDARD.decode(b64)?;decode(&bytes)?;let image=store.put(&bytes)?;
+        if !valid_id(&id){return Err(bad("invalid part ID"));}
+        let bytes=if let Some(url)=p["dataUrl"].as_str(){
+            let (prefix,b64)=url.split_once(',').ok_or_else(||bad("data URL"))?;if !matches!(prefix,"data:image/png;base64"|"data:image/jpeg;base64"|"data:image/webp;base64"){return Err(bad("image type"));}
+            base64::engine::general_purpose::STANDARD.decode(b64)?
+        }else{sidecar(path,&PathBuf::from("parts").join(format!("{id}.png")))?};
+        decode(&bytes)?;let image=store.put(&bytes)?;
+        if p["chromaBaseSaved"]==true{let b=sidecar(path,&PathBuf::from("parts").join(format!("{id}.base.png")))?;source_assets.insert(format!("chroma-{id}"),store.put(&b)?);}
+
         let hidden=v["hiddenPartIds"].as_array().is_some_and(|a|a.iter().any(|x|x.as_str()==Some(&id)));
         let layer=order.iter().position(|s|*s==id).unwrap_or(order.len()+i) as i32;
         bones.push(Bone{id,name,parent:None,layer,rect:[-w*scale/2.,-h*scale/2.,w*scale,h*scale],image,transform:Transform{x:960.+(x+w/2.-width/2.)*scale,y:540.+(y+h/2.-height/2.)*scale,rotation:r,..Default::default()},hidden});
@@ -185,7 +199,7 @@ pub fn import_model(path:&Path,store:&Store)->Result<Model>{
     let mut warnings=vec!["Importação parcial: geometria normalizada para preview; campos originais preservados".into()];
     if !parents.is_empty(){warnings.push("Hierarquia de juntas convertida; regras de encaixe fixo, ponte de pele e deformação ainda não validadas".into());}
     if v["maleTorso"].is_object(){warnings.push("Torso masculino ainda não resolvido".into());}
-    Ok(Model{name,slot,bones,poses:BTreeMap::new(),source:Some(store.put(&raw)?),warnings})
+    Ok(Model{name,slot,bones,poses:BTreeMap::new(),source:Some(store.put(&raw)?),source_assets,warnings})
 }
 pub fn demo_model(store:&Store)->Result<Model>{
     let mut bones=vec![];
@@ -199,7 +213,7 @@ pub fn demo_model(store:&Store)->Result<Model>{
         bones.push(Bone{id:id.into(),name:name.into(),parent:parent.map(str::to_owned),layer,rect:if id=="arm"{[-w/2.,0.,w,h]}else{[-w/2.,-h/2.,w,h]},image,transform:Transform{x,y,..Default::default()},hidden:false});
     }
     let mut transforms=BTreeMap::new();transforms.insert("arm".into(),Transform{x:110.,y:-90.,rotation:-65.,..Default::default()});
-    Ok(Model{name:"Modelo sintético".into(),slot:1,bones,poses:BTreeMap::from([(1,Pose{name:"Acenar".into(),transforms})]),source:None,warnings:vec![]})
+    Ok(Model{name:"Modelo sintético".into(),slot:1,bones,poses:BTreeMap::from([(1,Pose{name:"Acenar".into(),transforms,bones:None,source:None})]),source:None,source_assets:BTreeMap::new(),warnings:vec![]})
 }
 pub fn solid(store:&Store,color:[u8;4])->Result<String>{
     let im=image::RgbaImage::from_pixel(8,8,image::Rgba(color));let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;store.put(&b.into_inner())
@@ -224,4 +238,15 @@ pub fn scene_snapshot(l:&Library,id:&str,source:&Store,target:&Store,frame:u32)-
     target.publish(&target.root,"character-source.json",&serde_json::to_vec_pretty(&link)?)?;
     d.duration=300;d.revision=0;d.background=0xfff4eef8;for p in &mut d.parts{p.end=300;}
     d.validate()?;Ok(d)
+}
+
+pub fn import_pose(path:&Path,store:&Store,model:&mut Model)->Result<u8>{
+    let v:Value=serde_json::from_slice(&read_bounded(path,MAX_ASSET)?)?;
+    if v["sourceModelSlot"].as_u64()!=Some(u64::from(model.slot)){return Err(bad("pose source slot differs"));}
+    let imported=import_model(path,store)?;let slot=imported.slot;
+    if !(1..=12).contains(&slot)||imported.bones.iter().any(|b|!model.bones.iter().any(|m|m.id==b.id)){return Err(bad("pose IDs/slot incompatible"));}
+    for (id,h) in imported.source_assets{model.source_assets.insert(format!("pose-{slot}-{id}"),h);}
+    model.poses.insert(slot,Pose{name:imported.name,transforms:BTreeMap::new(),bones:Some(imported.bones),source:imported.source});
+    model.warnings.push("Pose importada como snapshot de partes; continuidade de roupas e juntas ainda requer oracle".into());
+    Ok(slot)
 }

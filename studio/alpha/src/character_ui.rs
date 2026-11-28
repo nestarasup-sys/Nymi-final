@@ -148,11 +148,11 @@ impl CharacterUi{
         }
     }
     fn fabricator(&mut self,ctx:&egui::Context){
-        egui::TopBottomPanel::top("fabricator-tabs").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}});});
-        egui::SidePanel::left("fabricator-model").exact_width(218.).show(ctx,|ui|{
+        egui::SidePanel::left("fabricator-model").exact_width(238.).show(ctx,|ui|{
+            ui.heading("Fabricador Dev");for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}ui.separator();
             ui.heading("Modelos Dev");ui.add(egui::DragValue::new(&mut self.model_slot).range(1..=10).prefix("Slot "));
             if ui.button("Modelo sintético").clicked(){self.demo();}
-            if ui.button("Importar JSON com imagens").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{l.publish_model(import_model(&p,s)?)?;Ok(())});}}
+            if ui.button("Importar project.json / JSON com imagens").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{l.publish_model(import_model(&p,s)?)?;Ok(())});}}
             for(slot,h)in &self.library.slots{if let Some(m)=self.library.models.get(h){ui.selectable_value(&mut self.model_slot,*slot,format!("{slot:02} • {}",m.name));}}
             ui.label("Publicações criam novas revisões; personagens existentes mantêm sua fonte.");
         });
@@ -164,8 +164,9 @@ impl CharacterUi{
             let b=m.bones[self.bone].clone();let mut t=if self.fab==1{m.poses.get(&self.pose_slot).and_then(|p|p.transforms.get(&b.id)).cloned().unwrap_or_else(||b.transform.clone())}else{b.transform.clone()};
             match self.fab{
                 0|11=>{ui.text_edit_singleline(&mut m.name);ui.add(egui::DragValue::new(&mut t.x).prefix("X "));ui.add(egui::DragValue::new(&mut t.y).prefix("Y "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação "));m.bones[self.bone].transform=t;if ui.button("Publicar revisão").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
-                1=>{ui.add(egui::DragValue::new(&mut self.pose_slot).range(1..=12).prefix("Pose "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação da parte "));
-                    let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default()});p.transforms.insert(b.id,t);if ui.button("Publicar pose").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
+                1=>{if ui.button("Importar pose.json").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut candidate=m.clone();self.commit(|l,s|{import_pose(&path,s,&mut candidate)?;l.publish_model(candidate)?;Ok(())});self.draft=None;}}
+                    ui.add(egui::DragValue::new(&mut self.pose_slot).range(1..=12).prefix("Pose "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação da parte "));
+                    let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default(),bones:None,source:None});p.transforms.insert(b.id,t);if ui.button("Publicar pose").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
                 2|3|4|7|8=>{ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
                     egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
                     ui.add(egui::DragValue::new(&mut self.component_x).prefix("X "));ui.add(egui::DragValue::new(&mut self.component_y).prefix("Y "));ui.add(egui::DragValue::new(&mut self.component_w).range(1.0..=4096.0).prefix("Largura "));ui.add(egui::DragValue::new(&mut self.component_h).range(1.0..=4096.0).prefix("Altura "));

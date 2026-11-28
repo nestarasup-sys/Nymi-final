@@ -62,3 +62,15 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     let im=image::RgbaImage::from_pixel(2048,1024,image::Rgba([20u8,30,40,255]));let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png).unwrap();d.parts[0].asset=s.put(&b.into_inner()).unwrap();
     let mut scene=scene::Scene::load(&d,&s).unwrap();assert!(scene.plan.pixels.len()<3_000_000);let mut pixels=vec![0;1920*1080];scene.render(&d,0,&mut pixels).unwrap();assert_eq!(pixels[0].to_le_bytes(),[20,30,40,255]);
 }
+
+#[test]fn real_shape_sidecars_and_pose_snapshot(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.join("new")).unwrap();let old=t.0.join("old");fs::create_dir_all(old.join("parts")).unwrap();
+    let png=s.assets.asset(&solid(&s.assets,[10,20,30,255]).unwrap()).unwrap();fs::write(old.join("parts/body.png"),&png).unwrap();fs::write(old.join("source-a.png"),&png).unwrap();
+    let part=serde_json::json!({"id":"body","name":"Corpo","x":20,"y":20,"width":60,"height":60,"rotation":0});
+    let model=serde_json::json!({"schemaVersion":1,"slot":1,"name":"Original","width":100,"height":100,"sourceFile":"source-a.png","parts":[part.clone()],"joints":[],"layerOrder":["body"]});
+    let raw=serde_json::to_vec(&model).unwrap();fs::write(old.join("project.json"),&raw).unwrap();let mut m=import_model(&old.join("project.json"),&s.assets).unwrap();assert_eq!(m.source_assets["source-image"],hash(&png));
+    let mut p=part;p["x"]=serde_json::json!(25);p["rotation"]=serde_json::json!(15);
+    let pose=serde_json::json!({"schemaVersion":1,"slot":2,"sourceModelSlot":1,"name":"Pose","width":100,"height":100,"parts":[p],"joints":[],"layerOrder":["body"]});
+    fs::write(old.join("pose.json"),serde_json::to_vec(&pose).unwrap()).unwrap();import_pose(&old.join("pose.json"),&s.assets,&mut m).unwrap();let mut l=Library::default();let h=l.publish_model(m).unwrap();let a=l.create("A".into(),h,"female".into()).unwrap();l.edit(&a,0,|c|c.pose=Some(2)).unwrap();assert_eq!(l.resolve(&l.characters[&a],0).unwrap().parts[0].keys[0].rotation,15.);assert_eq!(fs::read(old.join("project.json")).unwrap(),raw);
+    l.validate(&s.assets).unwrap();
+}

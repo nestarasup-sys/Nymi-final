@@ -1,0 +1,54 @@
+name: Legacy synthetic visual references
+on:
+  push:
+    paths: ['.github/workflows/legacy-visual.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Extract isolated snapshot
+        shell: pwsh
+        run: python tools/prepare_reference.py --output "$env:RUNNER_TEMP/legacy"
+      - name: Install locked dependencies and compile Electron bundles
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP/legacy"
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & node node_modules/electron-vite/bin/electron-vite.js build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path out/main/main.js)) { throw 'main bundle missing' }
+      - name: Install runtime and SQLite binding explicitly
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP/legacy"
+          node scripts/install-electron.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Synthetic complete character visual capture in original Electron
+        shell: pwsh
+        run: |
+          Set-Location "$env:RUNNER_TEMP/legacy"
+          node scripts/fabricator/capture-real-ui.cjs --synthetic-complete
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: legacy-visual-reference-synthetic
+          path: |
+            ${{ runner.temp }}/legacy/out/dev-ai/runs/*/sandbox/fabricator-real-ui-captures/*.png
+            ${{ runner.temp }}/legacy/out/dev-ai/runs/*/sandbox/fabricator-real-ui-captures/manifest.json
+            ${{ runner.temp }}/legacy/out/dev-ai/runs/*/sandbox/fabricator-real-ui-captures/workspace-manifest.json
+          if-no-files-found: warn
