@@ -1,4 +1,4 @@
-import hashlib,json,os,shutil,subprocess,sys,tempfile,unittest
+import hashlib,json,os,shutil,subprocess,sys,tempfile,unittest,threading
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'contracts'),str(ROOT/'fixtures')]
@@ -32,6 +32,19 @@ class MediaTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):export(plan,renderer,source,voice,p/'cancelled.mp4',cancel=cancel)
             self.assertFalse((p/'cancelled.mp4').exists())
             cancel.unlink()
+            if os.name=='posix':
+                slow=p/'slow-renderer'
+                slow.write_text('#!/usr/bin/env python3\nimport time\ntime.sleep(15)\n',encoding='utf-8')
+                slow.chmod(0o700)
+                timer=threading.Timer(.15,cancel.touch);timer.start()
+                try:
+                    with self.assertRaisesRegex(RuntimeError,'cancelled'):
+                        export(plan,slow,source,voice,p/'mid-cancel.mp4',cancel=cancel)
+                finally:
+                    timer.cancel();timer.join()
+                self.assertFalse((p/'mid-cancel.mp4').exists())
+                cancel.unlink()
+                result['inflight_cancel_passed']=True
             with self.assertRaises(RuntimeError):export(plan,renderer,p/'missing.mkv',voice,p/'invalid.mp4')
             self.assertFalse((p/'invalid.mp4').exists())
             other=export(plan,renderer,source,voice,p/'second.mp4',start=12)

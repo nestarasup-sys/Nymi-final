@@ -48,3 +48,25 @@ jobs:
             studio/rust/target/release/nymi-studio-lab
             studio/rust/Cargo.lock
             demo/rig.nmp
+  windows-build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path demo
+          python fixtures/generate_rig.py demo/rig.json
+          python contracts/rig_plan.py demo/rig.json demo/rig.nmp
+          cargo build --release --manifest-path studio/rust/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-studio-lab-windows
+          path: |
+            studio/rust/target/release/nymi-studio-lab.exe
+            demo/rig.nmp
+            studio/rust/Cargo.lock
