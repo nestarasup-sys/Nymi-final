@@ -36,3 +36,5 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     assert!(e.edit("part-1",|p|p.end=0).is_err());assert_eq!(e.doc,d);
     fs::write(s.root.join("assets").join(&d.parts[0].asset),b"bad").unwrap();assert!(s.save(&d).is_err());
 }
+
+#[test]fn rejects_stale_generation(){let t=Temp::new();let s=Store::new(t.0.join("project")).unwrap();let d=demo(&s).unwrap();s.save(&d).unwrap();let mut e=Editor::new(d.clone()).unwrap();e.edit("part-1",|p|p.opacity=100).unwrap();s.save(&e.doc).unwrap();assert!(s.save(&d).is_err());let mut conflicting=e.doc.clone();conflicting.parts[1].opacity=99;assert!(s.save(&conflicting).is_err());}

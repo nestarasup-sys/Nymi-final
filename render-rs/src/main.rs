@@ -2,8 +2,8 @@
 use nymi_render_lab::{Plan, MAX_PLAN_BYTES, write_words, words_bytes};
 use std::{error::Error, fs::File, io::{self, BufReader, BufWriter, Write}};
 #[cfg(feature="gpu")] mod gpu;
-#[cfg(feature="gpu")] mod adapter;
-#[cfg(feature="gpu")] mod rig_gpu;
+#[cfg(feature="gpu")] use nymi_render_lab::adapter;
+#[cfg(feature="gpu")] use nymi_render_lab::rig_gpu;
 
 fn main() -> Result<(),Box<dyn Error>> {
     let args:Vec<_>=std::env::args_os().collect();

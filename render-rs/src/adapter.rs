@@ -1,6 +1,6 @@
 //! Explicit backend and discrete RX7600 selection. No silent software/iGPU fallback.
 use std::error::Error;
-use nymi_render_lab::target::is_target_adapter;
+use crate::target::is_target_adapter;
 pub fn select()->Result<wgpu::Adapter,Box<dyn Error>>{
     if !cfg!(target_os="windows"){return Err("GPU qualification targets Windows only".into());}
     let backend=match std::env::var("NYMI_GPU_BACKEND").as_deref(){

@@ -18,7 +18,7 @@ jobs:
         run: |
           cargo test --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo build --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo build --release --features gpu --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Create persistent 6000-frame project and seek
         shell: pwsh

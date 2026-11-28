@@ -73,10 +73,25 @@ impl Store{
     pub fn put(&self,b:&[u8])->Result<String>{if b.len() as u64>MAX_ASSET{return Err(bad("asset limit"));}let h=hash(b);self.publish(&self.root.join("assets"),&h,b)?;Ok(h)}
     pub fn asset(&self,h:&str)->Result<Vec<u8>>{if !valid_hash(h){return Err(bad("invalid hash path"));}let b=read_bounded(&self.root.join("assets").join(h),MAX_ASSET)?;if hash(&b)!=h{return Err(bad("asset integrity"));}Ok(b)}
     pub fn save(&self,d:&Document)->Result<PathBuf>{
-        d.validate()?;for p in &d.parts{self.asset(&p.asset)?;if let Some(m)=&p.mask{self.asset(m)?;}}
-        if let Some(h)=&d.legacy_source{self.asset(h)?;}
-        let b=serde_json::to_vec(d)?;if b.len() as u64>MAX_JSON{return Err(bad("document size"));}
+        d.validate()?;
+        // Exclusive short publication lock; stale lock after crash must be explicitly resolved.
+        let lock=self.root.join(".publish.lock");
+        let _file=OpenOptions::new().write(true).create_new(true).open(&lock).map_err(|_|bad("project publication locked; inspect before removing stale lock"))?;
+        struct Guard(PathBuf);impl Drop for Guard{fn drop(&mut self){let _=fs::remove_file(&self.0);}}
+        // Windows must close the handle before removing the lock.
+        drop(_file);let _guard=Guard(lock);
+        let dir=self.root.join("revisions");
+        let b=serde_json::to_vec(d)?;
         let name=format!("{:020}-{}.json",d.revision,hash(&b));
+        for item in fs::read_dir(&dir)?{
+            let item=item?;let n=item.file_name();let n=n.to_string_lossy();
+            if n.ends_with(".json"){
+                if let Some(rev)=n.get(..20).and_then(|v|v.parse::<u64>().ok()){if rev>d.revision||(rev==d.revision&&n!=name){return Err(bad("stale or conflicting project revision"));}}
+            }
+        }
+        for p in &d.parts{self.asset(&p.asset)?;if let Some(m)=&p.mask{self.asset(m)?;}}
+        if let Some(h)=&d.legacy_source{self.asset(h)?;}
+        if b.len() as u64>MAX_JSON{return Err(bad("document size"));}
         self.publish(&self.root.join("revisions"),&name,&b)?;
         Ok(self.root.join("revisions").join(name))
     }

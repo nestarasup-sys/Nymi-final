@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 pub mod rig;
 pub mod target;
+#[cfg(feature="gpu")] pub mod adapter;
+#[cfg(feature="gpu")] pub mod rig_gpu;
 pub mod revision;
 use std::io::{self, Read};
 

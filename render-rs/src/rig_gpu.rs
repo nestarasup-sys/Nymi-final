@@ -1,5 +1,5 @@
 //! Affine compute path for the same NMP2 draw commands. Correctness first.
-use nymi_render_lab::{rig::{RigPlan,Command},words_bytes};
+use crate::{rig::{RigPlan,Command},words_bytes};
 use std::{error::Error,io::Write,sync::mpsc};
 use wgpu::util::DeviceExt;
 pub struct Renderer {
@@ -51,6 +51,13 @@ impl Renderer{
     }
     pub fn write_frame(&self,p:&RigPlan,index:usize,out:&mut impl Write)->Result<(),Box<dyn Error>>{
         let f=p.frames.get(index).ok_or("frame index")?;
+        if f.len()>256{return Err("command budget".into());}
+        if u64::from(p.width)*u64::from(p.height)*4!=self.size{return Err("canvas changed; rebuild GPU resources".into());}
+        for c in f{
+            for (a,b,t) in [(c.inverse[0],c.inverse[1],c.inverse[4]),(c.inverse[2],c.inverse[3],c.inverse[5])]{
+                if i64::from(a).abs()*i64::from(p.width)+i64::from(b).abs()*i64::from(p.height)+i64::from(t).abs()>i64::from(i32::MAX){return Err("GPU fixed point range exceeded".into());}
+            }
+        }
         self.queue.write_buffer(&self.params,0,&words_bytes(&[p.width,p.height,p.atlas_width,p.atlas_height,p.background]));
         let cmds:Vec<_>=f.iter().flat_map(command_words).collect();
         if !cmds.is_empty(){self.queue.write_buffer(&self.cmds,0,&words_bytes(&cmds));}
