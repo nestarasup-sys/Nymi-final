@@ -22,3 +22,7 @@ Autorizado pelo usuário. Implementações nas cinco frentes; encerramento desta
 
 ## Continuidade
 Matriz 79 itens: 45 parciais / 34 não implementados / 0 validados integralmente. Inventário granular incompleto. [Formato](character-format.md), [visual](visual/README.md), [plano 05](cycle-05-proposed.md). Corrigir falhas dos runs recentes antes de promover pacote mais novo. Fechar gates 04 antes de declarar concluído, não supor que 05 está aprovado. 
+
+### Atualização de evidência
+- 2fa4dc2b, 4d3bd21c e 87507824: ambos jobs product e alpha aprovados. [Run 46097829566](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097829566): 2 testes de cabelo + 9 de personagens + 9 de documento = 20, todos passaram; GPU build e GUI smoke aprovados. [Pacote Alpha 02 testado mais recente nesta consulta](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097829566/artifacts/15244700422), revisão 87507824. Não inclui mesh UI/presets faciais e últimas operações de modelo.
+- [Run 46097901824](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097901824), 983befe4: job product aprovado, 2+10+9=21 testes; GUI ainda em execução. ee14616c ainda em execução. Não promover pacote final sem ambos jobs aprovados.

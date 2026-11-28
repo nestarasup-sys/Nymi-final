@@ -17,3 +17,7 @@ Autor exige fidelidade máxima às interfaces originais e preservação de todas
 
 ## Ciclo 04 — rodada implementada, gates abertos
 [Relatório](cycle-04.md) · [formato](character-format.md) · [matriz](parity/matrix.json) · [Alpha 02](../studio/alpha/README.md). 9+9 testes verificados no produto 4d3bd21c; GUI smoke aprovado aabebea8; 12 capturas legado geradas. Revisão ee14616c e runs posteriores a verificar; não concluir equivalência ou hardware físico. Substitui a espera de aprovação 04 acima (histórico): usuário autorizou e cinco frentes receberam implementação. Próximo: [cinco passos fechamento 04/05](cycle-05-proposed.md), aguardando aprovação.
+
+### Atualização de evidência
+- 2fa4dc2b, 4d3bd21c e 87507824: ambos jobs product e alpha aprovados. [Run 46097829566](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097829566): 2 testes de cabelo + 9 de personagens + 9 de documento = 20, todos passaram; GPU build e GUI smoke aprovados. [Pacote Alpha 02 testado mais recente nesta consulta](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097829566/artifacts/15244700422), revisão 87507824. Não inclui mesh UI/presets faciais e últimas operações de modelo.
+- [Run 46097901824](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097901824), 983befe4: job product aprovado, 2+10+9=21 testes; GUI ainda em execução. ee14616c ainda em execução. Não promover pacote final sem ambos jobs aprovados.
