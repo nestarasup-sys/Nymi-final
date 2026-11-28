@@ -10,6 +10,8 @@ pub mod hair_motion;
 pub mod ecosystem;
 pub mod wardrobe_grid;
 pub mod media_probe;
+pub mod audiovisual;
+pub mod export;
 pub const FPS:u32=30;
 pub const SAMPLES_PER_FRAME:u64=1600;
 pub const MAX_FRAMES:u32=1_000_000;
