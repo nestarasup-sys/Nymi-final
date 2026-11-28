@@ -10,7 +10,7 @@ pub enum Backend{Cpu,Dx12}
 #[derive(Clone,Debug,Serialize,Deserialize)]
 pub struct Options{pub first:u32,pub end:u32,pub fps:u32,pub codec:Codec,pub backend:Backend}
 #[derive(Clone,Debug,Serialize,Deserialize)]
-pub struct Report{pub version:u32,pub options:Options,pub revision:u64,pub frames:u32,pub audio_samples:u64,pub wall_ms:u64,pub render_ms:u64,pub write_ms:u64,pub reused_frames:u32,pub base_renders:u32,pub output_bytes:u64,pub output_sha256:String,pub codec:String,pub width:u32,pub height:u32}
+pub struct Report{pub version:u32,pub options:Options,pub revision:u64,pub frames:u32,pub audio_samples:u64,pub wall_ms:u64,pub render_ms:u64,pub write_ms:u64,pub reused_frames:u32,pub base_renders:u32,pub output_bytes:u64,pub output_sha256:String,pub codec:String,pub width:u32,pub height:u32,#[serde(default)]pub dxgi_local_peak_bytes:Option<u64>,#[serde(default)]pub dxgi_local_min_budget_bytes:Option<u64>,#[serde(default)]pub dxgi_samples:u32}
 fn cancelled(c:&AtomicBool)->Result<()>{if c.load(Ordering::Relaxed){Err(bad("export cancelled"))}else{Ok(())}}
 fn cmd(exe:&Path)->Command{let mut c=Command::new(exe);#[cfg(windows)]{use std::os::windows::process::CommandExt;c.creation_flags(0x08000000);}c}
 fn kill(c:&mut Child){let _=c.kill();let _=c.wait();}
@@ -105,22 +105,26 @@ fn check_output(probe:&Path,path:&Path,count:u32,fps:u32,samples:u64,cancel:&Ato
 }
 /// Publication occurs only after verified MP4; caller must use a new destination.
 pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBool,mut progress:impl FnMut(u32,u32))->Result<Report>{
+    let start=Instant::now();
+    if o.backend==Backend::Dx12&&std::env::var("NYMI_GPU_BACKEND").is_ok_and(|v|v!="dx12"){return Err(bad("DX12 export requires NYMI_GPU_BACKEND=dx12 or unset"));}
     d.validate()?;if !d.unsupported.is_empty(){return Err(bad(&format!("unsupported document: {}",d.unsupported.join("; "))));}
     if o.end>d.duration||dest.extension().and_then(|s|s.to_str()).map(str::to_ascii_lowercase).as_deref()!=Some("mp4")||dest.exists(){return Err(bad("new MP4 destination and valid range required"));}
     let count=av::output_count(o.first,o.end,o.fps)?;let samples=av::audio_samples(count,o.fps)?;let plan=Plan::from_doc(d,s)?;plan.verify_media_cancelable(s,cancel)?;cancelled(cancel)?;
     let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));let mut i=0;
     let stage=loop{let p=parent.join(format!(".nymi-export-{}-{i}",std::process::id()));match fs::create_dir(&p){Ok(())=>break p,Err(e)if e.kind()==io::ErrorKind::AlreadyExists=>i+=1,Err(e)=>return Err(e.into())}};
     struct Cleanup(PathBuf);impl Drop for Cleanup{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}let _clean=Cleanup(stage.clone());let tmp=stage.join("candidate.mp4");
-    let start=Instant::now();let mut scene=scene::Scene::load(d,s)?;let mut pixels=vec![0u32;(WIDTH*HEIGHT)as usize];let mut overlay=Overlay::new();
+    let mut scene=scene::Scene::load(d,s)?;let mut pixels=vec![0u32;(WIDTH*HEIGHT)as usize];let mut overlay=Overlay::new();
     #[cfg(feature="gpu")]let gpu=if o.backend==Backend::Dx12{scene.evaluate(d,o.first)?;Some(pollster::block_on(nymi_render_lab::rig_gpu::Renderer::new(&scene.plan)).map_err(|e|bad(&e.to_string()))?)}else{None};
     #[cfg(not(feature="gpu"))]if o.backend==Backend::Dx12{return Err(bad("DX12 feature unavailable"));}
     let a=encode_args(exe,s,&plan,&o,count,samples,&tmp,cancel)?;let mut encoder=Encoder::new(exe,a)?;let mut decoder:Option<(usize,Decoder)>=None;let mut render_ms=0u64;let mut write_ms=0u64;let mut reused_frames=0;let mut base_renders=0;
+    let mut dxgi_local_peak_bytes:Option<u64>=None;let mut dxgi_local_min_budget_bytes:Option<u64>=None;let mut dxgi_samples=0u32;
+    #[cfg(feature="gpu")]let mut gpu_bytes=Vec::with_capacity(if o.backend==Backend::Dx12{FRAME_BYTES}else{0});
     let mut base=vec![0u32;(WIDTH*HEIGHT)as usize];let mut previous:Option<(u32,Vec<nymi_render_lab::rig::Command>)>=None;let mut final_cache:Option<(Vec<usize>,Arc<Vec<u8>>)>=None;
     for i in 0..count{cancelled(cancel)?;let f=av::source_frame(o.first,i,o.fps)?;let before=Instant::now();
         scene.evaluate(d,f)?;
         let changed=previous.as_ref().is_none_or(|(bg,cmds)|*bg!=scene.plan.background||cmds!=&scene.plan.frames[0]);
         if changed{
-            #[cfg(feature="gpu")]if let Some(gpu)=&gpu{let mut b=Vec::with_capacity(FRAME_BYTES);gpu.write_frame(&scene.plan,0,&mut b).map_err(|e|bad(&e.to_string()))?;for(p,v)in base.iter_mut().zip(b.chunks_exact(4)){*p=u32::from_le_bytes(v.try_into().unwrap());}}else{scene.plan.render(0,&mut base)?;}
+            #[cfg(feature="gpu")]if let Some(gpu)=&gpu{gpu_bytes.clear();gpu.write_frame(&scene.plan,0,&mut gpu_bytes).map_err(|e|bad(&e.to_string()))?;for(p,v)in base.iter_mut().zip(gpu_bytes.chunks_exact(4)){*p=u32::from_le_bytes(v.try_into().unwrap());}}else{scene.plan.render(0,&mut base)?;}
             #[cfg(not(feature="gpu"))]scene.plan.render(0,&mut base)?;
             previous=Some((scene.plan.background,scene.plan.frames[0].clone()));final_cache=None;base_renders+=1;
         }
@@ -136,9 +140,15 @@ pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBoo
         };
         render_ms+=before.elapsed().as_millis()as u64;
         let before=Instant::now();encoder.send(b,cancel)?;write_ms+=before.elapsed().as_millis()as u64;progress(i+1,count);
+        // In-process DXGI observation, not the FFmpeg child's GPU memory.
+        #[cfg(feature="gpu")]
+        if i==0||i%300==0||i+1==count{if let Ok(v)=nymi_platform_win::rx7600_budget(){
+            dxgi_local_peak_bytes=Some(dxgi_local_peak_bytes.map_or(v.usage,|n|n.max(v.usage)));
+            dxgi_local_min_budget_bytes=Some(dxgi_local_min_budget_bytes.map_or(v.budget,|n|n.min(v.budget)));dxgi_samples+=1;
+        }}
     }
     drop(decoder);encoder.finish(cancel)?;drop(encoder);cancelled(cancel)?;
     check_output(&exe.with_file_name("ffprobe.exe"),&tmp,count,o.fps,samples,cancel)?;cancelled(cancel)?;
     let(size,sha)=av::digest_file_cancelable(&tmp,cancel)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;cancelled(cancel)?;fs::hard_link(&tmp,dest)?;
-    Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,reused_frames,base_renders,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT})
+    Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,reused_frames,base_renders,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT,dxgi_local_peak_bytes,dxgi_local_min_budget_bytes,dxgi_samples})
 }

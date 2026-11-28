@@ -77,7 +77,7 @@
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "Torso grids 3x3/4x3 segmented; complete articulated garments pending.",
       "cycle05_report": "docs/cycle-05.md",
-      "cycle07_evidence": "Wardrobe preflight rejects invalid bindings before mutation; glue/cut/pairs/bridge remain open.",
+      "cycle07_evidence": "Wardrobe preflight rejects invalid bindings before mutation; glue/cut/pairs/bridge remain open. Manual edit/copy/cut/reorder of bound pieces, immutable revision, test added; glue, pairing metadata and automatic joint bridges absent.",
       "cycle07_report": "docs/cycle-07.md"
     },
     {
@@ -164,7 +164,9 @@
       "cycle04_evidence": "Fixed-step solver and isolated mesh preview; full composition/authoring pending.",
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "CPU mesh raster reused for preview and static persisted scene snapshots; full continuous animation/export pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": " Small hair temporal bake through Scene evaluator, no complete legacy authoring.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "FAB-012",
@@ -216,7 +218,9 @@
       "gate": "adjustments survive save and pose changes",
       "cycle": 4,
       "cycle04_evidence": "Wardrobe sets fitted by pose; full adjustments pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": " Revision selection preserves character appearance until explicitly applied.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CUS-003",
@@ -521,7 +525,7 @@
       "cycle": 6,
       "cycle06_evidence": "Bounded queue, cancel after 2 frames tested, progress/report; hardware backend pending.",
       "cycle06_report": "docs/cycle-06.md",
-      "cycle07_evidence": "Cancellation propagated through ffprobe and before publication; stronger cancellation smoke and subprocess regression, CI pending.",
+      "cycle07_evidence": "Cancellation propagated through ffprobe and before publication; stronger cancellation smoke and subprocess regression, CI pending. Hash verification now cancelable; exact cancellation boundary remains commit point.",
       "cycle07_report": "docs/cycle-07.md"
     },
     {
@@ -626,7 +630,9 @@
       "gate": "backup/restore/recovery, no automatic backup removal",
       "cycle": 7,
       "cycle06_evidence": "Verified SHA256 backup/restore into new directory for current data root; product tests in 46099883413; external projects excluded.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": " CLI backup for explicitly chosen external project root, rejects project publication lock; no automatic multi-root backup.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "LOG-003",
@@ -682,7 +688,9 @@
       "cycle05_evidence": "Independent workspace generations, guarded navigation, integrity checks; complete backup/migration pending.",
       "cycle05_report": "docs/cycle-05.md",
       "cycle06_evidence": "Media CAS and verified backup, corruption test; migration and power-loss gates open.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": " Recovery verifies actual media digests and falls back to previous valid generation; regression added.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "DATA-004",
@@ -744,7 +752,9 @@
       "cycle04_evidence": "Isolated mesh and solver; not integrated in scene/export.",
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "Shared mesh raster: synthetic preview/persisted snapshot pixel equality tested; continuous animation export pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": " Optional periodic asset-cycle bake of shared warp, bounded atlas; preview/seek regression, CI pending. Larger hair/legacy fidelity not established.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "MEDIA-001",
@@ -759,7 +769,7 @@
       "cycle05_report": "docs/cycle-05.md",
       "cycle06_evidence": "Immutable local video, decoding/trim/mix AAC and preview video seeking; export tested, continuous playback and overlap pending.",
       "cycle06_report": "docs/cycle-06.md",
-      "cycle07_evidence": "Physical qualification script repeats cases with rotating order, verifies report and file hashes; physical evidence pending.",
+      "cycle07_evidence": "Physical qualification script repeats cases with rotating order, verifies report and file hashes; physical evidence pending. 200s synthetic fixture with real video/audio, captions, face and hair; long CI and physical qualification pending; sampled group RAM and DXGI diagnostics.",
       "cycle07_report": "docs/cycle-07.md"
     },
     {

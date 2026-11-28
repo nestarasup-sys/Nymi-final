@@ -37,3 +37,6 @@ Autor exige fidelidade máxima às interfaces originais e preservação de todas
 
 ## Ciclo 07 — implementação incremental (branch de revisão)
 Autorizado pelo pedido de continuidade. [Relatório](cycle-07.md). Duplicação independente de personagem, preflight de vestuário, cancelamento de probes de exportação, regressões temporais e roteiro de qualificação física repetida. CI e hardware físico ainda não verificados nesta rodada; não promover Alpha 05. Matriz mantém estados anteriores. [Próximos cinco passos](cycle-08-proposed.md), sujeitos a aprovação e fechamento dos gates 07.
+
+### Continuidade do 07
+468cc5da aprovado no CI Windows e export curto. 63b74540 e 77ab861d adicionam autoria de conjuntos, recuperação com digest e cabelo temporal limitado; CI longo preparado. Não promover Alpha 05 antes da revisão atual e gates de aceitação. [Relatório atualizado](cycle-07.md).

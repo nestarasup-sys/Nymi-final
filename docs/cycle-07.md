@@ -19,3 +19,10 @@ A duplicação não copia fichas, roteiros ou instâncias de cena: novo ID é in
 ## Retomada
 
 Revisar PR, confirmar CI da revisão exata, corrigir falhas, comparar capturas e concluir as lacunas acima. O [Ciclo 08 proposto](cycle-08-proposed.md) não está aprovado nem iniciado. Não publicar Alpha 05 com base somente no código.
+
+## Segunda rodada — continuidade autorizada
+- Revisão 468cc5da: [ecosystem Windows](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46100912422), [export curto](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46100912395), mídia e referência aprovados. Não qualifica hardware físico.
+- 63b74540: Fabricador permite editar vínculo/centro/escala/rotação, copiar para âncora explícita, cortar horizontalmente sem sobrescrever asset (rotação relativa zero), ordenar na mesma camada e publicar revisão imutável. Guardas de rascunho. Recovery verifica digest de mídia; backup rejeita lock de publicação na raiz, CLI seleciona projeto externo; hash cancelável. Novos testes.
+- 77ab861d: sequência cíclica CAS de 120 frames do warp compartilhado, pequena e limitada por orçamento de atlas; Studio guarda snapshot e materializa ciclo para Scene CPU/DX12. Fixture sintético 200s/6000 frames com cabelo, face, legendas e mídia real. Regressão compara hash do preview com snapshot e seek/loop. Não é animação de cabelo integral do legado: não acompanha head acceleration; projetos acima do orçamento recebem aviso explícito e export é rejeitado.
+- Qualificação: workflow longo dedicado CPU; amostragem DXGI no processo de export, RAM aproximada de descendentes, SSIM/PSNR comparado ao primeiro CPU; reutilização de buffer readback. Resultados ainda pendentes. Script físico não foi executado.
+- Escopo incompleto: cola/ponte e pares automáticos, import V15.2 integral, UI/áudio playback, equivalência visual e temporal, cancelamento com filhos, falta de espaço e recuperação de crash, hardware físico e Alpha 05. Não elevar estados na matriz.

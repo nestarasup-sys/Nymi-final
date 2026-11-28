@@ -111,7 +111,7 @@ pub fn bake_cycle(doc:&mut crate::Document,store:&crate::Store,s:&Settings)->Res
     s.validate()?;let mut cycles=BTreeMap::new();if !s.enabled{return Ok(Some(cycles));}
     let mut pixels=0u64;
     for p in doc.parts.iter().filter(|p|hair_part(&p.id)){
-        if p.mask.is_some()||doc.parts.iter().any(|child|child.parent.as_deref()==Some(&p.id)){return Ok(None);}
+        if p.mask.is_some()||doc.parts.iter().any(|child|child.parent.as_deref()==Some(p.id.as_str())){return Ok(None);}
         let r=crate::decode(&store.asset(&p.asset)?)?;
         let w=(f64::from(r.w)*1.8).ceil()as u64;let h=(f64::from(r.h)*1.3).ceil()as u64;
         pixels=pixels.saturating_add(w*h*u64::from(CYCLE_FRAMES));
