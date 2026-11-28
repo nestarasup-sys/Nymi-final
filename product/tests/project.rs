@@ -38,3 +38,16 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
 }
 
 #[test]fn rejects_stale_generation(){let t=Temp::new();let s=Store::new(t.0.join("project")).unwrap();let d=demo(&s).unwrap();s.save(&d).unwrap();let mut e=Editor::new(d.clone()).unwrap();e.edit("part-1",|p|p.opacity=100).unwrap();s.save(&e.doc).unwrap();assert!(s.save(&d).is_err());let mut conflicting=e.doc.clone();conflicting.parts[1].opacity=99;assert!(s.save(&conflicting).is_err());}
+
+#[test]fn import_disk_manifest_and_retain_asset_index(){
+    let t=Temp::new();let s=Store::new(t.0.join("new")).unwrap();let d=demo(&s).unwrap();let bytes=s.asset(&d.parts[1].asset).unwrap();
+    let legacy=t.0.join("legacy");fs::create_dir_all(legacy.join("assets/objects")).unwrap();
+    let id="22222222-2222-4222-8222-222222222222";fs::write(legacy.join("assets/objects").join(format!("{id}.png")),&bytes).unwrap();
+    let v=json!({"schemaVersion":1,"id":"11111111-1111-4111-8111-111111111111","title":"Disk","backgroundColor":"#000000","backgroundAssetId":null,
+      "assets":[{"id":id,"category":"object","mimeType":"image/png"}],"elements":[{"id":"33333333-3333-4333-8333-333333333333","kind":"image","assetId":id,"text":"obj","x":0,"y":0,"width":20,"height":20,"rotation":0,"zIndex":1}],
+      "timeline":{"fps":30,"durationFrames":6000,"tracks":[]}});
+    let manifest=legacy.join("editorV6.json");let raw=serde_json::to_vec(&v).unwrap();fs::write(&manifest,&raw).unwrap();
+    let imported=legacy::import(&manifest,&s).unwrap();assert_eq!(imported.parts.len(),1);assert_eq!(imported.legacy_assets[id],hash(&bytes));
+    s.save(&imported).unwrap();assert_eq!(fs::read(&manifest).unwrap(),raw);
+    assert_eq!(fs::read(legacy.join("assets/objects").join(format!("{id}.png"))).unwrap(),bytes);
+}

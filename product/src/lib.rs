@@ -33,11 +33,12 @@ pub struct Track{pub id:String,pub name:String,pub hidden:bool,pub locked:bool,p
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Document{pub version:u32,pub id:String,pub title:String,pub revision:u64,pub duration:u32,pub background:u32,
-pub tracks:Vec<Track>,pub parts:Vec<Part>,pub legacy_source:Option<String>,pub unsupported:Vec<String>}
+pub tracks:Vec<Track>,pub parts:Vec<Part>,pub legacy_source:Option<String>,#[serde(default)] pub legacy_assets:BTreeMap<String,String>,pub unsupported:Vec<String>}
 impl Document{
     pub fn validate(&self)->Result<()>{
         if self.version!=1||!valid_id(&self.id)||self.title.trim().is_empty()||self.title.len()>400||!(1..=MAX_FRAMES).contains(&self.duration)||self.tracks.len()>200||self.parts.len()>256{return Err(bad("document version/limits"));}
         if self.legacy_source.as_ref().is_some_and(|s|!valid_hash(s)){return Err(bad("legacy hash"));}
+        if self.legacy_assets.len()>5000||self.legacy_assets.iter().any(|(id,h)|!valid_id(id)||!valid_hash(h)){return Err(bad("legacy asset index"));}
         let mut tracks=BTreeSet::new();for t in &self.tracks{if !valid_id(&t.id)||!tracks.insert(&t.id)||t.name.len()>320{return Err(bad("track ID/name"));}}
         let mut parts=BTreeMap::new();for p in &self.parts{
             if !valid_id(&p.id)||parts.insert(&p.id,p).is_some()||!tracks.contains(&p.track)||!valid_hash(&p.asset)||p.mask.as_ref().is_some_and(|s|!valid_hash(s))||p.start>=p.end||p.end>self.duration||p.keys.is_empty()||p.keys.len()>10000||p.keys[0].frame!=p.start||p.name.len()>320{return Err(bad("part references/limits"));}
@@ -90,7 +91,7 @@ impl Store{
             }
         }
         for p in &d.parts{self.asset(&p.asset)?;if let Some(m)=&p.mask{self.asset(m)?;}}
-        if let Some(h)=&d.legacy_source{self.asset(h)?;}
+        if let Some(h)=&d.legacy_source{self.asset(h)?;}for h in d.legacy_assets.values(){self.asset(h)?;}
         if b.len() as u64>MAX_JSON{return Err(bad("document size"));}
         self.publish(&self.root.join("revisions"),&name,&b)?;
         Ok(self.root.join("revisions").join(name))
@@ -147,5 +148,5 @@ pub fn demo(store:&Store)->Result<Document>{
         let id=format!("part-{i}");let tr=format!("track-{i}");tracks.push(Track{id:tr.clone(),name:name.into(),hidden:false,locked:false,muted:false});
         parts.push(Part{id,name:name.into(),parent:None,track:tr,layer:i as i32,start:0,end:6000,rect:if i==0{[0.,0.,w,h]}else{[-w/2.,-h/2.,w,h]},asset:store.put(&b.into_inner())?,mask:None,opacity:255,keys:vec![Key{frame:0,x,y,rotation:0.,sx:1.,sy:1.},Key{frame:30,x:x+if i==3{40.}else{0.},y,rotation:if i==3{45.}else{0.},sx:1.,sy:1.}]});
     }
-    let d=Document{version:1,id:"demo".into(),title:"Nymi Alpha 01 — cena sintética".into(),revision:0,duration:6000,background:0xff302018,tracks,parts,legacy_source:None,unsupported:vec![]};d.validate()?;Ok(d)
+    let d=Document{version:1,id:"demo".into(),title:"Nymi Alpha 01 — cena sintética".into(),revision:0,duration:6000,background:0xff302018,tracks,parts,legacy_source:None,legacy_assets:BTreeMap::new(),unsupported:vec![]};d.validate()?;Ok(d)
 }
