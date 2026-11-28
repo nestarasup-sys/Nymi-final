@@ -106,3 +106,57 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     assert!(l.change_model(&a,0,new.clone()).unwrap());assert_eq!(l.characters[&a].model,new);assert!(!l.change_model(&a,0,h).unwrap());
     l.archive(&a).unwrap();l.restore(&a).unwrap();assert!(!l.characters[&a].archived);l.validate(&s.assets).unwrap();
 }
+
+#[test]
+fn duplicate_character_preserves_appearance_and_independent_identity(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();
+    let model=l.publish_model(demo_model(&s.assets).unwrap()).unwrap();
+    let original=l.create("Ana".into(),model.clone(),"female".into()).unwrap();
+    let component=l.publish_component(Component{name:"Franja".into(),category:"frontHair".into(),model,bone:"head".into(),image:solid(&s.assets,[90,40,120,255]).unwrap(),rect:[-140.,-120.,280.,60.],layer:10,transform:Transform::default()}).unwrap();
+    l.edit(&original,0,|c|{c.proportions[1]=125;c.pose=Some(1);c.equipped.insert("frontHair".into(),component);}).unwrap();
+    let before=l.clone();
+    assert!(l.duplicate_character(&original,0,"stale".into()).is_err());
+    assert!(l.duplicate_character(&original,1," ".into()).is_err());assert_eq!(l,before);
+    let copy=l.duplicate_character(&original,1,"Ana cópia".into()).unwrap();
+    assert_ne!(copy,original);assert_eq!(l.selected.as_deref(),Some(copy.as_str()));
+    let mut expected=l.characters[&original].clone();expected.id=copy.clone();expected.name="Ana cópia".into();expected.revision=0;
+    assert_eq!(l.characters[&copy],expected);
+    let a=l.resolve(&l.characters[&original],0).unwrap();let b=l.resolve(&l.characters[&copy],0).unwrap();assert_eq!(a.parts,b.parts);
+    l.edit(&copy,0,|c|c.proportions[1]=100).unwrap();assert_eq!(l.characters[&original].proportions[1],125);
+    l.archive(&original).unwrap();let before=l.clone();assert!(l.duplicate_character(&original,2,"archived".into()).is_err());assert_eq!(l,before);
+    s.save(&mut l,None).unwrap();assert_eq!(s.load().unwrap().0,l);
+}
+
+#[test]
+fn invalid_wardrobe_is_rejected_before_catalog_mutation(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();
+    let model=l.publish_model(demo_model(&s.assets).unwrap()).unwrap();let image=solid(&s.assets,[120,40,90,255]).unwrap();
+    let piece=WardrobePiece{id:"piece-1".into(),name:"Roupa".into(),category:"roupa".into(),bone:"head".into(),image:image.clone(),center:[0.,0.],ratios:[1.,1.],rotation:0.};
+    let valid=Wardrobe{name:"Conjunto".into(),model,pieces:vec![piece.clone()],source:image};
+    let before=l.clone();
+    let mut bad=valid.clone();bad.pieces.push(piece.clone());assert!(l.publish_wardrobe(bad).is_err());
+    let mut bad=valid.clone();bad.pieces[0].bone="missing".into();assert!(l.publish_wardrobe(bad).is_err());
+    let mut bad=valid.clone();bad.pieces[0].ratios[0]=f64::NAN;assert!(l.publish_wardrobe(bad).is_err());
+    let mut bad=valid.clone();bad.pieces[0].image="../escape".into();assert!(l.publish_wardrobe(bad).is_err());
+    assert_eq!(l,before);l.publish_wardrobe(valid).unwrap();l.validate(&s.assets).unwrap();
+}
+
+#[test]
+fn wardrobe_cut_copy_revision_keeps_pinned_character(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();
+    let model=l.publish_model(demo_model(&s.assets).unwrap()).unwrap();let image=solid(&s.assets,[120,40,90,255]).unwrap();
+    let p=WardrobePiece{id:"piece".into(),name:"Roupa".into(),category:"roupa".into(),bone:"head".into(),image:image.clone(),center:[0.,0.],ratios:[1.,1.],rotation:0.};
+    let w=Wardrobe{name:"Conjunto".into(),model:model.clone(),pieces:vec![p],source:image};
+    let original=l.publish_wardrobe(w.clone()).unwrap();let a=l.create("Ana".into(),model,"female".into()).unwrap();l.edit(&a,0,|c|c.wardrobe=Some(original.clone())).unwrap();
+    let before=l.resolve(&l.characters[&a],0).unwrap();let mut draft=w.clone();
+    assert!(cut_wardrobe_piece(&mut draft,&s.assets,"piece","lower",0).is_err());assert_eq!(draft,w);
+    cut_wardrobe_piece(&mut draft,&s.assets,"piece","lower",4).unwrap();
+    assert_eq!(draft.pieces[0].center,[0.,-0.25]);assert_eq!(draft.pieces[1].center,[0.,0.25]);
+    assert_eq!(draft.pieces[0].ratios,[1.,0.5]);assert_eq!(draft.pieces[1].ratios,[1.,0.5]);
+    assert_eq!(decode(&s.assets.asset(&draft.pieces[0].image).unwrap()).unwrap().h,4);
+    copy_wardrobe_piece(&mut draft,"lower","arm","copy").unwrap();
+    let revised=l.revise_wardrobe(&original,draft.clone()).unwrap();assert_ne!(original,revised);
+    assert_eq!(l.wardrobe[&original],w);assert_eq!(l.resolve(&l.characters[&a],0).unwrap(),before);
+    l.edit(&a,1,|c|c.wardrobe=Some(revised)).unwrap();assert_eq!(l.resolve(&l.characters[&a],0).unwrap().parts.len(),before.parts.len()+2);
+    s.save(&mut l,None).unwrap();assert_eq!(s.load().unwrap().0,l);
+}

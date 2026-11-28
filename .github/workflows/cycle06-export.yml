@@ -51,6 +51,12 @@ jobs:
           if (@(Get-ChildItem -Directory -Filter '.nymi-export-*').Count -ne 0) { throw 'staging leaked' }
           python tools/verify_cycle06_export.py $cli $ff av-project
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli av-overlay-demo overlay-project sample.mp4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli export overlay-project $ff overlay.mp4 0 60 30 cpu cpu | Set-Content report-overlay.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python tools/verify_cycle07_overlay.py $cli $ff av-project overlay-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
           name: full-hd-export-evidence
@@ -60,3 +66,5 @@ jobs:
             out24.mp4
             range.mp4
             av-validation.json
+            overlay.mp4
+            overlay-validation.json

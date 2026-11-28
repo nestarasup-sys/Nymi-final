@@ -69,7 +69,7 @@ impl EcosystemUi{
                 ui.text_edit_singleline(&mut self.title);
                 if ui.button("+ Novo roteiro").clicked()&&self.flush(l){let name=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_script(name,vec![])?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}
                 if ui.button("Importar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_native_script(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}}
-                if ui.button("Importar JSON React (subset)").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_react(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}}
+                if ui.button("Importar JSON React (conversão parcial)").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_react(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}}
             }
         });});
         if self.config{egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Configurações");ui.label("Gerenciamento de GIFs, logs de exportação e pacotes de roteiro ainda pendentes.");});return;}
@@ -108,10 +108,16 @@ impl EcosystemUi{
             if let Some(id)=self.script.clone(){
                 if ui.button("Duplicar").clicked()&&self.flush(l){let mut new_id=String::new();if self.commit(l,|w,_|{let mut s=w.scripts[&id].clone();new_id=w.id("script")?;s.id=new_id.clone();s.title.push_str(" (cópia)");w.scripts.insert(new_id.clone(),s);Ok(())}){self.script=Some(new_id.clone());self.script_draft=self.w.scripts.get(&new_id).cloned();}}
                 if ui.button("Exportar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().set_file_name("roteiro-nymi.json").save_file(){self.status=match export_script(&self.w,&id).and_then(|b|write_new(&p,&b)){Ok(())=>"Exportado".into(),Err(e)=>e.to_string()};}}
+                 if self.w.scripts.get(&id).is_some_and(|s|s.portable_source.is_some())&&ui.button("Exportar JSON React original").clicked()&&self.flush(l){
+                     if let(Some(store),Some(path))=(&self.store,rfd::FileDialog::new().set_file_name("roteiro-react-original.json").save_file()){
+                         self.status=match export_portable_original(&self.w,&store.assets,&id).and_then(|b|write_new(&path,&b)){Ok(())=>"Original preservado exportado (sem edições Nymi)".into(),Err(e)=>e.to_string()};
+                     }
+                 }
                 if ui.button("Excluir roteiro").clicked()&&confirm("Excluir roteiro da lista?")&&self.flush(l){if self.commit(l,|w,_|{w.scripts.remove(&id);Ok(())}){self.script=None;self.script_draft=None;self.script_open=false;}}
             }
         });
         egui::CentralPanel::default().show(ctx,|ui|{let Some(s)=self.script_draft.as_mut()else{ui.label("Crie ou selecione um roteiro.");return;};
+            if !s.portable_warnings.is_empty(){ui.group(|ui|{ui.label("Importação parcial — produção bloqueada até conversão das capacidades abaixo. O JSON original é preservado.");for warning in &s.portable_warnings{ui.label(warning);}});}
             egui::ScrollArea::vertical().show(ui,|ui|{
                 ui.heading("Roteiro");ui.text_edit_singleline(&mut s.title);ui.label("Título do vídeo");ui.text_edit_singleline(&mut s.video_title);
                 ui.collapsing("Elenco",|ui|{for c in l.characters.values().filter(|c|!c.archived){let mut has=s.character_ids.contains(&c.id);if ui.checkbox(&mut has,&c.name).changed(){if has{s.character_ids.push(c.id.clone());}else{s.character_ids.retain(|id|id!=&c.id);}}}});

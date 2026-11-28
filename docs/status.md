@@ -34,3 +34,12 @@ Autor exige fidelidade máxima às interfaces originais e preservação de todas
 
 ## Ciclo 06 — rodada implementada, gates abertos
 [Relatório](cycle-06.md) · [contrato AV](av-format.md) · [Alpha 04](../studio/alpha/README.md). Exportação Full HD H.264/AAC 24/30 e faixa curta aprovada em 46099988404; Alpha 04 intermediária e7669f1a aprovada em 46099988399, posterior à ec73d562; último código 67ce1616 em CI 46100172721. Backup verificado, snapshots e melhorias visuais com captura legado inspecionada. Matriz 64 parciais/15 ausentes, nenhuma paridade integral. Hardware físico, migração completa, autoria/controles e fidelidade temporal/visual continuam abertos. Próximos cinco passos: [Ciclo 07](cycle-07-proposed.md), aguardando aprovação.
+
+## Ciclo 07 — implementação incremental (branch de revisão)
+Autorizado pelo pedido de continuidade. [Relatório](cycle-07.md). Duplicação independente de personagem, preflight de vestuário, cancelamento de probes de exportação, regressões temporais e roteiro de qualificação física repetida. CI e hardware físico ainda não verificados nesta rodada; não promover Alpha 05. Matriz mantém estados anteriores. [Próximos cinco passos](cycle-08-proposed.md), sujeitos a aprovação e fechamento dos gates 07.
+
+### Continuidade do 07
+468cc5da aprovado no CI Windows e export curto. 63b74540 e 77ab861d adicionam autoria de conjuntos, recuperação com digest e cabelo temporal limitado; CI longo preparado. Não promover Alpha 05 antes da revisão atual e gates de aceitação. [Relatório atualizado](cycle-07.md).
+
+### Evidência adicional do 07 — 28/11/2026
+255ace4c: [exportação longa 200 s / 6000 frames Full HD 30 FPS](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46101506871) aprovada, com áudio, validação de MP4 e restauração de backup. ab023cba, f5827643 e e47e3cd4 acrescentam importação V15.2 parcial com preservação da fonte, sobreposição de mídia e boca/piscar determinísticos. CI da revisão final de código ainda em execução na consulta; referência íntegra. Hardware físico, paridade, migração e gates funcionais continuam abertos. PR #1 rascunho, main preservada; não promover Alpha 05 nem iniciar 08. [Evidências e lacunas](cycle-07.md).

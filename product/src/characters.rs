@@ -54,7 +54,22 @@ impl Library{
         if !name_ok(&p.name)||!self.models.contains_key(&p.model)||p.components.iter().any(|(category,h)|!FACE.contains(&category.as_str())||!self.components.get(h).is_some_and(|c|c.model==p.model&&c.category==*category)){return Err(bad("face preset references"));}
         let h=digest_value(&p)?;self.face_presets.insert(h.clone(),p);Ok(h)
     }
-    pub fn publish_wardrobe(&mut self,w:Wardrobe)->Result<String>{if !self.models.contains_key(&w.model)||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64{return Err(bad("wardrobe shape"));}let h=digest_value(&w)?;self.wardrobe.insert(h.clone(),w);Ok(h)}
+    fn validate_wardrobe_bindings(&self,w:&Wardrobe)->Result<()>{
+        let m=self.models.get(&w.model).ok_or_else(||bad("wardrobe model"))?;
+        if !name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64||!valid_hash(&w.source){return Err(bad("wardrobe shape"));}
+        let mut ids=BTreeSet::new();
+        for p in &w.pieces{
+            if !valid_id(&p.id)||!ids.insert(&p.id)||!name_ok(&p.name)||!valid_hash(&p.image)||!m.bones.iter().any(|b|b.id==p.bone)||p.center.iter().chain(p.ratios.iter()).chain(std::iter::once(&p.rotation)).any(|v|!v.is_finite()||v.abs()>8192.)||p.ratios.iter().any(|v|*v<=0.||*v>16.){return Err(bad("wardrobe binding"));}
+        }
+        Ok(())
+    }
+    pub fn publish_wardrobe(&mut self,w:Wardrobe)->Result<String>{self.validate_wardrobe_bindings(&w)?;let h=digest_value(&w)?;self.wardrobe.insert(h.clone(),w);Ok(h)}
+    /// Publish an edited set as a new content-addressed revision. Existing users keep the old set.
+    pub fn revise_wardrobe(&mut self,source:&str,candidate:Wardrobe)->Result<String>{
+        let original=self.wardrobe.get(source).ok_or_else(||bad("wardrobe revision missing"))?;
+        if candidate.model!=original.model||candidate.source!=original.source{return Err(bad("wardrobe source/model immutable"));}
+        self.publish_wardrobe(candidate)
+    }
     pub fn create(&mut self,name:String,model:String,gender:String)->Result<String>{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
@@ -69,6 +84,19 @@ impl Library{
         if next==*old{return Ok(true);}
         next.revision=expected.checked_add(1).ok_or_else(||bad("revision overflow"))?;
         self.resolve(&next,0)?;self.characters.insert(id.into(),next);Ok(true)
+    }
+    /// Duplicate appearance into a new identity, preserving pinned catalog revisions.
+    /// Narrative and scene references remain attached to the original character.
+    pub fn duplicate_character(&mut self,source:&str,expected:u64,name:String)->Result<String>{
+        let old=self.characters.get(source).ok_or_else(||bad("character missing"))?;
+        if old.archived||old.revision!=expected{return Err(bad("character archived or stale"));}
+        if !name_ok(&name)||self.characters.len()>=10000{return Err(bad("character name/library limit"));}
+        let id=format!("character-{}",self.next_id);
+        let next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
+        if self.characters.contains_key(&id){return Err(bad("ID collision"));}
+        let mut copy=old.clone();copy.id=id.clone();copy.name=name;copy.revision=0;
+        self.resolve(&copy,0)?;
+        self.characters.insert(id.clone(),copy);self.next_id=next_id;self.selected=Some(id.clone());Ok(id)
     }
     pub fn duplicate_model(&mut self,source:&str,slot:u8)->Result<String>{
         if self.slots.contains_key(&slot){return Err(bad("destination slot occupied"));}
@@ -162,9 +190,9 @@ impl Library{
         for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
         for(h,p)in &self.face_presets{if digest_value(p)?!=*h||!name_ok(&p.name)||!self.models.contains_key(&p.model)||p.components.iter().any(|(category,h)|!FACE.contains(&category.as_str())||!self.components.get(h).is_some_and(|c|c.model==p.model&&c.category==*category)){return Err(bad("face preset integrity"));}}
         for(h,w)in &self.wardrobe{
-            if digest_value(w)?!=*h||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64||!self.models.contains_key(&w.model){return Err(bad("wardrobe integrity"));}
-            store.asset(&w.source)?;let mut ids=BTreeSet::new();
-            for p in &w.pieces{if !valid_id(&p.id)||!ids.insert(&p.id)||!name_ok(&p.name)||!self.models[&w.model].bones.iter().any(|b|b.id==p.bone)||p.center.iter().chain(p.ratios.iter()).chain(std::iter::once(&p.rotation)).any(|v|!v.is_finite()||v.abs()>8192.)||p.ratios.iter().any(|v|*v<=0.||*v>16.){return Err(bad("wardrobe binding"));}store.asset(&p.image)?;}
+            if digest_value(w)?!=*h{return Err(bad("wardrobe integrity"));}
+            self.validate_wardrobe_bindings(w)?;store.asset(&w.source)?;
+            for p in &w.pieces{store.asset(&p.image)?;}
         }
         for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;if let Some(src)=&c.legacy_source{store.asset(src)?;}for h in c.image_overrides.values(){store.asset(h)?;}if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
         if self.selected.as_ref().is_some_and(|id|!self.characters.get(id).is_some_and(|c|!c.archived)){return Err(bad("selection"));}
@@ -317,6 +345,38 @@ pub fn import_pose(path:&Path,store:&Store,model:&mut Model)->Result<u8>{
     Ok(slot)
 }
 
+/// Explicit target anchor; same local geometry and image (legacy shoe copy policy).
+/// This is an independent piece, not yet the legacy pair metadata or deformation glue.
+pub fn copy_wardrobe_piece(w:&mut Wardrobe,source:&str,target:&str,new_id:&str)->Result<()>{
+    if !valid_id(new_id)||w.pieces.len()>=64||w.pieces.iter().any(|p|p.id==new_id){return Err(bad("wardrobe copy ID/limit"));}
+    let mut p=w.pieces.iter().find(|p|p.id==source).ok_or_else(||bad("wardrobe piece"))?.clone();
+    if p.bone==target||!valid_id(target){return Err(bad("choose a different anchor"));}
+    p.id=new_id.into();p.bone=target.into();w.pieces.push(p);Ok(())
+}
+/// Non-destructive horizontal cut in source pixels, keeping the two pieces in the same
+/// bone-local coordinate system. No automatic joint inference or deformation.
+pub fn cut_wardrobe_piece(w:&mut Wardrobe,store:&Store,source:&str,new_id:&str,row:u32)->Result<()>{
+    if !valid_id(new_id)||w.pieces.len()>=64||w.pieces.iter().any(|p|p.id==new_id){return Err(bad("wardrobe cut ID/limit"));}
+    let i=w.pieces.iter().position(|p|p.id==source).ok_or_else(||bad("wardrobe piece"))?;
+    let old=w.pieces[i].clone();
+    // A rotated piece needs the bone aspect ratio to convert its center offset.
+    if old.rotation.abs()>1e-9{return Err(bad("cut requires zero relative rotation"));}
+    let r=decode(&store.asset(&old.image)?)?;
+    if row==0||row>=r.h{return Err(bad("cut outside image"));}
+    let width=r.w;let height=r.h;let fraction=f64::from(row)/f64::from(height);
+    let encode=|top:u32,bottom:u32|->Result<String>{
+        let mut bytes=Vec::with_capacity((width*(bottom-top)*4)as usize);
+        for v in &r.rgba[(top*width)as usize..(bottom*width)as usize]{bytes.extend(v.to_le_bytes());}
+        let im=image::RgbaImage::from_raw(width,bottom-top,bytes).ok_or_else(||bad("cut image"))?;
+        let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;store.put(&b.into_inner())
+    };
+    let mut upper=old.clone();let mut lower=old.clone();lower.id=new_id.into();
+    upper.image=encode(0,row)?;lower.image=encode(row,height)?;
+    upper.ratios[1]=old.ratios[1]*fraction;lower.ratios[1]=old.ratios[1]*(1.-fraction);
+    upper.center[1]=old.center[1]-old.ratios[1]*(1.-fraction)/2.;
+    lower.center[1]=old.center[1]+old.ratios[1]*fraction/2.;
+    w.pieces[i]=upper;w.pieces.insert(i+1,lower);Ok(())
+}
 pub fn import_wardrobe(path:&Path,store:&Store,model_hash:&str,model:&Model)->Result<Wardrobe>{
     let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
     if v["schemaVersion"]!=1||v["modelSlot"].as_u64()!=Some(u64::from(model.slot)){return Err(bad("wardrobe schema/model slot"));}

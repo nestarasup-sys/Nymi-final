@@ -1,0 +1,59 @@
+name: Cycle 07 long audiovisual qualification
+on:
+  push:
+    paths: ['.github/workflows/cycle07-long-export.yml','product/src/export.rs','product/src/audiovisual.rs','product/src/scene.rs','product/src/hair_motion.rs','product/src/ecosystem.rs','product/src/bin/project-cli.rs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  long-export:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire pinned FFmpeg
+        shell: pwsh
+        run: |
+          $m=Get-Content reference/source/resources/video-tools.manifest.json -Raw | ConvertFrom-Json
+          $archive=Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest -Uri $m.url -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.sha256) { throw 'FFmpeg hash mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/ffmpeg"
+          $bin=(Get-ChildItem "$env:RUNNER_TEMP/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1).Directory.FullName
+          "NYMI_FFMPEG_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Build locked product
+        run: |
+          cargo build --locked --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc --bin project-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Construct and export 200s fixture (CPU)
+        shell: pwsh
+        run: |
+          $ff="$env:NYMI_FFMPEG_BIN/ffmpeg.exe"
+          & $ff -n -v error -f lavfi -i 'testsrc2=size=640x360:rate=30:duration=200' -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=200' -c:v libopenh264 -pix_fmt yuv420p -c:a aac -ac 2 fixture.mp4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli='product/target/x86_64-pc-windows-msvc/release/project-cli.exe'
+          & $cli av-stress-demo stress-project fixture.mp4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli check stress-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli export stress-project $ff long.mp4 0 6000 30 cpu cpu | Set-Content long-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $r=Get-Content long-report.json -Raw | ConvertFrom-Json
+          if ($r.frames -ne 6000 -or $r.audio_samples -ne 9600000 -or $r.width -ne 1920 -or $r.height -ne 1080 -or $r.output_sha256 -ne (Get-FileHash long.mp4 -Algorithm SHA256).Hash.ToLowerInvariant() -or $r.base_renders -le 1) { throw 'long export mismatch' }
+          if (@(Get-ChildItem -Directory -Filter '.nymi-export-*').Count -ne 0) { throw 'staging leaked' }
+          & $cli backup-create stress-project stress-backup | Set-Content backup-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli backup-restore stress-backup stress-restored | Set-Content restore-report.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli check stress-restored
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: cycle07-long-export-evidence
+          path: |
+            long-report.json
+            backup-report.json
+            restore-report.json

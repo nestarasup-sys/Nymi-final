@@ -7,3 +7,6 @@ Import nativo e subset NYMI_EDITOR_V6_REACT_V1: formatos não suportados devem s
 Vídeos: cópia local limitada, metadados e categorias, validação de tamanho, sem hash integral de vídeo. Probe/thumbnail experimental: executáveis ffprobe/ffmpeg selecionados, subprocessos limitados/timeout, protocolos file/pipe; ainda sem decode contínuo, clock de áudio ou encoder integrado. Biblioteca V6 lista/importa imagens compatíveis; GIF completo pendente.
 
 Não presumir estabilidade de formato, compatibilidade de alphas, segurança integral contra corrupção ou recuperação de backup completo. Usar somente biblioteca descartável; testar conflitos, exclusões/referências e reabertura antes de migrar dados.
+
+## Importação React V15.2 (Ciclo 07)
+O importador aceita estrutura narrativa e preserva os bytes completos em `portableSource`. Campos visuais e temporais não convertidos (cast, layouts, beats, vídeos, intro e cards) são listados em `portableWarnings` e bloqueiam produção. `durationSeconds` entra no intervalo de seção. Exportar original devolve bytes exatos, não as edições do documento Nymi; export nativo mantém referência CAS e exige que o asset exista ao reimportar. Não constitui round-trip integral editável V15.2.

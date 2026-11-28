@@ -76,7 +76,9 @@
       "cycle04_evidence": "Bound wardrobe sets and pose dimensions; grid, glue, cut, assembly and full ordering pending.",
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "Torso grids 3x3/4x3 segmented; complete articulated garments pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": "Wardrobe preflight rejects invalid bindings before mutation; glue/cut/pairs/bridge remain open. Manual edit/copy/cut/reorder of bound pieces, immutable revision, test added; glue, pairing metadata and automatic joint bridges absent.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "FAB-005",
@@ -162,7 +164,9 @@
       "cycle04_evidence": "Fixed-step solver and isolated mesh preview; full composition/authoring pending.",
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "CPU mesh raster reused for preview and static persisted scene snapshots; full continuous animation/export pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": " Small hair temporal bake through Scene evaluator, no complete legacy authoring.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "FAB-012",
@@ -214,7 +218,9 @@
       "gate": "adjustments survive save and pose changes",
       "cycle": 4,
       "cycle04_evidence": "Wardrobe sets fitted by pose; full adjustments pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": " Revision selection preserves character appearance until explicitly applied.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CUS-003",
@@ -416,7 +422,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
-      "cycle": 5
+      "cycle": 5,
+      "cycle07_evidence": "Bounded ordered video overlay in preview and export; full editor controls and legacy equivalence pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "ED-011",
@@ -460,7 +468,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
-      "cycle": 5
+      "cycle": 5,
+      "cycle07_evidence": "Bounded ordered video overlay in preview and export; full editor controls and legacy equivalence pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "ED-015",
@@ -472,7 +482,9 @@
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
       "cycle": 5,
       "cycle05_evidence": "Roteiros portable import subset and materialized production plan; full V15.2, intros/beats/videos pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": "Partial V15.2 narrative import with exact raw source export, duration, explicit warnings and production gate for unconverted visual/temporal fields; CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "EXP-001",
@@ -494,7 +506,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "all options, enable/disable, visual fixture",
-      "cycle": 6
+      "cycle": 6,
+      "cycle07_evidence": "Pinned mouth sample scales, 30-frame default document clock; deterministic automatic blink on separate eye parts. Export cycle controls/simplified mode and full raster parity pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "EXP-003",
@@ -518,7 +532,9 @@
       "gate": "cancel, failure, progress and report integration",
       "cycle": 6,
       "cycle06_evidence": "Bounded queue, cancel after 2 frames tested, progress/report; hardware backend pending.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": "Cancellation propagated through ffprobe and before publication; stronger cancellation smoke and subprocess regression, CI pending. Hash verification now cancelable; exact cancellation boundary remains commit point.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "EXP-005",
@@ -554,7 +570,9 @@
       "gate": "editing, export/import and references",
       "cycle": 5,
       "cycle05_evidence": "Sections, cast IDs, bilingual lines/thoughts and start/duration; full legacy workspace pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": "Partial V15.2 narrative import with exact raw source export, duration, explicit warnings and production gate for unconverted visual/temporal fields; CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "RO-003",
@@ -622,7 +640,9 @@
       "gate": "backup/restore/recovery, no automatic backup removal",
       "cycle": 7,
       "cycle06_evidence": "Verified SHA256 backup/restore into new directory for current data root; product tests in 46099883413; external projects excluded.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": " CLI backup for explicitly chosen external project root, rejects project publication lock; no automatic multi-root backup.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "LOG-003",
@@ -678,7 +698,9 @@
       "cycle05_evidence": "Independent workspace generations, guarded navigation, integrity checks; complete backup/migration pending.",
       "cycle05_report": "docs/cycle-05.md",
       "cycle06_evidence": "Media CAS and verified backup, corruption test; migration and power-loss gates open.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": " Recovery verifies actual media digests and falls back to previous valid generation; regression added.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "DATA-004",
@@ -740,7 +762,9 @@
       "cycle04_evidence": "Isolated mesh and solver; not integrated in scene/export.",
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "Shared mesh raster: synthetic preview/persisted snapshot pixel equality tested; continuous animation export pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": " Optional periodic asset-cycle bake of shared warp, bounded atlas; preview/seek regression, CI pending. Larger hair/legacy fidelity not established.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "MEDIA-001",
@@ -754,7 +778,9 @@
       "cycle05_evidence": "FFmpeg/ffprobe local bounded worker; 60-frame H264 sample, frames 0 and 30 verified at f7038ff9 (run 46099080935); continuous playback/audio/export pending.",
       "cycle05_report": "docs/cycle-05.md",
       "cycle06_evidence": "Immutable local video, decoding/trim/mix AAC and preview video seeking; export tested, continuous playback and overlap pending.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": "Physical qualification script repeats cases with rotating order, verifies report and file hashes; physical evidence pending. 200s synthetic fixture with real video/audio, captions, face and hair; long CI and physical qualification pending; sampled group RAM and DXGI diagnostics. Overlapping video clips with bounded decoder count and preview/export regression; CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CTL-001",
@@ -878,7 +904,9 @@
       "gate": "Criar/salvar/reabrir múltiplos personagens sem projeto de vídeo; rejeitar IDs duplicados",
       "cycle": 4,
       "cycle04_evidence": "Independent library persisted via generations; tests for recovery and IDs.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "Duplicate into new identity with pinned revisions, isolated edits, save/reopen regression; Windows CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CHAR-002",
@@ -890,7 +918,9 @@
       "gate": "CRUD e seleção persistida; exclusão concorrente não ressuscita registro nem perde dados",
       "cycle": 4,
       "cycle04_evidence": "Create/select/archive/restore; permanent deletion deliberately not implemented; concurrent workflows pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "New duplicate action in Customizar metadata; no cloned narrative/scene references; visual acceptance pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CHAR-003",
@@ -916,7 +946,9 @@
       "gate": "Dois personagens referenciando mesma fonte mantêm overrides e revisão independentes",
       "cycle": 4,
       "cycle04_evidence": "Independent overrides and immutable source revision; sync commits; stale draft handling pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "Duplication preserves overrides and does not mutate original; regression added, CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CHAR-005",
@@ -928,7 +960,9 @@
       "gate": "Referência inválida rejeitada; testar mudanças/publicação e exclusão segura com dependentes",
       "cycle": 4,
       "cycle04_evidence": "Validation of model/pose/equipment and revision changes; full legacy dependencies pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "Wardrobe preflight checks anchor, unique piece ID, finite geometry and hash syntax; store validation still verifies contents.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "NAV-002",

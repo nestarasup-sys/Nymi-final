@@ -15,7 +15,7 @@ pub struct Line{pub id:String,pub character_id:String,pub kind:String,pub expres
 pub struct Section{pub id:String,pub title:String,pub video_title:String,pub video_id:Option<String>,pub blocks:Vec<Line>,pub description:String,pub timeline:String,pub scene_end_seconds:Option<f64>,pub first_group_reaction_seconds:Option<f64>,pub second_group_reaction_seconds:Option<f64>,pub additional_context:String}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(rename_all="camelCase")]
-pub struct Script{pub id:String,pub title:String,pub video_title:String,pub character_ids:Vec<String>,pub background_asset_id:Option<String>,pub ui_gif_asset_id:Option<String>,pub opening:Option<Section>,pub tiktoks:Vec<Section>,pub source:Option<String>}
+pub struct Script{pub id:String,pub title:String,pub video_title:String,pub character_ids:Vec<String>,pub background_asset_id:Option<String>,pub ui_gif_asset_id:Option<String>,pub opening:Option<Section>,pub tiktoks:Vec<Section>,pub source:Option<String>,#[serde(default,skip_serializing_if="Option::is_none")]pub portable_source:Option<String>,#[serde(default,skip_serializing_if="Vec::is_empty")]pub portable_warnings:Vec<String>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(rename_all="camelCase")]
 pub struct Category{pub id:String,pub name:String,pub color:String}
@@ -25,7 +25,7 @@ pub struct Video{pub id:String,pub name:String,pub file_name:String,pub size:u64
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct ImageAsset{pub id:String,pub name:String,pub kind:String,pub hash:String}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
-pub struct Actor{pub id:String,pub link:CharacterLink,pub parts:Vec<Part>,pub x:f64,pub y:f64,pub scale:f64,pub flip:bool,#[serde(default)]pub motion_cycle:Option<u32>,#[serde(default)]pub motion_keys:BTreeMap<String,Vec<Key>>,#[serde(default)]pub face_variants:BTreeMap<String,Vec<Part>>,#[serde(default)]pub source_warnings:Vec<String>}
+pub struct Actor{pub id:String,pub link:CharacterLink,pub parts:Vec<Part>,pub x:f64,pub y:f64,pub scale:f64,pub flip:bool,#[serde(default)]pub motion_cycle:Option<u32>,#[serde(default)]pub motion_keys:BTreeMap<String,Vec<Key>>,#[serde(default)]pub face_variants:BTreeMap<String,Vec<Part>>,#[serde(default)]pub source_warnings:Vec<String>,#[serde(default,skip_serializing_if="BTreeMap::is_empty")]pub hair_cycles:BTreeMap<String,Vec<String>>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Caption{pub id:String,pub kind:String,pub text:String,pub english:String,pub character_id:Option<String>,pub x:f64,pub y:f64,pub width:f64,pub height:f64}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
@@ -45,13 +45,16 @@ fn seconds(v:Option<f64>)->bool{v.is_none_or(|x|x.is_finite()&&(0.0..=33333.).co
 pub fn frames(s:f64)->Result<u32>{if !seconds(Some(s)){return Err(bad("invalid seconds"));}Ok((s*30.-1e-8).ceil().max(0.)as u32)}
 impl Workspace{
     pub fn id(&mut self,prefix:&str)->Result<String>{if !valid_id(prefix){return Err(bad("ID prefix"));}let id=format!("{prefix}-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;Ok(id)}
-    pub fn create_script(&mut self,title:String,cast:Vec<String>)->Result<String>{let id=self.id("script")?;self.scripts.insert(id.clone(),Script{id:id.clone(),title,video_title:String::new(),character_ids:cast,background_asset_id:None,ui_gif_asset_id:None,opening:None,tiktoks:vec![],source:None});Ok(id)}
+    pub fn create_script(&mut self,title:String,cast:Vec<String>)->Result<String>{let id=self.id("script")?;self.scripts.insert(id.clone(),Script{id:id.clone(),title,video_title:String::new(),character_ids:cast,background_asset_id:None,ui_gif_asset_id:None,opening:None,tiktoks:vec![],source:None,portable_source:None,portable_warnings:vec![]});Ok(id)}
     pub fn create_scene(&mut self,title:String)->Result<String>{let id=self.id("scene")?;self.scenes.insert(id.clone(),SceneDoc{id:id.clone(),title,background:0xffcdb5d7,background_asset:None,actors:vec![],objects:vec![],captions:vec![]});Ok(id)}
     pub fn add_actor(&mut self,scene:&str,library:&Library,character:&str)->Result<String>{self.add_actor_impl(scene,library,character,None)}
     pub fn add_actor_baked(&mut self,scene:&str,library:&Library,character:&str,store:&Store)->Result<String>{self.add_actor_impl(scene,library,character,Some(store))}
     fn add_actor_impl(&mut self,scene:&str,library:&Library,character:&str,store:Option<&Store>)->Result<String>{
         let c=library.characters.get(character).filter(|c|!c.archived).ok_or_else(||bad("character unavailable"))?;
-        let mut doc=library.resolve(c,0)?;if let(Some(store),Some(s))=(store,&c.hair_settings){crate::hair_motion::persist(&mut doc,store,s,0)?;}
+        let mut doc=library.resolve(c,0)?;let mut hair_cycles=BTreeMap::new();let mut hair_unavailable=false;
+        if let Some(s)=c.hair_settings.as_ref().filter(|s|s.enabled){
+            if let Some(store)=store{match crate::hair_motion::bake_cycle(&mut doc,store,s)?{Some(cycles)=>hair_cycles=cycles,None=>{crate::hair_motion::persist(&mut doc,store,s,0)?;hair_unavailable=true;}}}else{hair_unavailable=true;}
+        }
         let mut motion_keys:BTreeMap<String,Vec<Key>>=BTreeMap::new();
         if let Some(m)=&c.motion{
             let frames=m.channels.values().flat_map(|ks|ks.iter().map(|k|k.frame)).collect::<BTreeSet<_>>();
@@ -66,10 +69,10 @@ impl Workspace{
             face_variants.insert(mode.clone(),parts.clone());face_variants.insert(preset.clone(),parts);
         }
         let mut source_warnings=doc.unsupported.clone();
-        if c.hair_settings.as_ref().is_some_and(|s|s.enabled){source_warnings.push("Hair motion snapshot is static; temporal hair deformation not integrated".into());}
+        if hair_unavailable{source_warnings.push("Hair motion snapshot is static; temporal hair bake unavailable or exceeds atlas budget".into());}
         let id=self.id("actor")?;
         let s=self.scenes.get_mut(scene).ok_or_else(||bad("scene missing"))?;
-        s.actors.push(Actor{id:id.clone(),link:CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()},parts:doc.parts,x:0.,y:0.,scale:1.,flip:false,motion_cycle:c.motion.as_ref().map(|m|m.frames),motion_keys,face_variants,source_warnings});Ok(id)
+        s.actors.push(Actor{id:id.clone(),link:CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()},parts:doc.parts,x:0.,y:0.,scale:1.,flip:false,motion_cycle:c.motion.as_ref().map(|m|m.frames),motion_keys,face_variants,source_warnings,hair_cycles});Ok(id)
     }
     pub fn remove_category(&mut self,id:&str){self.categories.remove(id);for v in self.videos.values_mut(){if v.category_id.as_deref()==Some(id){v.category_id=None;}}}
     pub fn remove_video(&mut self,id:&str)->Result<()>{
@@ -89,7 +92,7 @@ impl Workspace{
         for(id,s)in &self.scripts{
             let cast=s.character_ids.iter().collect::<BTreeSet<_>>();
             if id!=&s.id||!valid_id(id)||!name(&s.title)||cast.len()!=s.character_ids.len()||cast.len()>24||cast.iter().any(|id|!library.characters.contains_key(*id))||s.tiktoks.len()>500{return Err(bad("script metadata/cast"));}
-            if let Some(h)=&s.source{store.asset(h)?;}for id in s.background_asset_id.iter().chain(s.ui_gif_asset_id.iter()){if !self.images.contains_key(id){return Err(bad("script asset"));}}
+            if let Some(h)=&s.source{store.asset(h)?;}if let Some(h)=&s.portable_source{store.asset(h)?;}if s.portable_warnings.len()>100||s.portable_warnings.iter().any(|w|w.len()>500){return Err(bad("portable warnings"));}for id in s.background_asset_id.iter().chain(s.ui_gif_asset_id.iter()){if !self.images.contains_key(id){return Err(bad("script asset"));}}
             let mut section_ids=BTreeSet::new();let mut line_ids=BTreeSet::new();
             for sec in s.opening.iter().chain(&s.tiktoks){
                 if !valid_id(&sec.id)||!section_ids.insert(&sec.id)||!timeline(&sec.timeline)||sec.video_id.as_ref().is_some_and(|id|!self.videos.contains_key(id))||sec.blocks.len()>10000||![sec.scene_end_seconds,sec.first_group_reaction_seconds,sec.second_group_reaction_seconds].into_iter().all(seconds){return Err(bad("script section"));}
@@ -99,6 +102,12 @@ impl Workspace{
         for(id,s)in &self.scenes{
             if id!=&s.id||!valid_id(id)||!name(&s.title)||s.actors.len()>24||s.captions.len()>1000||s.background_asset.as_ref().is_some_and(|id|!self.images.contains_key(id)){return Err(bad("scene metadata"));}
             for a in &s.actors{if !library.characters.contains_key(&a.link.character_id)||!library.models.contains_key(&a.link.model_revision)||a.face_variants.len()>12||a.motion_keys.len()>128{return Err(bad("actor source"));}
+                if a.hair_cycles.len()>5{return Err(bad("actor hair cycle limit"));}
+                for(id,frames)in &a.hair_cycles{
+                    let part=a.parts.iter().find(|p|p.id==*id).ok_or_else(||bad("hair cycle part"))?;
+                    if frames.len()!=crate::hair_motion::CYCLE_FRAMES as usize||frames.first()!=Some(&part.asset)||part.mask.is_some(){return Err(bad("hair cycle shape"));}
+                    for h in frames.iter().collect::<BTreeSet<_>>(){store.asset(h)?;}
+                }
                 for parts in a.face_variants.values(){if parts.len()>32{return Err(bad("face variant limit"));}for p in parts{if !crate::characters::is_face_part(&p.id)||!a.parts.iter().any(|b|b.id==p.id){return Err(bad("face variant target"));}store.asset(&p.asset)?;if let Some(h)=&p.mask{store.asset(h)?;}}}
                 for (id,keys) in &a.motion_keys{if !a.parts.iter().any(|p|p.id==*id)||keys.is_empty()||keys[0].frame!=0||keys.len()>2000||a.motion_cycle.is_none_or(|c|c==0||c>MAX_FRAMES||keys.last().unwrap().frame>=c)||keys.windows(2).any(|w|w[0].frame>=w[1].frame){return Err(bad("actor motion snapshot"));}}
             }
@@ -144,7 +153,9 @@ impl SceneDoc{
     }
 }
 pub fn plan(w:&Workspace,script:&str,scene:&str)->Result<Production>{
-    let s=w.scripts.get(script).ok_or_else(||bad("script"))?;let sc=w.scenes.get(scene).ok_or_else(||bad("scene"))?;
+    let s=w.scripts.get(script).ok_or_else(||bad("script"))?;
+    if !s.portable_warnings.is_empty(){return Err(bad(&format!("Portable source not fully converted: {}",s.portable_warnings.join("; "))));}
+    let sc=w.scenes.get(scene).ok_or_else(||bad("scene"))?;
     let cast=sc.actors.iter().map(|a|a.link.character_id.as_str()).collect::<BTreeSet<_>>();if s.character_ids.iter().any(|id|!cast.contains(id.as_str())){return Err(bad("scene missing script cast"));}
     let mut p=Production{version:1,script_id:script.into(),scene_id:scene.into(),duration:1,actors:sc.actors.iter().map(|a|a.link.clone()).collect(),lines:vec![],videos:vec![],warnings:vec!["Timing subset: explicit starts or sequential 3-second lines; video/audio/text playback not integrated".into()]};let mut cursor=0u32;
     for sec in s.opening.iter().chain(&s.tiktoks){
@@ -168,19 +179,38 @@ impl WorkspaceStore{
     }
 }
 
-/// Import the documented portable react subset. Reject unsupported layout/intro/beats rather than silently discard.
+/// Import narrative fields from the pinned portable React format, preserve original bytes
+/// and explicitly block production for unconverted visual/temporal fields.
 pub fn import_react(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result<String>{
     let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
     if v["format"]!="NYMI_EDITOR_V6_REACT_V1"{return Err(bad("portable format"));}
-    if v.get("intro").is_some()||v["beats"].as_array().is_some_and(|b|!b.is_empty())||v["videos"].as_array().is_some_and(|b|!b.is_empty()){return Err(bad("import subset: intro/beats/videos not yet supported"));}
+    let obj=v.as_object().ok_or_else(||bad("portable object"))?;
+    let mut warnings=BTreeSet::new();
+    let videos=v["videos"].as_array().ok_or_else(||bad("portable videos array"))?;
+    if !videos.is_empty(){warnings.insert("Vídeos e layout/cards ainda não convertidos".to_string());}
+    for (key,message) in [("intro","Intro ainda não convertida"),("beats","Eventos de pose/expressão/gaze ainda não convertidos")]{
+        if let Some(value)=v.get(key){let items=value.as_array().ok_or_else(||bad("portable optional array"))?;if !items.is_empty(){warnings.insert(message.into());}}
+    }
+    for key in ["seed","backgroundColor","backgroundLibraryId","autoPoseEverySeconds","autoListenerGaze"]{
+        if obj.contains_key(key){warnings.insert(format!("{key}: configuração visual/temporal preservada, não convertida"));}
+    }
+    if obj.keys().any(|k|!matches!(k.as_str(),"format"|"title"|"seed"|"backgroundColor"|"backgroundLibraryId"|"intro"|"autoPoseEverySeconds"|"autoListenerGaze"|"cast"|"videos"|"lines"|"beats"|"durationSeconds")){warnings.insert("Campos portáteis adicionais não convertidos".into());}
     let resolve=|s:&str|->Result<String>{if l.characters.get(s).is_some_and(|c|!c.archived){return Ok(s.into());}
         let ids=l.characters.values().filter(|c|!c.archived&&c.name.to_lowercase()==s.trim().to_lowercase()).map(|c|c.id.clone()).collect::<Vec<_>>();if ids.len()!=1{return Err(bad("character missing or ambiguous"));}Ok(ids[0].clone())};
     let title=v["title"].as_str().filter(|s|name(s)&&s.len()<=100).ok_or_else(||bad("title"))?.to_owned();
-    let mut cast=vec![];for a in v["cast"].as_array().ok_or_else(||bad("cast"))?{cast.push(resolve(a["character"].as_str().ok_or_else(||bad("character"))?)?);}
+    let mut cast=vec![];
+    for a in v["cast"].as_array().ok_or_else(||bad("cast"))?{
+        cast.push(resolve(a["character"].as_str().ok_or_else(||bad("character"))?)?);
+        let obj=a.as_object().ok_or_else(||bad("cast object"))?;
+        for key in ["x","y"]{let n=a[key].as_f64().filter(|n|n.is_finite()&&n.abs()<=200.).ok_or_else(||bad("cast coordinates"))?;if n!=0.{warnings.insert("Posicionamento do elenco ainda não convertido".into());}}
+        if obj.keys().any(|k|!matches!(k.as_str(),"character"|"x"|"y")){warnings.insert("Escala, pose, expressão ou outros ajustes do elenco preservados, não convertidos".into());}
+    }
     if cast.is_empty()||cast.len()>24||cast.iter().collect::<BTreeSet<_>>().len()!=cast.len(){return Err(bad("cast size/duplicates"));}
     let mut candidate=w.clone();let id=candidate.create_script(title,cast.clone())?;let section_id=candidate.id("section")?;
     let mut sec=Section{id:section_id,title:"Abertura".into(),timeline:"unspecified".into(),..Default::default()};
+    if let Some(value)=v.get("durationSeconds"){sec.scene_end_seconds=Some(value.as_f64().filter(|n|*n>0.&&seconds(Some(*n))).ok_or_else(||bad("portable duration"))?);}
     for a in v["lines"].as_array().ok_or_else(||bad("lines"))?{
+        if a.as_object().ok_or_else(||bad("line object"))?.keys().any(|k|!matches!(k.as_str(),"character"|"kind"|"text"|"englishText"|"startSeconds"|"durationSeconds")){warnings.insert("Layout ou outros atributos de fala preservados, não convertidos".into());}
         let character=resolve(a["character"].as_str().ok_or_else(||bad("line character"))?)?;if !cast.contains(&character){return Err(bad("line outside cast"));}
         let kind=match a["kind"].as_str(){Some("speech")=>"fala",Some("thought")=>"pensamento",_=>return Err(bad("line kind"))};
         let start=a["startSeconds"].as_f64().filter(|t|seconds(Some(*t))).ok_or_else(||bad("start seconds"))?;
@@ -189,9 +219,15 @@ pub fn import_react(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result
         if frames(start)?.checked_add(frames(dur)?.max(1)).is_none_or(|f|f>MAX_FRAMES){return Err(bad("line range"));}
         sec.blocks.push(Line{id:candidate.id("line")?,character_id:character,kind:kind.into(),expression:String::new(),text_portuguese:a["text"].as_str().filter(|s|!s.is_empty()&&s.len()<=10000).ok_or_else(||bad("line text"))?.into(),text_english:a["englishText"].as_str().unwrap_or("").into(),start_at:Some(start),duration_seconds:Some(dur)});
     }
-    let s=candidate.scripts.get_mut(&id).unwrap();s.opening=Some(sec);s.source=Some(store.put(&raw)?);candidate.validate(store,l)?;*w=candidate;Ok(id)
+    let s=candidate.scripts.get_mut(&id).unwrap();s.opening=Some(sec);let h=store.put(&raw)?;s.source=Some(h.clone());s.portable_source=Some(h);s.portable_warnings=warnings.into_iter().collect();candidate.validate(store,l)?;*w=candidate;Ok(id)
 }
 pub fn import_native_script(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result<String>{let bytes=read_bounded(path,MAX_ASSET)?;let mut s:Script=serde_json::from_slice(&bytes)?;let mut candidate=w.clone();let id=candidate.id("script")?;s.id=id.clone();s.source=Some(store.put(&bytes)?);candidate.scripts.insert(id.clone(),s);candidate.validate(store,l)?;*w=candidate;Ok(id)}
+/// Exact source export, not a serialization of edits in the new authoring domain.
+pub fn export_portable_original(w:&Workspace,store:&Store,id:&str)->Result<Vec<u8>>{
+    let s=w.scripts.get(id).ok_or_else(||bad("script"))?;
+    let h=s.portable_source.as_ref().ok_or_else(||bad("no original portable source"))?;
+    store.asset(h)
+}
 pub fn export_script(w:&Workspace,id:&str)->Result<Vec<u8>>{let s=w.scripts.get(id).ok_or_else(||bad("script"))?;Ok(serde_json::to_vec_pretty(s)?)}
 pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
     let a=w.images.get(asset).filter(|a|a.kind=="object").cloned().ok_or_else(||bad("object asset"))?;let id=w.id("object")?;
@@ -200,11 +236,17 @@ pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
 }
 /// Immutable independent project; text and video plan retained, not silently declared rendered.
 pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Result<Document>{
+    let script=w.scripts.get(&p.script_id).ok_or_else(||bad("script"))?;
+    if !script.portable_warnings.is_empty(){return Err(bad("portable source has unconverted capabilities"));}
     let sc=w.scenes.get(&p.scene_id).ok_or_else(||bad("scene"))?;let mut d=sc.document(w,p.duration)?;
     let mut av=crate::audiovisual::studio_plan(&sc.captions,p.duration)?;
     for l in &p.lines{av.captions.push(crate::audiovisual::Caption{start:l.start,end:l.end,kind:l.kind.clone(),pt:l.portuguese.clone(),en:l.english.clone(),rect:[360,790,1200,220]});}
     for v in &p.videos{let entry=w.videos.get(&v.video_id).ok_or_else(||bad("video missing"))?;let file=source.root.join("videos").join(&entry.file_name);av.clips.push(crate::audiovisual::copy_media(&file,target,v.start,v.end,0,[560,90,800,450],true)?);}
     for (actor_index,a) in sc.actors.iter().enumerate(){
+        for(id,frames)in &a.hair_cycles{
+            for h in frames.iter().collect::<BTreeSet<_>>(){target.put(&source.asset(h)?)?;}
+            av.asset_cycles.push(crate::audiovisual::AssetCycle{part_id:format!("{}-{id}",a.id),frames:frames.clone()});
+        }
         for l in p.lines.iter().filter(|l|l.character_id==a.link.character_id){
             let mode=if l.expression.is_empty()&&l.kind=="fala"&&a.face_variants.contains_key("talk"){"talk"}else if l.expression.is_empty(){"idle"}else{l.expression.as_str()};
             let Some(parts)=a.face_variants.get(mode)else{if mode!="idle"{d.unsupported.push(format!("Unresolved expression {mode} for {}",a.link.character_id));}continue;};
@@ -212,10 +254,26 @@ pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Resu
                 let mut v=parts.iter().find(|p|p.id==base.id).cloned().unwrap_or_else(||{let mut p=base.clone();p.opacity=0;p});
                 v.id=format!("{}-{}",a.id,v.id);v.track=v.id.clone();v.parent=v.parent.map(|parent|format!("{}-{parent}",a.id));v.layer=v.layer.clamp(-100,100)+actor_index as i32*201;
                 target.put(&source.asset(&v.asset)?)?;if let Some(h)=&v.mask{target.put(&source.asset(h)?)?;}
-                av.face_cues.push(crate::audiovisual::FaceCue{start:l.start,end:l.end,replacement:v});
+                let cycle=if mode=="talk"&&l.kind=="fala"&&base.id=="equipment-mouth"{Some(30)}else{None};
+                av.face_cues.push(crate::audiovisual::FaceCue{start:l.start,end:l.end,replacement:v,blink:false,mouth_cycle_frames:cycle});
             }
         }
     }
+    // The native still-scene cast is present throughout the composition. Select one
+    // eligible eye preset at onset, using the pinned seeded schedule and sorted IDs.
+    let mut eligible=sc.actors.iter().enumerate().filter(|(_,a)|a.face_variants.get("blink").is_some_and(|v|v.iter().any(|p|crate::audiovisual::eye_part(&p.id)))).collect::<Vec<_>>();
+    eligible.sort_by(|a,b|a.1.id.cmp(&b.1.id));
+    if !eligible.is_empty(){for(start,end,roll)in crate::audiovisual::blink_events(&d.id,p.duration){
+        let (actor_index,a)=eligible[(roll*eligible.len()as f64).floor()as usize];
+        let blink=&a.face_variants["blink"];
+        for base in a.parts.iter().filter(|p|crate::audiovisual::eye_part(&p.id)){
+            let mut v=blink.iter().find(|p|p.id==base.id).cloned().unwrap_or_else(||{let mut p=base.clone();p.opacity=0;p});
+            v.id=format!("{}-{}",a.id,v.id);v.track=v.id.clone();v.parent=v.parent.map(|parent|format!("{}-{parent}",a.id));v.layer=v.layer.clamp(-100,100)+actor_index as i32*201;
+            target.put(&source.asset(&v.asset)?)?;if let Some(h)=&v.mask{target.put(&source.asset(h)?)?;}
+            if av.face_cues.len()>=20000{return Err(bad("face cue budget"));}
+            av.face_cues.push(crate::audiovisual::FaceCue{start,end,replacement:v,blink:true,mouth_cycle_frames:None});
+        }
+    }}
     av.attach(&mut d,target)?;d.unsupported.retain(|x|x!="Text overlays retained separately; raster export not yet integrated");
     for part in &d.parts{target.put(&source.asset(&part.asset)?)?;if let Some(h)=&part.mask{target.put(&source.asset(h)?)?;}}
     let raw=serde_json::to_vec_pretty(p)?;let h=target.put(&raw)?;d.legacy_source=Some(h);d.validate()?;target.save(&d)?;Ok(d)

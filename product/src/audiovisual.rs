@@ -1,9 +1,11 @@
 //! Shared Full HD overlays and bounded media references, independent of the UI.
 use crate::*;
+use std::sync::atomic::{AtomicBool,Ordering};
 use ab_glyph::{Font,FontArc,PxScale,ScaleFont,point};
 pub const INDEX:&str="nymi-av-v1";
 pub const WIDTH:u32=1920;
 pub const HEIGHT:u32=1080;
+pub const MAX_ACTIVE_CLIPS:usize=4;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Caption{pub start:u32,pub end:u32,pub kind:String,pub pt:String,pub en:String,pub rect:[u32;4]}
@@ -12,42 +14,76 @@ pub struct Caption{pub start:u32,pub end:u32,pub kind:String,pub pt:String,pub e
 pub struct Clip{pub start:u32,pub end:u32,pub source_start:u32,pub digest:String,pub size:u64,pub extension:String,pub rect:[u32;4],pub audio:bool}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FaceCue{pub start:u32,pub end:u32,pub replacement:Part}
+pub struct FaceCue{pub start:u32,pub end:u32,pub replacement:Part,#[serde(default,skip_serializing_if="is_false")]pub blink:bool,#[serde(default,skip_serializing_if="Option::is_none")]pub mouth_cycle_frames:Option<u32>}
+fn is_false(v:&bool)->bool{!*v}
+fn part_category(id:&str,category:&str)->bool{id==format!("equipment-{category}")||id.ends_with(&format!("-equipment-{category}"))}
+pub fn eye_part(id:&str)->bool{["olhos","eye-left","eye-right","pupil-left","pupil-right"].iter().any(|cat|part_category(id,cat))}
+/// Three discrete samples, from pinned editorV6Export.ts, on a document-local clock.
+pub fn mouth_scale(frame:u32,cycle:u32)->f64{
+    if cycle==0{return 1.;}
+    let phase=f64::from(frame%cycle)/f64::from(cycle);
+    let travel=if phase<=0.5{phase*2.}else{(1.-phase)*2.};
+    [1.,1.08,1.1325][(travel*2.).round()as usize]
+}
+/// Port of the pinned deterministic project blink scheduler; native IDs are ASCII.
+pub fn blink_events(project_id:&str,duration:u32)->Vec<(u32,u32,f64)>{
+    let mut state=2166136261u32;for c in project_id.bytes(){state=(state^u32::from(c)).wrapping_mul(16777619);}
+    let mut random=||{state=state.wrapping_add(0x6d2b79f5);let mut v=state;v=(v^(v>>15)).wrapping_mul(v|1);v^=v.wrapping_add((v^(v>>7)).wrapping_mul(v|61));f64::from(v^(v>>14))/4294967296.};
+    let mut start=0;let mut events=vec![];
+    let duration=duration.min(MAX_FRAMES);
+    loop{start+=75+(random()*31.).floor()as u32;let roll=random();if start>=duration{break;}events.push((start,(start+4).min(duration),roll));}events
+}
+/// Periodic texture sequence, using the existing part geometry and its local frame clock.
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssetCycle{pub part_id:String,pub frames:Vec<String>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize,Default)]
 #[serde(deny_unknown_fields)]
-pub struct Plan{pub captions:Vec<Caption>,pub clips:Vec<Clip>,pub english:bool,#[serde(default)]pub face_cues:Vec<FaceCue>}
+pub struct Plan{pub captions:Vec<Caption>,pub clips:Vec<Clip>,pub english:bool,#[serde(default)]pub face_cues:Vec<FaceCue>,#[serde(default,skip_serializing_if="Vec::is_empty")]pub asset_cycles:Vec<AssetCycle>}
 fn rect(r:[u32;4])->bool{r[2]>0&&r[3]>0&&r[0].checked_add(r[2]).is_some_and(|x|x<=WIDTH)&&r[1].checked_add(r[3]).is_some_and(|y|y<=HEIGHT)}
 impl Plan{
     pub fn validate(&self,duration:u32)->Result<()>{
         if self.captions.len()>10000||self.clips.len()>500||self.face_cues.len()>20000{return Err(bad("AV item limits"));}
         for c in &self.captions{if c.start>=c.end||c.end>duration||!rect(c.rect)||!matches!(c.kind.as_str(),"fala"|"pensamento"|"narrador")||c.pt.len()>10000||c.en.len()>10000{return Err(bad("caption range/geometry"));}}
-        let mut intervals=vec![];
-        for c in &self.clips{if c.start>=c.end||c.end>duration||c.source_start.checked_add(c.end-c.start).is_none_or(|f|f>MAX_FRAMES)||!valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v")||c.size==0||c.size>16*1024*1024*1024||!rect(c.rect){return Err(bad("media clip range/geometry"));}intervals.push((c.start,c.end));}
-        intervals.sort();if intervals.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping video clips not implemented"));}
-        let mut times:BTreeMap<&str,Vec<(u32,u32)>>=BTreeMap::new();
+        // The vector order is composition order, last active clip on top.
+        // End events sort before start events at the same frame (half-open).
+        let mut events=vec![];
+        for (i,c) in self.clips.iter().enumerate(){if self.clips[..i].contains(c){return Err(bad("duplicate video clip"));}if c.start>=c.end||c.end>duration||c.source_start.checked_add(c.end-c.start).is_none_or(|f|f>MAX_FRAMES)||!valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v")||c.size==0||c.size>16*1024*1024*1024||!rect(c.rect){return Err(bad("media clip range/geometry"));}events.push((c.start,1i32));events.push((c.end,-1i32));}
+        events.sort();let mut active=0i32;for(_,delta)in events{active+=delta;if active>MAX_ACTIVE_CLIPS as i32{return Err(bad("active video decoder budget"));}}
+        let mut cycles=BTreeSet::new();
+        if self.asset_cycles.len()>128{return Err(bad("asset cycle limit"));}
+        for cycle in &self.asset_cycles{if !valid_id(&cycle.part_id)||!cycles.insert(cycle.part_id.as_str())||cycle.frames.len()<2||cycle.frames.len()>120||cycle.frames.iter().any(|h|!valid_hash(h)){return Err(bad("asset cycle shape"));}}
+        let mut times:BTreeMap<(&str,bool),Vec<(u32,u32)>>=BTreeMap::new();
         for c in &self.face_cues{let p=&c.replacement;if c.start>=c.end||c.end>duration||!valid_id(&p.id)||!valid_hash(&p.asset)||p.mask.as_ref().is_some_and(|h|!valid_hash(h))||p.parent.is_none()||p.keys.len()!=1||p.keys[0].frame!=0||p.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||p.rect[2]<=0.||p.rect[3]<=0.{return Err(bad("face cue geometry/range"));}
             let k=&p.keys[0];if [k.x,k.y,k.rotation,k.sx,k.sy].iter().any(|x|!x.is_finite()||x.abs()>8192.)||k.sx.abs()<0.01||k.sy.abs()<0.01||k.sx.abs()>16.||k.sy.abs()>16.{return Err(bad("face cue transform"));}
-            times.entry(&p.id).or_default().push((c.start,c.end));}
+            if c.blink&&(!eye_part(&p.id)||c.mouth_cycle_frames.is_some())||c.mouth_cycle_frames.is_some_and(|n|!matches!(n,30|60|90|180)||!part_category(&p.id,"mouth")){return Err(bad("face cue animation mode"));}
+            times.entry((p.id.as_str(),c.blink)).or_default().push((c.start,c.end));}
         for t in times.values_mut(){t.sort();if t.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping face cues"));}}Ok(())
+    }
+    pub fn active_clips(&self,frame:u32)->impl Iterator<Item=(usize,&Clip)>{
+        self.clips.iter().enumerate().filter(move|(_,c)|c.start<=frame&&frame<c.end)
     }
     pub fn validate_document(&self,d:&Document)->Result<()>{
         self.validate(d.duration)?;let parts=d.parts.iter().map(|p|(p.id.as_str(),p)).collect::<BTreeMap<_,_>>();
+        for cycle in &self.asset_cycles{let base=parts.get(cycle.part_id.as_str()).ok_or_else(||bad("asset cycle target missing"))?;if base.mask.is_some()||d.parts.iter().any(|p|p.parent.as_deref()==Some(cycle.part_id.as_str()))||self.face_cues.iter().any(|cue|cue.replacement.id==cycle.part_id)||cycle.frames.first()!=Some(&base.asset){return Err(bad("asset cycle requires compatible unmasked leaf and initial asset"));}}
         for cue in &self.face_cues{let p=&cue.replacement;let base=parts.get(p.id.as_str()).ok_or_else(||bad("face cue target missing"))?;
             if base.parent!=p.parent||base.track!=p.track||d.parts.iter().any(|x|x.parent.as_deref()==Some(p.id.as_str()))||cue.start<base.start||cue.end>base.end{return Err(bad("face cue requires compatible leaf and interval"));}}
         Ok(())
     }
     pub fn from_doc(d:&Document,s:&Store)->Result<Self>{let p=if let Some(h)=d.legacy_assets.get(INDEX){serde_json::from_slice(&s.asset(h)?)?}else{Self::default()};p.validate_document(d)?;Ok(p)}
     pub fn attach(&self,d:&mut Document,s:&Store)->Result<()>{self.validate_document(d)?;d.legacy_assets.insert(INDEX.into(),s.put(&serde_json::to_vec(self)?)?);Ok(())}
-    pub fn verify_media(&self,s:&Store)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file(&path)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
+    pub fn verify_media(&self,s:&Store)->Result<()>{self.verify_media_cancelable(s,&AtomicBool::new(false))}
+    pub fn verify_media_cancelable(&self,s:&Store,cancel:&AtomicBool)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if cancel.load(Ordering::Relaxed){return Err(bad("media verification cancelled"));}if seen_assets.insert(h){s.asset(h)?;}}}for cycle in &self.asset_cycles{for h in &cycle.frames{if cancel.load(Ordering::Relaxed){return Err(bad("media verification cancelled"));}if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file_cancelable(&path,cancel)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
 }
 pub fn media_path(s:&Store,c:&Clip)->Result<PathBuf>{
     if !valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v"){return Err(bad("media path"));}
     let p=s.root.join("av-media").join(format!("{}.{}",c.digest,c.extension));let m=fs::symlink_metadata(&p)?;if !m.is_file()||m.file_type().is_symlink()||m.len()!=c.size{return Err(bad("media unavailable"));}Ok(p)
 }
-pub fn digest_file(p:&Path)->Result<(u64,String)>{
+pub fn digest_file(p:&Path)->Result<(u64,String)>{digest_file_cancelable(p,&AtomicBool::new(false))}
+pub fn digest_file_cancelable(p:&Path,cancel:&AtomicBool)->Result<(u64,String)>{
     let m=fs::symlink_metadata(p)?;if !m.is_file()||m.file_type().is_symlink(){return Err(bad("regular media file required"));}
     let mut f=File::open(p)?;let mut h=Sha256::new();let mut b=vec![0;1024*1024];let mut total=0u64;
-    loop{let n=f.read(&mut b)?;if n==0{break;}total=total.checked_add(n as u64).ok_or_else(||bad("media size"))?;if total>16*1024*1024*1024{return Err(bad("media size"));}h.update(&b[..n]);}
+    loop{if cancel.load(Ordering::Relaxed){return Err(bad("media digest cancelled"));}let n=f.read(&mut b)?;if n==0{break;}total=total.checked_add(n as u64).ok_or_else(||bad("media size"))?;if total>16*1024*1024*1024{return Err(bad("media size"));}h.update(&b[..n]);}
     if total!=m.len(){return Err(bad("media changed"));}Ok((total,format!("{:x}",h.finalize())))
 }
 pub fn copy_media(path:&Path,target:&Store,start:u32,end:u32,source_start:u32,rect:[u32;4],audio:bool)->Result<Clip>{

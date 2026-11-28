@@ -50,3 +50,34 @@ fn setup(s:&Store)->(Library,String){let mut l=Library::default();let m=l.publis
     let v=serde_json::json!([{"id":"legacy-uuid","name":"Ana","hair":"original","outfit":"original","skin":"original","customization":{"gender":"female","modelSlot":1,"poseSlot":1,"proportions":{"head":130},"faceAppearance":{"customField":"retain"}},"createdAt":"2026-01-01","updatedAt":"2026-01-01"}]);
     let path=t.0.join("characters.json");fs::write(&path,serde_json::to_vec(&v).unwrap()).unwrap();assert_eq!(import_roster(&path,&s,&mut l).unwrap(),1);let c=&l.characters["legacy-uuid"];assert_eq!(c.proportions[1],130);assert_eq!(c.pose,Some(1));assert_eq!(serde_json::from_slice::<serde_json::Value>(&s.asset(c.legacy_source.as_ref().unwrap()).unwrap()).unwrap(),v[0]);assert!(import_roster(&path,&s,&mut l).is_err());l.validate(&s).unwrap();
 }
+
+#[test]
+fn temporal_hair_cycle_matches_preview_after_snapshot_and_seek(){
+    let t=Temp::new();let source=Store::new(t.0.join("library")).unwrap();let target=Store::new(t.0.join("production")).unwrap();let(mut l,c)=setup(&source);
+    let model=l.characters[&c].model.clone();
+    let im=image::RgbaImage::from_fn(32,48,|x,y|image::Rgba([x as u8*7,y as u8*4,120,255]));let mut raw=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut raw,image::ImageFormat::Png).unwrap();
+    let asset=source.put(&raw.into_inner()).unwrap();
+    let component=l.publish_component(Component{name:"Cabelo".into(),category:"frontHair".into(),model,bone:"head".into(),image:asset,rect:[-120.,-80.,240.,160.],layer:20,transform:Transform::default()}).unwrap();
+    let settings=hair_motion::Settings::default();l.edit(&c,0,|c|{c.equipped.insert("frontHair".into(),component);c.hair_settings=Some(settings.clone());}).unwrap();
+    let mut w=Workspace::default();let scene=w.create_scene("Cena".into()).unwrap();w.add_actor_baked(&scene,&l,&c,&source).unwrap();
+    let script=w.create_script("Roteiro".into(),vec![c.clone()]).unwrap();w.scripts.get_mut(&script).unwrap().opening=Some(Section{id:"opening".into(),timeline:"unspecified".into(),scene_end_seconds:Some(200.),..Default::default()});
+    let p=plan(&w,&script,&scene).unwrap();assert_eq!(p.duration,6000);let d=materialize(&w,&p,&source,&target).unwrap();assert!(d.unsupported.is_empty());
+    let av=audiovisual::Plan::from_doc(&d,&target).unwrap();assert_eq!(av.asset_cycles.len(),1);let cycle=&av.asset_cycles[0];assert_eq!(cycle.frames.len(),120);assert_ne!(cycle.frames[0],cycle.frames[60]);
+    let mut preview=l.resolve(&l.characters[&c],60).unwrap();hair_motion::persist(&mut preview,&source,&settings,60).unwrap();
+    assert_eq!(cycle.frames[60],preview.parts.iter().find(|p|p.id=="equipment-frontHair").unwrap().asset);
+    let mut sc=scene::Scene::load(&d,&target).unwrap();let mut a=vec![0;1920*1080];let mut b=a.clone();sc.render(&d,0,&mut a).unwrap();sc.render(&d,60,&mut b).unwrap();assert_ne!(a,b);
+    sc.render(&d,5940,&mut a).unwrap();assert_eq!(a,b);sc.render(&d,60,&mut a).unwrap();assert_eq!(a,b);
+    assert_eq!(target.recover().unwrap().0,d);
+}
+
+#[test]
+fn portable_full_source_preserved_with_explicit_conversion_gates(){
+    let t=Temp::new();let store=Store::new(t.0.join("library")).unwrap();let(l,c)=setup(&store);let mut w=Workspace::default();
+    let raw=serde_json::to_vec(&serde_json::json!({"format":"NYMI_EDITOR_V6_REACT_V1","title":"V15.2","cast":[{"character":"Ana","x":15,"y":0,"scale":82,"expression":"normal"}],"videos":[{"videoNumber":1,"startSeconds":0,"durationSeconds":2,"presentation":{"loadingGif":true}}],"intro":[{"text":"intro"}],"beats":[{"character":"Ana","startSeconds":1,"poseSlot":1}],"lines":[{"character":"Ana","kind":"speech","text":"Oi","englishText":"Hi","startSeconds":0.5,"durationSeconds":1.5,"x":2}],"durationSeconds":10})).unwrap();
+    let path=t.0.join("full.json");fs::write(&path,&raw).unwrap();let id=import_react(&mut w,&store,&l,&path).unwrap();
+    let script=&w.scripts[&id];assert!(script.portable_warnings.len()>=5);assert_eq!(script.opening.as_ref().unwrap().scene_end_seconds,Some(10.));
+    assert_eq!(export_portable_original(&w,&store,&id).unwrap(),raw);assert_eq!(fs::read(path).unwrap(),raw);
+    let sc=w.create_scene("Cena".into()).unwrap();w.add_actor(&sc,&l,&c).unwrap();assert!(plan(&w,&id,&sc).is_err());
+    let out=t.0.join("native.json");fs::write(&out,export_script(&w,&id).unwrap()).unwrap();let copy=import_native_script(&mut w,&store,&l,&out).unwrap();
+    assert_eq!(w.scripts[&copy].portable_warnings,w.scripts[&id].portable_warnings);assert_eq!(export_portable_original(&w,&store,&copy).unwrap(),raw);assert!(plan(&w,&copy,&sc).is_err());
+}

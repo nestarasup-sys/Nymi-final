@@ -52,4 +52,83 @@ struct Tmp(PathBuf);impl Tmp{fn new()->Self{let p=std::env::temp_dir().join(form
     let p=eco::plan(&w,&id,&scene).unwrap();let d=eco::materialize(&w,&p,&source,&target).unwrap();assert!(d.unsupported.is_empty());let arm=d.parts.iter().find(|p|p.id.ends_with("-arm")).unwrap();
     assert_eq!(scene::sample(arm,0).rotation,0.);assert_eq!(scene::sample(arm,15).rotation,40.);assert_eq!(scene::sample(arm,30).rotation,0.);
     let av=Plan::from_doc(&d,&target).unwrap();assert_eq!(av.face_cues.len(),1);assert_eq!(av.face_cues[0].start,15);let mut sc=scene::Scene::load(&d,&target).unwrap();let mut a=vec![0;1920*1080];let mut b=a.clone();sc.render(&d,0,&mut a).unwrap();sc.render(&d,15,&mut b).unwrap();assert_ne!(a,b);assert!(b.iter().any(|p|*p==u32::from_le_bytes([0,255,0,255])));assert!(a.iter().any(|p|*p==u32::from_le_bytes([255,0,0,255])));
+    // Face intervals are half-open: last talk frame, then idle; seek backwards is deterministic.
+    let red=u32::from_le_bytes([255,0,0,255]);let green=u32::from_le_bytes([0,255,0,255]);
+    sc.render(&d,29,&mut a).unwrap();assert!(a.contains(&green));assert!(!a.contains(&red));
+    sc.render(&d,30,&mut a).unwrap();assert!(a.contains(&red));assert!(!a.contains(&green));
+    sc.render(&d,15,&mut a).unwrap();assert_eq!(a,b);
+}
+
+#[test]
+fn cancelled_probe_does_not_spawn_missing_executable(){
+    let t=Tmp::new();
+    let err=media_probe::run_cancelable(&t.0.join("missing.exe"),&[],1024,std::time::Duration::from_secs(1),&AtomicBool::new(true)).unwrap_err();
+    assert!(err.to_string().contains("cancelled"));
+}
+
+// Direct child process (no shell or descendants), usable on the Windows runner.
+#[test]
+#[ignore = "child fixture, launched explicitly by cancellation test"]
+fn media_probe_child_waits(){std::thread::sleep(std::time::Duration::from_secs(20));}
+
+#[test]
+fn cancel_running_probe(){
+    use std::{ffi::OsString,time::Duration};
+    let cancel=AtomicBool::new(false);
+    let args=["--ignored","--exact","media_probe_child_waits"].map(OsString::from);
+    let exe=std::env::current_exe().unwrap();
+    std::thread::scope(|scope|{
+        scope.spawn(||{std::thread::sleep(Duration::from_millis(250));cancel.store(true,Ordering::Relaxed);});
+        let err=media_probe::run_cancelable(&exe,&args,4096,Duration::from_secs(8),&cancel).unwrap_err();
+        assert!(err.to_string().contains("cancelled"));
+    });
+}
+
+#[test]
+fn recovery_rejects_same_size_corrupt_media_and_falls_back(){
+    let t=Tmp::new();let s=Store::new(t.0.join("project")).unwrap();let d=demo(&s).unwrap();s.save(&d).unwrap();
+    let input=t.0.join("source.mp4");fs::write(&input,b"synthetic bytes").unwrap();
+    let clip=copy_media(&input,&s,0,30,0,[0,0,640,360],false).unwrap();
+    let mut changed=d.clone();changed.revision+=1;Plan{clips:vec![clip.clone()],..Default::default()}.attach(&mut changed,&s).unwrap();s.save(&changed).unwrap();
+    assert_eq!(s.recover().unwrap().0,changed);
+    fs::write(media_path(&s,&clip).unwrap(),b"corrupted bytes").unwrap();
+    let (recovered,skipped)=s.recover().unwrap();assert_eq!(recovered,d);assert_eq!(skipped,1);
+    assert_eq!(fs::read(input).unwrap(),b"synthetic bytes");
+}
+#[test]
+fn backup_rejects_active_project_publication(){
+    let t=Tmp::new();let source=t.0.join("project");let s=Store::new(source.clone()).unwrap();s.save(&demo(&s).unwrap()).unwrap();
+    fs::write(source.join(".publish.lock"),b"").unwrap();let dest=t.0.join("backup");
+    assert!(backup::create(&source,&dest).is_err());assert!(!dest.exists());
+    fs::remove_file(source.join(".publish.lock")).unwrap();backup::create(&source,&dest).unwrap();backup::verify(&dest).unwrap();
+}
+#[test]
+fn digest_cancellation_checks_before_read(){
+    let t=Tmp::new();let file=t.0.join("data");fs::write(&file,b"fixture").unwrap();
+    assert!(digest_file_cancelable(&file,&AtomicBool::new(true)).unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(digest_file(&file).unwrap().0,7);
+}
+
+#[test]
+fn overlay_intervals_respect_order_and_decoder_budget(){
+    let t=Tmp::new();let s=Store::new(t.0.join("store")).unwrap();let path=t.0.join("source.mp4");fs::write(&path,b"fixture").unwrap();
+    let base=copy_media(&path,&s,0,30,0,[0,0,640,360],true).unwrap();let mut overlay=base.clone();overlay.start=10;overlay.end=20;overlay.rect=[100,100,320,180];overlay.audio=false;
+    let mut p=Plan{clips:vec![base.clone(),overlay.clone()],..Default::default()};p.validate(30).unwrap();
+    assert_eq!(p.active_clips(9).map(|(i,_)|i).collect::<Vec<_>>(),vec![0]);
+    assert_eq!(p.active_clips(10).map(|(i,_)|i).collect::<Vec<_>>(),vec![0,1]);
+    assert_eq!(p.active_clips(20).map(|(i,_)|i).collect::<Vec<_>>(),vec![0]);
+    for x in [200,300,400]{let mut v=overlay.clone();v.rect[0]=x;p.clips.push(v);}
+    assert!(p.validate(30).is_err());p.clips.pop();p.validate(30).unwrap();
+    // The shared compositor is deterministic: last active opaque clip is on top.
+    let mut pixels=vec![0u32;1920*1080];blit_video([0,0,1,1],&[255,0,0,255],&mut pixels).unwrap();blit_video([0,0,1,1],&[0,255,0,255],&mut pixels).unwrap();
+    assert_eq!(pixels[0].to_le_bytes(),[0,255,0,255]);
+}
+
+#[test]
+fn pinned_mouth_and_blink_clock_goldens(){
+    assert_eq!(mouth_scale(0,30),1.);assert_eq!(mouth_scale(7,30),1.08);assert_eq!(mouth_scale(15,30),1.1325);
+    assert_eq!(mouth_scale(30,30),1.);assert_eq!(mouth_scale(60,60),1.);assert_eq!(mouth_scale(45,90),1.1325);
+    let v=blink_events("scene-1",500);assert_eq!(v.iter().map(|(s,e,_)|(*s,*e)).collect::<Vec<_>>(),vec![(93,97),(187,191),(286,290),(368,372),(450,454)]);
+    assert!((v[0].2-0.372005351819098).abs()<1e-12);
+    assert_eq!(blink_events("scene-1",95),vec![(93,95,v[0].2)]);
 }
