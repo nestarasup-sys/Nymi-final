@@ -27,6 +27,16 @@ jobs:
           render-rs/target/release/nymi-render-lab --rig-frame demo/rig.nmp 30 > demo/frame30.rgba
           python -c "from pathlib import Path; p=Path('demo/rig.rgba').read_bytes(); n=320*240*4; assert len(p)==60*n; assert p[30*n:31*n]==Path('demo/frame30.rgba').read_bytes(); assert p[:n]!=p[30*n:31*n]"
           sha256sum demo/rig.rgba demo/frame30.rgba
+      - name: Compare affine GPU shader via software Vulkan
+        run: |
+          sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+          cargo build --locked --release --features gpu --manifest-path render-rs/Cargo.toml
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          render-rs/target/release/nymi-render-lab --rig-gpu demo/rig.nmp > demo/rig-gpu.rgba
+          cmp demo/rig.rgba demo/rig-gpu.rgba
+          sha256sum demo/rig-gpu.rgba
       - uses: actions/upload-artifact@v4
         with:
           name: rig-fixture

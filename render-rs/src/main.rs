@@ -2,17 +2,25 @@
 use nymi_render_lab::{Plan, MAX_PLAN_BYTES, write_words};
 use std::{error::Error, fs::File, io::{self, BufReader, BufWriter, Write}};
 #[cfg(feature="gpu")] mod gpu;
+#[cfg(feature="gpu")] mod rig_gpu;
 
 fn main() -> Result<(),Box<dyn Error>> {
     let args:Vec<_>=std::env::args_os().collect();
     if args.len()<3 { return Err("usage: nymi-render-lab --cpu|--gpu|--rig plan.nmp; --rig-frame plan.nmp frame [command opacity]".into()); }
-    if matches!(args[1].to_str(),Some("--rig")|Some("--rig-frame")){
+    if matches!(args[1].to_str(),Some("--rig")|Some("--rig-frame")|Some("--rig-gpu")){
         let file=File::open(&args[2])?;
         if file.metadata()?.len()>MAX_PLAN_BYTES {return Err("plan too large".into());}
         let mut plan=nymi_render_lab::rig::RigPlan::read(BufReader::new(file))?;
         let mut pixels=vec![0;(plan.width*plan.height) as usize];
         let mut output=BufWriter::new(io::stdout().lock());
-        if args[1]=="--rig-frame"{
+        if args[1]=="--rig-gpu"{
+            #[cfg(feature="gpu")] {
+                if args.len()!=3{return Err("unexpected args".into());}
+                let renderer=pollster::block_on(rig_gpu::Renderer::new(&plan))?;
+                for frame in 0..plan.frames.len(){renderer.write_frame(&plan,frame,&mut output)?;}
+            }
+            #[cfg(not(feature="gpu"))] return Err("compile with --features gpu".into());
+        } else if args[1]=="--rig-frame"{
             if args.len()!=4 && args.len()!=6{return Err("frame [command opacity] required".into());}
             let frame:usize=args[3].to_str().ok_or("frame")?.parse()?;
             if args.len()==6{
