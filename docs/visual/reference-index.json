@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "reference": "d7266a28",
+  "status": "reference_only",
+  "screenshots": [
+    {
+      "id": "NAV-REF-001",
+      "filename": "Captura de tela 2026-11-27 230844.png",
+      "width": 1155,
+      "height": 62,
+      "sha256": "6e40fbe1426f081e3f812c88644db9ff4a61465aea22ffe5a3de73879599e78e",
+      "scope": "cropped navigation; Customizar active; no workspace content; original image not uploaded to public repository",
+      "dpi": "unknown"
+    }
+  ],
+  "navigation": {
+    "sources": [
+      "src/renderer/src/ui/components/TopBar.tsx",
+      "src/renderer/src/ui/components/TopBar.css",
+      "src/shared/applicationRoutes.ts"
+    ],
+    "groups": [
+      {
+        "label": "Produção",
+        "tone": "rose",
+        "surface": "#fbe8f1",
+        "border": "#f0d2e1",
+        "ink": "#63354f",
+        "accent": "#a1346b",
+        "hover": "#f5d8e7",
+        "sections": [
+          "Customizar",
+          "Roteiros",
+          "Editor V6",
+          "Base de vídeos"
+        ]
+      },
+      {
+        "label": "Studio e biblioteca",
+        "tone": "violet",
+        "surface": "#eee8fb",
+        "border": "#dfd4f2",
+        "ink": "#4e3a70",
+        "accent": "#7048a2",
+        "hover": "#e5dbf7",
+        "sections": [
+          "Studio",
+          "Biblioteca V6"
+        ]
+      },
+      {
+        "label": "Desenvolvimento",
+        "tone": "slate",
+        "surface": "#e9eff7",
+        "border": "#d8e1ef",
+        "ink": "#354c65",
+        "accent": "#42688e",
+        "hover": "#dae6f3",
+        "sections": [
+          "Logs Dev",
+          "Fabricador Dev"
+        ]
+      }
+    ],
+    "cssPx": {
+      "groupRadius": 13,
+      "buttonRadius": 8,
+      "groupGap": 2,
+      "groupPadding": 3,
+      "navGap": 10,
+      "minButtonHeight": 38,
+      "fontSize": 13,
+      "fontWeight": 650,
+      "iconSize": 16,
+      "activeIndicatorHeight": 2,
+      "minTopBarHeight": 67
+    },
+    "states": [
+      "active",
+      "hover",
+      "focus-visible",
+      "pending-save navigation",
+      "failure stays in current area",
+      "responsive horizontal overflow",
+      "reduced motion"
+    ],
+    "activeSurface": "#ffffff",
+    "layout": "horizontal; slate group aligned to right via auto margin"
+  },
+  "workspaceCaptureStatus": {
+    "Customizar": "not_received",
+    "Roteiros": "not_received",
+    "Editor V6": "not_received",
+    "Base de vídeos": "not_received",
+    "Studio": "not_received",
+    "Biblioteca V6": "not_received",
+    "Logs Dev": "not_received",
+    "Fabricador Dev": "not_received"
+  }
+}

@@ -15,7 +15,7 @@ Decisão explícita do autor antes do Ciclo 04: Nymi é um aplicativo inspirado 
 | Bibliotecas / Base de Vídeos | Recursos gráficos e audiovisuais, referências e organização reutilizável em roteiros e cenas. |
 | Logs DEV / manutenção | Diagnóstico, segurança de dados, backups, recuperação e ferramentas de administração. |
 
-A área de personagens é domínio de produto explícito; na referência, o roster aparece dentro de Customizar, sem rota canônica exclusiva. Não inventar uma tela legada separada: propor navegação própria ou seção integrada conforme UX e inventário; entregar gerenciamento completo, não apenas um seletor de elenco de vídeo. Página inicial deve privilegiar personagens/Customizador (preservar padrão do legado até decisão explícita). Fabricador, Roteiros, Studio, bibliotecas e editor devem ser acessíveis diretamente, sem criar projeto audiovisual como pré-requisito.
+A área de personagens é domínio de produto explícito; na referência, o roster aparece dentro de Customizar, sem rota canônica exclusiva. Preservar gerenciamento dentro de Customizar conforme legado e referência de navegação; não criar nona aba principal sem aprovação. Entregar gerenciamento completo, não apenas um seletor de elenco de vídeo. Página inicial deve privilegiar personagens/Customizador (preservar padrão do legado até decisão explícita). Fabricador, Roteiros, Studio, bibliotecas e editor devem ser acessíveis diretamente, sem criar projeto audiovisual como pré-requisito.
 
 ## Jornadas essenciais (gates independentes)
 
@@ -36,3 +36,6 @@ A aceitação exige todas as jornadas, com testes por área e de integração; e
 - [roteiros.ts](../reference/source/src/shared/roteiros.ts) define documentos, IDs do elenco, fichas e relacionamentos, seções e falas; [RoteirosPage](../reference/source/src/renderer/src/features/roteiros/RoteirosPage.tsx) carrega personagens e biblioteca sem depender de timeline.
 
 Esta revisão fixa direção de produto e critérios, não afirma implementação. [ADR 0008](adr/0008-character-first-ecosystem.md) e [roadmap](cycles-03-07.md) regem a próxima etapa.
+
+## Fidelidade visual
+Todas as oito áreas da navegação original e seus fluxos são necessários. Preservar design real do legado; não impor sidebar ou tema escuro. [Requisitos visuais](visual/README.md).

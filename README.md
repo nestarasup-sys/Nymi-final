@@ -38,3 +38,6 @@ Trabalhar por ciclos de cinco passos aprovados, com autonomia nas subtarefas. Re
 
 ## Alvo exclusivo e próximos ciclos
 Windows 11 x64, Ryzen 5 4600G, RX 7600 8 GiB, 16 GiB RAM, SSD SATA. Full HD 1920x1080, 30 FPS padrão/24 legado; sem 4K ou portabilidade como gate. [Perfil](docs/target-hardware.md), [ADR 0006](docs/adr/0006-windows-rx7600.md), [matriz](docs/parity/README.md), [planejamento 03–07](docs/cycles-03-07.md), [qualificação local](tools/windows/README.md). Exemplos históricos acima podem conter Linux, não são alvo de manutenção. CI atual Windows. Não há medição na RX7600 até teste físico. 
+
+## Fidelidade ao design original
+Preservar interfaces, navegação horizontal, paleta, ícones, disposição, dimensões e fluxo de cada área, além da paridade funcional. [Referências e protocolo visual](docs/visual/README.md). Nenhum redesign global; refinamentos locais justificados.

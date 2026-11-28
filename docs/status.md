@@ -11,3 +11,6 @@ Autor esclareceu Nymi como ecossistema Gacha centrado em personagens, com editor
 ## Continuidade
 
 Aguardar aprovação conjunta dos cinco passos do [Ciclo 04](cycle-04-proposed.md). Fechar gates do Ciclo 03, priorizar fundação do ecossistema, biblioteca de personagens, Fabricador e Customizador, ampliar inventário e preservar fonte. Ver [roadmap 03–07](cycles-03-07.md). Histórico: [Ciclo 02](cycle-02.md), [preparação 03](pre-cycle-03.md), [diagnóstico legado](cycle02-legacy-failures.md), [perfil hardware](target-hardware.md). Não executar novas frentes sem autorização do conjunto.
+
+## Referência visual antes do Ciclo 04
+Autor exige fidelidade máxima às interfaces originais e preservação de todas as áreas. Uma captura recebida (NAV-REF-001, barra horizontal, 1155×62); cotejada com TopBar.tsx/CSS. [Protocolo e índice](visual/README.md). Capturas de conteúdo ainda não recebidas. Mockups de sidebar/tema escuro não são direção de design; roster dentro de Customizar. Sem alterações de código nem início do Ciclo 04.

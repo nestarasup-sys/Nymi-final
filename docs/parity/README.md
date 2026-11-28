@@ -29,3 +29,6 @@ Toda capacidade ativa identificada deve estar validada ou substituída com equiv
 
 ## Revisão de identidade antes do Ciclo 04
 79 entradas: 25 parciais, 54 não implementadas, 0 paridade integral validada. Novos IDs CHAR-001–005, NAV-002–003 e RO-004–005 ancorados em fontes oficiais inspecionadas. Biblioteca de personagens é domínio explícito, não apenas elenco de cena; legado gerencia roster em Customizar, sem rota exclusiva. Roteiros independente da timeline. Critérios de aceitação por área e jornadas J1–J6 em [identidade](../product-identity.md). A matriz não é inventário exaustivo nem percentual de produto. Nenhuma implementação nova declarada.
+
+## Dimensão visual
+[Protocolo visual](../visual/README.md) e índice de capturas. NAV-REF-001 confirma a barra recortada; nenhum workspace foi visto nas imagens ainda. A validação por ID precisa incluir evidência visual quando houver controle/interface. Presença de rótulos de abas não prova implementação funcional. Não alterar os estados da matriz sem testes.

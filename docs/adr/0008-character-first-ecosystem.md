@@ -36,3 +36,6 @@ Gates eliminatórios: jornadas J1–J6 de [identidade](../product-identity.md), 
 ## Consequência imediata
 
 Ciclo 04 começa, após aprovação, pela base de domínios, shell multiárea e biblioteca de personagens, depois recursos de autoria e integração. Roteiros recebe contrato de fronteira agora e implementação dedicada no Ciclo 05 (antes da integração audiovisual), incluindo fichas e vínculo por ID. Ciclos 06/07 mantêm export profissional e aceitação de todas as áreas. Nenhum código Rust ou referência oficial é alterado pela presente decisão.
+
+## Restrição de experiência visual (posterior)
+A arquitetura lógica não determina reorganização de telas. Preservar navegação horizontal e gerenciamento de personagens dentro de Customizar; toolkit será avaliado por fidelidade a todas as interfaces reais, não só performance. [Protocolo visual](../visual/README.md).
