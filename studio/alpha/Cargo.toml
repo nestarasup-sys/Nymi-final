@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 nymi-project = { path = "../../product" }
 nymi-render-lab = { path = "../../render-rs", features = ["gpu"] }
-eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow"] }
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "wgpu"] }
 rfd = { version = "=0.15.3", default-features = false }
 
 pollster = "=0.4.0"

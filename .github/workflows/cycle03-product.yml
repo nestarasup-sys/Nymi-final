@@ -54,10 +54,13 @@ jobs:
           $exe = Resolve-Path 'studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe'
           $p = Start-Process -FilePath $exe -ArgumentList @('smoke-project','--smoke') -PassThru
           if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'GUI smoke timeout' }
+          if (Test-Path smoke-project/gui-smoke.json) { Get-Content smoke-project/gui-smoke.json }
           if ($p.ExitCode -ne 0) { throw "GUI smoke failed $($p.ExitCode)" }
           $cli = 'product/target/x86_64-pc-windows-msvc/release/project-cli.exe'
-          & $cli check smoke-project
+          $check = & $cli check smoke-project
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $check
+          if ($check -notmatch "revision=3 ") { throw "GUI did not persist smoke edit/undo/redo" }
       - uses: actions/upload-artifact@v4
         if: always()
         with:

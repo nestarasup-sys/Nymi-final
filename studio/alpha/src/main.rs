@@ -160,8 +160,26 @@ impl eframe::App for App{
 }
 fn main()->eframe::Result<()>{
     let mut args=std::env::args_os().skip(1);let path=args.next().map(PathBuf::from);let smoke=args.any(|a|a=="--smoke");
-    let options=eframe::NativeOptions{viewport:egui::ViewportBuilder::default().with_inner_size([1440.,850.]).with_min_inner_size([960.,600.]),..Default::default()};
-    eframe::run_native("Nymi Alpha 01",options,Box::new(move|cc|{
+    let diagnostic=if smoke{path.as_ref().map(|p|p.join("gui-smoke.json"))}else{None};
+    let mut setup=eframe::egui_wgpu::WgpuSetupCreateNew::default();
+    setup.instance_descriptor.backends=eframe::wgpu::Backends::DX12;
+    setup.native_adapter_selector=Some(std::sync::Arc::new(move|adapters,surface|{
+        let compatible=|a:&eframe::wgpu::Adapter|surface.is_none_or(|s|a.is_surface_supported(s));
+        if smoke {
+            // CI smoke may use the Windows software adapter; NOT a target GPU test.
+            return adapters.iter().find(|a|compatible(a)).cloned().ok_or_else(||"no DX12 smoke adapter".into());
+        }
+        let mut exact=adapters.iter().filter(|a|{
+            let i=a.get_info();compatible(a)&&nymi_render_lab::target::is_target_adapter(&i.name,i.vendor,i.device_type==eframe::wgpu::DeviceType::DiscreteGpu)
+        });
+        let a=exact.next().cloned().ok_or_else(||"RX 7600 DX12 display adapter unavailable".to_owned())?;
+        if exact.next().is_some(){return Err("ambiguous RX 7600 display adapters".into());}Ok(a)
+    }));
+    let options=eframe::NativeOptions{renderer:eframe::Renderer::Wgpu,wgpu_options:eframe::egui_wgpu::WgpuConfiguration{wgpu_setup:setup.into(),desired_maximum_frame_latency:Some(1),..Default::default()},viewport:egui::ViewportBuilder::default().with_inner_size([1440.,850.]).with_min_inner_size([960.,600.]),..Default::default()};
+    let result=eframe::run_native("Nymi Alpha 01",options,Box::new(move|cc|{
         let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::dark();cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke)))
-    }))
+    }));
+    if let Some(p)=diagnostic{let message=match &result{Ok(())=>String::from("eframe returned success"),Err(e)=>format!("eframe error: {e}")};let _=std::fs::write(p,message);}
+    if !smoke{if let Err(e)=&result{rfd::MessageDialog::new().set_title("Nymi — erro de inicialização").set_description(e.to_string()).show();}}
+    result
 }
