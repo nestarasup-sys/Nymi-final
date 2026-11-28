@@ -45,7 +45,8 @@
     "qtArtifact": 15242129817,
     "rustLinuxArtifact": 15242800170,
     "windowsBuildRun": 46094020973,
-    "windowsBuildResult": "not yet verified"
+    "windowsBuildResult": "success; GUI launch not tested on Windows",
+    "windowsArtifact": 15242656085
   },
   "legacy": {
     "tests": 586,

@@ -11,3 +11,6 @@ cargo run --manifest-path studio/rust/Cargo.toml -- rig.nmp
 python -m pip install PySide6==6.8.3
 python studio/qt/app.py render-rs/target/release/nymi-render-lab rig.nmp
 ```
+
+## Windows experimental
+[Artefatos da CI](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46094020973#artifacts) — rust-studio-lab-windows. Extraia, abra terminal e execute o EXE passando o caminho do rig.nmp. A compilação Windows foi confirmada; janela testada apenas no Linux/Xvfb. Não é instalador nem editor final. O Qt também possui captura de tela no artefato qt-prototype.

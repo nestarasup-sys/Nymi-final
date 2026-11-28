@@ -27,7 +27,7 @@ Aprovado pelo usuário. Fonte única: ZIP d7266a28 e reference/source, sem alter
 ## 5. UI
 - Rust egui/eframe in-process e Qt 6 Widgets/PySide6 via subprocesso, ambas com canvas, scrub, seleção de comando, opacidade e undo; Rust zoom, Qt dock. Não são editor final; alterações temporárias em comandos e Qt um override por quadro. Mesmo NMP2, não um avaliador duplicado.
 - Primeiro build Rust compilou mas faltava biblioteca XKB X11; Qt faltava EGL. Pré-requisitos corrigidos. [CI 46093907186](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46093907186) passou nos dois: Qt offscreen, seek/opacity/undo e captura; Rust janela Xvfb, seek/edit/undo/texture. Qt uma medição 3,094 ms inclui subprocesso, não métrica comparável de UI ou teste humano.
-- Build Windows do Rust UI disparado em CI 46094020973, resultado ainda a verificar no fechamento inicial. Sem shared GPU texture, IME, DPI e acessibilidade completos.
+- Build Windows do Rust UI concluído com sucesso em CI 46094020973; artefato rust-studio-lab-windows, ID 15242656085. Contém EXE, fixture NMP2 e lock. Compilação, não smoke gráfico no Windows. Sem shared GPU texture, IME, DPI e acessibilidade completos.
 - Rust/wgpu permanece direção prioritária, não decisão definitiva de UI/media/persistência. Qt, egui e Slint têm mecanismos de integração, versões wgpu devem ser alinhadas e licenças avaliadas; fontes em ADR 0005.
 
 ## Fechamento
