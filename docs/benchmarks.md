@@ -32,3 +32,6 @@ Usar perfil [legacy-turbo.json](../benchmarks/profiles/legacy-turbo.json); compo
 
 ## Ciclo 01 — comparação executada
 [Dados](../benchmarks/results/cycle01-render-parity.json), [CI](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46092412079). Fixture 320x180, 12 frames, 2.764.800 bytes idênticos C++ CPU/Rust CPU/wgpu. Medianas da rodada Linux com os três: 3,175 ms C++, 4,490 ms Rust, 47,718 ms llvmpipe; primeira execução wgpu 2,56251 s. Windows CPU: 10,255 ms C++, 9,783 ms Rust. Inclui processo/pipe; software Vulkan CPU, não GPU física. Não comparar runners ou extrapolar para produção. [Demo documento](../benchmarks/results/cycle01-native-demo.json): dois MP4 idênticos 1080p30 60 frames, 48 entidades, C++ local 1,5352 e 1,4784 s. [Legado](../benchmarks/results/cycle01-legacy-local.json) 500 pass/12 fail/3 skip. Pendente: workloads reais, memória, VRAM, hardware GPU, codec comparável e UI.
+
+## Validação estendida em CI
+[Resultados](../benchmarks/results/cycle01-extended-ci.json). 1080p 60 frames e 4K 12 frames com hashes C++/Rust idênticos. Pico RSS C++ 11644/35960 KiB e Rust 18436/66956 KiB. Medianas C++/Rust 0,55935/0,576866 s e 0,479957/0,516457 s. Inclui pipe e SHA-256, não codec ou carga real. Document integration: dois MP4 C++/Rust iguais. Windows legado 584/586, zero módulos ausentes, 2 falhas não classificadas. Não extrapolar.

@@ -17,3 +17,10 @@ Aprovado pelo usuário (cinco passos). Resultados publicados em main.
 - [CI comparação](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46092412079)
 
 O ciclo foi executado até onde a evidência permite; gates restantes permanecem abertos. Não declarar produção pronta. O vídeo sintético não representa a qualidade ou desempenho do aplicativo original.
+
+## Validação remota final
+- Reference integrity: 1725 arquivos verificados, 1001 com normalização CRLF/LF; nenhuma divergência arbitrária.
+- Document integration 46092702134: sucesso; MP4 C++ e Rust CPU idênticos (511722 bytes, SHA d35d2188...), 1,2012 e 1,1521 s no mesmo runner, sem alegar superioridade estatística.
+- Extended validation 46092820097: stress CPU aprovado, 1080p e 4K com hashes iguais. Mediana C++/Rust: 0,559350/0,576866 s e 0,479957/0,516457 s. RSS máximo C++/Rust: 11644/18436 KiB e 35960/66956 KiB. A conversão Rust words_bytes aloca buffer adicional por frame; hipótese a medir, não desvantagem inerente da linguagem.
+- Windows legado: Node v22.22.0, npm ci --ignore-scripts sucesso; 104 arquivos, 586 resultados, 584 aprovados, 2 falhas, zero módulos ausentes. Job falhou corretamente. Relatório agrega contagens e não identifica falhas; reproduzir com diagnóstico seguro. Build desktop e baseline de produção ainda não realizados.
+- [Resultados estendidos](../benchmarks/results/cycle01-extended-ci.json), [execução](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46092820097). O próximo ciclo é proposto em [cycle-02-proposed.md](cycle-02-proposed.md).

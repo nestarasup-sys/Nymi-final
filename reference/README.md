@@ -13,4 +13,4 @@ Para preparar a árvore pública em uma cópia que ainda não possua reference/s
 ```sh
 python tools/import_snapshot.py
 ```
-O caminho reference/legacy é referência parcial histórica e não é fonte oficial; manter até confirmar a importação completa. A árvore nova core/ é independente do legado. Não modificar o ZIP.
+O caminho reference/legacy mantém apenas o manifesto histórico e instruções. Os 33 módulos duplicados foram removidos após confirmação de hashes idênticos; o histórico Git permanece. CI Reference integrity confirmou 1725 blobs, dos quais 1001 normalizados para LF. A árvore nova core/ é independente do legado. Não modificar o ZIP.

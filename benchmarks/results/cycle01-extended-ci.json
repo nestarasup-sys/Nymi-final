@@ -1,0 +1,104 @@
+{
+  "reference": {
+    "verifiedFiles": 1725,
+    "gitLfNormalized": 1001,
+    "workflowRun": 46092820104
+  },
+  "documentIntegration": {
+    "run": 46092702134,
+    "result": "success",
+    "sha256": "d35d218860b38d6aa36a7f01c4fa5f2897e3d33f2476ada764dc013d0d0b235a",
+    "bytes": 511722,
+    "seconds": {
+      "cpp": 1.2012,
+      "rustCpu": 1.1521
+    },
+    "sameMp4": true
+  },
+  "stress": {
+    "run": 46092820097,
+    "result": "success",
+    "scope": "synthetic RGBA streaming; peak RSS of renderer process only",
+    "scenarios": [
+      {
+        "size": [
+          1920,
+          1080
+        ],
+        "frames": 60,
+        "maxSprites": 48,
+        "sha256": "4a4bfd9209dc8fbc2db51e9ede8815d777ea293f88dddf14d81dc5554763cb34",
+        "cpp": {
+          "seconds": [
+            0.441441,
+            0.55935,
+            0.62462
+          ],
+          "rssKiB": [
+            11644,
+            11620,
+            11632
+          ]
+        },
+        "rust": {
+          "seconds": [
+            0.576866,
+            0.665137,
+            0.535299
+          ],
+          "rssKiB": [
+            18436,
+            18340,
+            18312
+          ]
+        }
+      },
+      {
+        "size": [
+          3840,
+          2160
+        ],
+        "frames": 12,
+        "maxSprites": 96,
+        "sha256": "9a3a6ca9e0332f2eaf25c9ad1decca957d895b1943701e17129a0641ffd03ae8",
+        "cpp": {
+          "seconds": [
+            0.479957,
+            0.484487,
+            0.473136
+          ],
+          "rssKiB": [
+            35960,
+            35916,
+            35960
+          ]
+        },
+        "rust": {
+          "seconds": [
+            0.482986,
+            0.516457,
+            0.523312
+          ],
+          "rssKiB": [
+            66912,
+            66940,
+            66956
+          ]
+        }
+      }
+    ]
+  },
+  "legacyWindows": {
+    "run": 46092820097,
+    "result": "failure",
+    "node": "v22.22.0",
+    "selectedFiles": 104,
+    "tests": 586,
+    "passed": 584,
+    "failed": 2,
+    "skipped": 0,
+    "moduleNotFoundMentions": 0,
+    "dependencyInstall": "success (npm ci --ignore-scripts)",
+    "failureDetails": "runner emitted aggregate summary only; reproduce and isolate failures next cycle; not full desktop build"
+  }
+}

@@ -9,3 +9,6 @@ Veja [relatório](cycle-01.md) e [ADR](adr/0004-cycle01-selection.md). Não decl
 
 ## Continuidade
 Aguardar aprovação do próximo conjunto de cinco passos, não de subtarefas. Próximo foco: fechar baseline e ambiente, ampliar plano para transformações/máscaras e personagens, otimizar GPU e medir em hardware, pipeline de mídia/preview, selecionar UI com protótipo e evidência. Ver docs/roadmap.md. Toda decisão e resultado verificável em commits e documentação; não prometer tempos sem prova.
+
+## Resultado remoto final
+Document integration sucesso (46092702134), MP4 C++ e Rust CPU idênticos. Stress Linux CPU 1080p/4K passou, C++ tem menor RSS nesta implementação, investigar buffer Rust. Windows Node v22.22.0 e instalação sem lifecycle scripts bem-sucedidos; 584/586 testes selecionados passaram, 2 falharam, zero módulos ausentes. Job legado falhou, não ocultar. Identidade das falhas não está disponível no relatório agregado. [Dados](../benchmarks/results/cycle01-extended-ci.json). Aguardar aprovação de [Ciclo 02](cycle-02-proposed.md). Nenhum hardware GPU físico ou build desktop legado validado.
