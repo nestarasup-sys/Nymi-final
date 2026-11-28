@@ -1,0 +1,20 @@
+# Benchmarks e critérios de qualidade
+
+## Evidência histórica (relatada no ZIP, não reproduzida nesta sessão)
+Fonte docs/editor-v6/atual/README.md, EXECUCAO-1.5.md, RELATORIO-PLANO-1.8-BASELINE-200S.md, RELATORIO-REGRESSAO-ANIMACAO-EXPORTACAO-1.9.md.
+- 24/11: 200 s, 6000 quadros, mediana 158,484 s, transporte NUT + threads cap; ganho pareado 3,33%, PCM idêntico. Meta 90 s aberta.
+- 25/11: uma execução 158,926 s; render/captura 108,475 s, preparação 31,220 s, RSS pico processo principal 4,13 GiB. Não é mediana. 1080p/30, H.264/AAC.
+- Rodada 1.9: 16853 quadros 1080p/30, 347,157 s, preparação 60,654 s; pico agregado 11,4 GB working set e 13,6 GB privado. 241 transições preparadas; não há comparação de pixels com MP4 anterior indisponível.
+- Golden v2: 135 quadros, histórico reporta zero pixels divergentes em scene/background/foreground, sem fallback. Preservar fixture após verificação de direitos.
+Essas medições não são evidência de que Rust ou C++ vencerá. O compositor existente em C++/WIC não prova GPU nem paridade integral.
+
+## Execução local atual
+Linux, Node 22.16.0 (inferior ao mínimo declarado), FFmpeg e g++ presentes; sem Rust/Cargo, Qt, .NET ou GPU /dev/dri detectáveis, sem node_modules. Executada seleção de 8 arquivos node:test do stress profile: 19 resultados, 18 passaram e 1 arquivo falhou ao carregar; investigar ambiente/imports. Não houve build desktop, benchmark GPU nem export real. A referência Windows requer CI/hardware e dependências.
+
+## Protocolo
+- Fixtures versionadas sintéticas com hashes, 20/40/200 s 1080p30 e projeto grande; adicionais 4K, texto bilíngue, alfa, máscara, zoom, pose+expressão+boca simultâneos, vídeo/áudio, intro/cards/GIF, repetição e muitos layers.
+- Mesma máquina, GPU/driver, SO, power plan, resolução, fontes, build release, codec/qualidade, input, perfil e contagem de quadros. Medir pelo menos 5 pares alternados aquecidos e partidas frias separadas, mediana, mínimo, p95, dispersão, tempos por fase, picos RSS de toda árvore, memória privada, VRAM, CPU/GPU, latência de input, frames perdidos, I/O e bytes copiados.
+- Isolar avaliar cena, draw, upload, decode, readback, encoder e mux; medir também ponta a ponta. Comparar GPU e CPU; não contar async dispatch como conclusão. Verificar capacidade real de GPU/encoder e fallback.
+- Gate: 6000 quadros, duração, áudio/PTS, emendas, ordem, poses, dimensões, alpha e cor; goldens exatos quando mesmo caminho, tolerância aprovada e inspeção visual focalizada quando renderer diferente; SSIM isolado não prova fidelidade. PCM idêntico quando mesma cadeia; tolerâncias de áudio justificadas. Sem assets/efeitos omitidos. Stress, cancelamento e falha de processo; original intacto.
+- Meta histórica 90 s / 200 s e melhoria material sobre baseline, sem promessa. Meta de UI p95 16,7 ms em 60 Hz; orçamento de memória após baseline. Não promover diferenças dentro do ruído ou regressão visual.
+- Registrar código/commit, comandos, hardware, versões, saída e hashes, falhas e motivo de rejeição. Somente métricas sintéticas e redigidas públicas.
