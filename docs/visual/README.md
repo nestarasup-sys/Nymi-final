@@ -30,3 +30,6 @@ Customizar (incluindo roster e abas), Roteiros (fichas/configurações/edição)
 
 ## Ciclo 04 — captura automática
 [Run Windows 46097641877](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877) aprovado. O harness oficial fabricator/capture-real-ui.cjs --synthetic-complete executa em perfil descartável, 12 capturas, duas poses e reabertura. [Artefato](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877/artifacts/15243962415). Não foram inspecionados os PNGs via conector nem comparados com o Alpha. Layout novo ancorado também em CSS (coleção 218 px, módulos 352 px, Fabricador 238 px); fidelidade não aprovada. As outras áreas precisam de captura própria.
+
+## Ciclo 05
+Catálogo de Roteiros em cartões e três subáreas ancorados em fonte original. Harness de sete capturas nativas adicionado; [CI](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932). Ainda sem comparação de PNGs correspondentes, fixtures/DPI pareados ou aprovação visual. Não solicitar novas capturas do usuário como requisito para começar engenharia; usar referência publicada e harnesses.

@@ -106,6 +106,14 @@
       "scope": "12 screenshots, synthetic fixture, Fabricador/Customizer/Studio harness, two poses and reopen",
       "status": "generated_not_compared",
       "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877/artifacts/15243962415"
+    },
+    {
+      "id": "NATIVE-WIN-C05-001",
+      "run": 46099080932,
+      "revision": "f7038ff9",
+      "scope": "seven native workspaces; screenshot job introduced d9b2305a; Editor V6 existing smoke separate",
+      "status": "ci_pending_not_compared",
+      "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932"
     }
   ]
 }

@@ -35,3 +35,6 @@ Toda capacidade ativa identificada deve estar validada ou substituída com equiv
 
 ## Ciclo 04
 79 entradas: 45 parciais, 34 não implementadas, zero paridade integral validada. Atualizações apontam para [relatório](../cycle-04.md), não equivalência com o legado. Não contar placeholders como função. Capturas do legado geradas em Windows; comparação do novo app pendente.
+
+## Ciclo 05
+79 entradas: 63 parciais, 16 não implementadas, 0 validadas integralmente. Evidências e limites por ID em cycle05_evidence e [relatório](../cycle-05.md). Contagem histórica de famílias, não percentual de paridade.

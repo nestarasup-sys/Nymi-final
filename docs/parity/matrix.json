@@ -20,7 +20,9 @@
       "gate": "navigate all canonical routes, preserve redirects and project state",
       "cycle": 4,
       "cycle04_evidence": "Eight labeled destinations and group colors; unimplemented workspaces are placeholders; routing and all states pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle05_evidence": "Eight workspaces route to native partial implementations; visual comparison and redirects pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "FAB-001",
@@ -32,7 +34,9 @@
       "gate": "round-trip rig, slots and duplicate",
       "cycle": 4,
       "cycle04_evidence": "Model revisions, slots, inline/sidecar import, duplication; source parity incomplete.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle05_evidence": "Legacy roster identity and model/pose mapping; experimental male torso variant; latest CI pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "FAB-002",
@@ -68,7 +72,9 @@
       "gate": "garments and joint fit across poses",
       "cycle": 4,
       "cycle04_evidence": "Bound wardrobe sets and pose dimensions; grid, glue, cut, assembly and full ordering pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle05_evidence": "Torso grids 3x3/4x3 segmented; complete articulated garments pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "FAB-005",
@@ -152,7 +158,9 @@
       "gate": "motion/mesh and transition parity",
       "cycle": 4,
       "cycle04_evidence": "Fixed-step solver and isolated mesh preview; full composition/authoring pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle05_evidence": "CPU mesh raster reused for preview and static persisted scene snapshots; full continuous animation/export pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "FAB-012",
@@ -172,9 +180,11 @@
       "capability": "Importação grade e pares, auditoria, cola e corte de juntas",
       "legacy_source": "src/renderer/src/features/fabricator/wardrobe/WardrobeJointCutControls.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "review all wardrobe import and control variants",
-      "cycle": 4
+      "cycle": 4,
+      "cycle05_evidence": "Torso grid import implemented; pairs, audit, glue and joint cuts pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CUS-001",
@@ -186,7 +196,9 @@
       "gate": "all tabs, conditional controls, min/max, default, reset",
       "cycle": 4,
       "cycle04_evidence": "Roster, proportions, transforms, base palette and selection; full controls pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle05_evidence": "Legacy character roster import subset retains source record and IDs; full conversion pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CUS-002",
@@ -244,7 +256,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "scene parity including X/Y -100..100, W/H 1..300, rotation -180..180 in legacy inspector",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Independent still scene workspace with background/object/actor transforms and persisted snapshots.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "STU-002",
@@ -252,9 +266,11 @@
       "capability": "Narrador, fala, pensamento, print, pasta, view",
       "legacy_source": "src/renderer/src/features/studio/StudioPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "text/layout, png export and open location",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Caption overlay preview and PNG print for scenes without captions; exact text render and complete controls pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "STU-003",
@@ -262,9 +278,11 @@
       "capability": "Elenco, inspetor Editor/Custom/Presets, idle/blink/talk, olhar à esquerda",
       "legacy_source": "src/renderer/src/features/studio/StudioPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "conditional states, base preset, collection, disabled talk",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Roster actors can be added to scenes; static snapshots, no full inspector or live pose/face controls.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "STU-004",
@@ -274,7 +292,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "flush, recovery and persistent history",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Workspace explicit save and flush; autosave and complete undo/redo pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "ED-001",
@@ -296,9 +316,11 @@
       "capability": "Snap S, Alt ignora; +/-; Fit Shift+Z; compactar; Ctrl+K divide; espaço play",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "verify each button, shortcut, canSplit and snap behavior",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Ctrl+K/D, Del, Shift+Z, Alt snap bypass and drag cancellation added; full shortcut coverage pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "ED-003",
@@ -306,9 +328,11 @@
       "capability": "Menu: ir início/fim, duplicar Ctrl+D, dividir Ctrl+K, excluir Del",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineContextMenu.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "disabled conditions and block operation parity",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Structural split/duplicate/delete leaf parts; exact animated/group operations and full context menu pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "ED-004",
@@ -410,9 +434,11 @@
       "capability": "Elenco da cena",
       "legacy_source": "src/renderer/src/features/editorV6/SceneCastManagerModal.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Production snapshot can populate character scene; live cast inspector and complete editing pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "ED-014",
@@ -430,9 +456,11 @@
       "capability": "Importador roteiro JSON",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6ReactImportDialog.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Roteiros portable import subset and materialized production plan; full V15.2, intros/beats/videos pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "EXP-001",
@@ -490,9 +518,11 @@
       "capability": "Projetos e subáreas de roteiros",
       "legacy_source": "src/renderer/src/features/roteiros/RoteirosPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "enumerate all subareas and edit/save flows",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Independent persisted script catalog and native UI with cards and workspace; complete legacy settings and visual parity pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "RO-002",
@@ -500,9 +530,11 @@
       "capability": "Workspace roteiro",
       "legacy_source": "src/renderer/src/features/roteiros/RoteiroWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "editing, export/import and references",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Sections, cast IDs, bilingual lines/thoughts and start/duration; full legacy workspace pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "RO-003",
@@ -510,9 +542,11 @@
       "capability": "Fichas de personagem",
       "legacy_source": "src/renderer/src/features/roteiros/CharacterSheetsWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "create/edit/export sheets",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Character sheets persisted with personality/history/relationships/style/rules.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "BV-001",
@@ -520,9 +554,11 @@
       "capability": "Vídeos, detalhes, categorias criar/renomear/excluir, filtros e associação",
       "legacy_source": "src/renderer/src/features/baseVideos/BaseVideosPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "category constraints and state, delete references safely",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Video import, categories CRUD, search, name/description/number/duration; FFmpeg probe and still preview; full filters and thumbnail workflow pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "BV-002",
@@ -550,9 +586,11 @@
       "capability": "Eventos, saúde, armazenamento, runtime, IPC, relatório",
       "legacy_source": "src/renderer/src/features/options/OptionsPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "redaction, on-demand collection, all sections",
-      "cycle": 7
+      "cycle": 7,
+      "cycle05_evidence": "Basic workspace integrity diagnostics; event/runtime/log report completeness pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "LOG-002",
@@ -614,7 +652,9 @@
       "cycle03_evidence": {
         "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
         "scope": "subset only; no claim of full legacy parity"
-      }
+      },
+      "cycle05_evidence": "Independent workspace generations, guarded navigation, integrity checks; complete backup/migration pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "DATA-004",
@@ -670,7 +710,9 @@
       "gate": "mesh visual parity, pose transitions, layers",
       "cycle": 4,
       "cycle04_evidence": "Isolated mesh and solver; not integrated in scene/export.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle05_evidence": "Shared mesh raster: synthetic preview/persisted snapshot pixel equality tested; continuous animation export pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "MEDIA-001",
@@ -680,7 +722,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "real project, 6000 frames, 4 legacy renderers recorded, no forced reuse",
-      "cycle": 6
+      "cycle": 6,
+      "cycle05_evidence": "Bounded local FFmpeg/ffprobe worker for still previews; latest real decode CI pending; no playback/audio/export claim.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CTL-001",
@@ -700,7 +744,9 @@
       "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
       "status": "partial",
       "gate": "Alpha snap only; exact anchors and Alt bypass pending",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Alt temporary snap bypass added; all S/keyboard semantics pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CTL-003",
@@ -708,9 +754,11 @@
       "capability": "Zoom -/+ e Fit Shift+Z",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
       "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Timeline zoom independent from canvas",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Shift+Z fit added; full zoom keyboard behavior pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CTL-004",
@@ -728,9 +776,11 @@
       "capability": "Dividir Ctrl+K condicionado a canSplit",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
       "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Validate block types and disabled state",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Leaf split supported after last animation key; linked groups and exact curve splitting pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CTL-006",
@@ -748,9 +798,11 @@
       "capability": "Duplicar Ctrl+D / excluir Del / dividir",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineContextMenu.tsx",
       "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Availability, linked clips and undo",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Leaf duplicate/delete/split and structural undo; grouped operations pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CTL-008",
@@ -770,7 +822,9 @@
       "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
       "status": "partial",
       "gate": "Escape cancels Alpha drag; full precedence pending",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Drag cancellation before undo implemented in UI; full interaction tests pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "CTL-010",
@@ -860,9 +914,11 @@
       "capability": "Navegação aguarda salvamentos pendentes; falha preserva área aberta",
       "legacy_source": "src/renderer/src/ui/components/TopBar.tsx",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Trocar áreas com alterações, falha/cancelamento e recuperação sem perda",
-      "cycle": 4
+      "cycle": 4,
+      "cycle05_evidence": "Workspace flush before navigation and close; unpublished model draft guard; full failure-path/runtime coverage pending.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "RO-004",
@@ -870,9 +926,11 @@
       "capability": "Elenco por IDs de personagens, fichas e relações, documentos narrativos independentes da timeline",
       "legacy_source": "src/shared/roteiros.ts",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Criar, editar e reabrir roteiro/ficha, vínculos por ID, falas bilíngues; conversão explícita ao editor",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Independent script/sheet domains reference stable character IDs; core recovery and roundtrip tested.",
+      "cycle05_report": "docs/cycle-05.md"
     },
     {
       "id": "RO-005",
@@ -880,9 +938,11 @@
       "capability": "Catálogo de roteiros, criação/duplicação/exclusão e persistência, personagens e vídeos compartilhados",
       "legacy_source": "src/renderer/src/features/roteiros/RoteirosPage.tsx",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Organizar roteiros sem vídeo criado, reabrir, preservar referências compartilhadas e erros de salvamento",
-      "cycle": 5
+      "cycle": 5,
+      "cycle05_evidence": "Create/duplicate/delete scripts and persist catalog; video metadata references and broader legacy interchange pending.",
+      "cycle05_report": "docs/cycle-05.md"
     }
   ]
 }
