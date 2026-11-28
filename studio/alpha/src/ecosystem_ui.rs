@@ -209,7 +209,7 @@ impl EcosystemUi{
     }
     fn pump_scene(&mut self,ctx:&egui::Context){
         while let Ok(r)=self.rx.try_recv(){if r.serial==self.serial{self.shown=r.serial;match r.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=&mut self.texture{t.set(im,egui::TextureOptions::LINEAR)}else{self.texture=Some(ctx.load_texture("studio-scene",im,egui::TextureOptions::LINEAR));}},Err(e)=>self.status=e}}}
-        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false,hair:None,ffmpeg:None,av_override:project::audiovisual::studio_plan(&s.captions,1).ok()}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
+        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1).and_then(|d|Ok((d,project::audiovisual::studio_plan(&s.captions,1)?))){Ok((doc,plan))=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false,hair:None,ffmpeg:None,av_override:Some(plan)}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
         if self.shown!=self.serial{ctx.request_repaint_after(std::time::Duration::from_millis(16));}
     }
     fn logs(&mut self,ctx:&egui::Context,l:&Library){

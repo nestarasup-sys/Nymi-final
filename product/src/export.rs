@@ -125,6 +125,7 @@ pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBoo
             previous=Some((scene.plan.background,scene.plan.frames[0].clone()));final_cache=None;base_renders+=1;
         }
         let active=plan.clips.iter().enumerate().find(|(_,c)|c.start<=f&&f<c.end);
+        if active.is_none(){decoder=None;}
         let active_text=plan.captions.iter().enumerate().filter(|(_,c)|c.start<=f&&f<c.end).map(|(i,_)|i).collect::<Vec<_>>();
         let b=if active.is_none()&&final_cache.as_ref().is_some_and(|(text,_)|text==&active_text){reused_frames+=1;final_cache.as_ref().unwrap().1.clone()}
         else{

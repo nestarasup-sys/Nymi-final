@@ -32,7 +32,7 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
                     gpu_cache.as_ref().unwrap().write_frame(&scene.plan,0,&mut bytes).map_err(|e|project::bad(&e.to_string()))?;
                     for(p,b)in pixels.iter_mut().zip(bytes.chunks_exact(4)){*p=u32::from_le_bytes(b.try_into().unwrap());}
                 }else{scene.render(&job.doc,job.frame,&mut pixels)?;}
-                if let Some(plan)=&job.av_override{project::export::render_preview(job.ffmpeg.as_deref(),&job.store,plan,job.frame,&mut project::audiovisual::Overlay::new(),&mut pixels)?;}else{let(_,_,plan,overlay)=av_cache.as_mut().unwrap();project::export::render_preview(job.ffmpeg.as_deref(),&job.store,plan,job.frame,overlay,&mut pixels)?;}
+                if let Some(plan)=&job.av_override{project::export::render_preview(job.ffmpeg.as_deref(),&job.store,plan,job.frame,&mut project::audiovisual::Overlay::new(),&mut pixels)?;}else{let(_,_,plan,overlay)=av_cache.as_mut().unwrap();plan.validate(job.doc.duration)?;project::export::render_preview(job.ffmpeg.as_deref(),&job.store,plan,job.frame,overlay,&mut pixels)?;}
                 Ok(nymi_render_lab::words_bytes(&pixels))
             })().map_err(|e|e.to_string());
             if out.send(RenderResult{serial:job.serial,pixels:result,ms:start.elapsed().as_secs_f64()*1000.}).is_err(){break;}

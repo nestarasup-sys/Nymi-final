@@ -85,7 +85,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: nymi-alpha03-windows
+          name: nymi-alpha04-windows
           path: |
             studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe
             studio/alpha/Cargo.lock

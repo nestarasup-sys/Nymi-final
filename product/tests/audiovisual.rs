@@ -8,7 +8,7 @@ struct Tmp(PathBuf);impl Tmp{fn new()->Self{let p=std::env::temp_dir().join(form
 }
 #[test]fn preserve_smoothstep_samples_on_split(){
     let t=Tmp::new();let s=Store::new(t.0.clone()).unwrap();let mut e=Editor::new(demo(&s).unwrap()).unwrap();let p=e.doc.parts.iter().find(|x|x.id=="part-3").unwrap().clone();let new=e.split(&p.id,13).unwrap();
-    for f in 0..60{let q=e.doc.parts.iter().find(|x|x.id==if f<13{&p.id}else{&new}).unwrap();let a=scene::sample(&p,f);let b=scene::sample(q,f);assert!((a.x-b.x).abs()<1e-10);assert!((a.rotation-b.rotation).abs()<1e-10);}
+    for f in 0..60{let q=e.doc.parts.iter().find(|x|&x.id==if f<13{&p.id}else{&new}).unwrap();let a=scene::sample(&p,f);let b=scene::sample(q,f);assert!((a.x-b.x).abs()<1e-10);assert!((a.rotation-b.rotation).abs()<1e-10);}
     assert!(e.undo().unwrap());assert_eq!(e.doc.parts.iter().find(|x|x.id==p.id).unwrap(),&p);
 }
 #[test]fn media_hash_and_ranges(){
