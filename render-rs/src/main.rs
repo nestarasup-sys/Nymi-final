@@ -5,7 +5,30 @@ use std::{error::Error, fs::File, io::{self, BufReader, BufWriter, Write}};
 
 fn main() -> Result<(),Box<dyn Error>> {
     let args:Vec<_>=std::env::args_os().collect();
-    if args.len()!=3 { return Err("usage: nymi-render-lab --cpu|--gpu plan.nmp".into()); }
+    if args.len()<3 { return Err("usage: nymi-render-lab --cpu|--gpu|--rig plan.nmp; --rig-frame plan.nmp frame [command opacity]".into()); }
+    if matches!(args[1].to_str(),Some("--rig")|Some("--rig-frame")){
+        let file=File::open(&args[2])?;
+        if file.metadata()?.len()>MAX_PLAN_BYTES {return Err("plan too large".into());}
+        let mut plan=nymi_render_lab::rig::RigPlan::read(BufReader::new(file))?;
+        let mut pixels=vec![0;(plan.width*plan.height) as usize];
+        let mut output=BufWriter::new(io::stdout().lock());
+        if args[1]=="--rig-frame"{
+            if args.len()!=4 && args.len()!=6{return Err("frame [command opacity] required".into());}
+            let frame:usize=args[3].to_str().ok_or("frame")?.parse()?;
+            if args.len()==6{
+                let cmd:usize=args[4].to_str().ok_or("command")?.parse()?;
+                let opacity:u32=args[5].to_str().ok_or("opacity")?.parse()?;
+                if opacity>255{return Err("opacity limit".into());}
+                plan.frames.get_mut(frame).and_then(|f|f.get_mut(cmd)).ok_or("command index")?.opacity=opacity;
+            }
+            plan.render(frame,&mut pixels)?;write_words(&mut output,&pixels)?;
+        } else {
+            if args.len()!=3{return Err("unexpected args".into());}
+            for frame in 0..plan.frames.len(){plan.render(frame,&mut pixels)?;write_words(&mut output,&pixels)?;}
+        }
+        output.flush()?;return Ok(());
+    }
+    if args.len()!=3{return Err("unexpected args".into());}
     let file=File::open(&args[2])?;
     if file.metadata()?.len()>MAX_PLAN_BYTES {return Err("plan too large".into());}
     let plan=Plan::read(BufReader::new(file))?;
