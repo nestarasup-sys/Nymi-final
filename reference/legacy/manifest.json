@@ -1,0 +1,21 @@
+{
+  "snapshot": "d7266a28a9f796dfba810bf28d60d8bb8642ca06",
+  "status": "partial source reference, not buildable",
+  "hashAlgorithm": "git blob SHA-1 after CRLF to LF normalization",
+  "matchingPublicRevision": "af17752f2ff6b13aa69ea3f604117cdb42f9b7c4",
+  "files": {
+    "src/shared/editorV6CharacterGeometry.ts": "30838f3f16421d14a148ae0f3b390147165ca892",
+    "src/shared/editorV6CharacterSource.ts": "39c9ee6bf758ded60545f0378fe712354a266417",
+    "src/shared/editorV6Error.ts": "a7906eeab5c51e6386f46f9cf8a2e09d16243925",
+    "src/shared/editorV6ExportDrawPlan.ts": "8db8dad871a2b2b36ed6fc7b3574ba906510b664",
+    "src/shared/editorV6HairMotion.ts": "c1230294e2c4f6bafad9e162a5364b6c44e47f56",
+    "src/shared/editorV6History.ts": "02fdc775c01c2c06d99e6ab04937b1ab211d3a44",
+    "src/shared/editorV6MotionInterpolation.ts": "1116fdefa3c349f0495c0422f54195384fa68f3d",
+    "src/shared/editorV6PartMotionPrototype.ts": "a84f2108b738945751923255dab913002b942be0",
+    "src/shared/editorV6PartRasterRenderer.ts": "29e5ac0d3a0180583683b19a37dd5ce1b21a8372",
+    "src/shared/editorV6SceneModel.ts": "6eb3ad97e60b67687730e201dbb1572b20529768",
+    "src/shared/editorV6TimelineSceneEdits.ts": "1299767dbb3f78481ab821ccd42337e14ce02ecf",
+    "src/shared/editorV6Timing.ts": "3c36bf13604df45391d95acd02325eb2d5b5a943",
+    "src/shared/editorV6SortedSearch.ts": "73c70215e5ec6617d486a2fad0c8cfe1fe168ae9"
+  }
+}
