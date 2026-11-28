@@ -26,6 +26,16 @@
     "src/shared/facePupilGeometry.ts": "a1dc3db61e9a0ef124657c2566b2a83a4350a8bb",
     "src/shared/hairCategories.ts": "e3445fb15a810d7771d78f48346d809279b45b95",
     "src/shared/hairMotionPresetControls.ts": "353e497cb96da79c6bbd6f66d9211b60314f4470",
-    "src/shared/hairPersistence.ts": "fae5e6cd88b24b95e6538f019cc6a391496ce41b"
+    "src/shared/hairPersistence.ts": "fae5e6cd88b24b95e6538f019cc6a391496ce41b",
+    "src/shared/headShape.ts": "aebcb0a55e6ebc2dd95808ea499e38eda1c1c2c2",
+    "src/shared/modelSkinContours.ts": "e6a8ca0c30b1b481199ecebbe9ce61c4a343f2e3",
+    "src/shared/portableExpression.ts": "3f48cf1e9c30d4a05a7fafc2ebbe56f8ec1b6c4d",
+    "src/shared/sceneFaceValidation.ts": "a4450d76275da79d61045f1e2b1e84156d0f5f35",
+    "src/shared/sceneHistory.ts": "4bf05ba891a75511d25f8eed87761dd651ab7217",
+    "src/shared/skinTones.ts": "d7b6936b0705e585073f74b0125bbcff5d3ccbbc",
+    "src/shared/studioCharacterGeometry.ts": "d5b5d366271aab3dc799acd79512594ee0c46e1e",
+    "src/shared/studioHistory.ts": "14b28a76d9c52b46ca05ff1e2a7af5915a838d17",
+    "src/shared/studioSceneModel.ts": "b47de4fad102cc1a9a19dfa58505a7eaa24d4c86",
+    "src/shared/wardrobeAdjustment.ts": "f9f98f1354cc99166bd771e9d80d20a6b22ad1b4"
   }
 }
