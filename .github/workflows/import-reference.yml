@@ -1,0 +1,45 @@
+name: Import pinned reference
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/import-reference.yml'
+      - 'tools/import_snapshot.py'
+      - 'tools/prepare_reference.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pinned-reference-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test import tools
+        working-directory: tools
+        run: python -m unittest -v test_prepare_reference test_import_snapshot
+      - name: Verify and expand exact ZIP
+        shell: bash
+        run: |
+          python tools/prepare_reference.py
+          if test -e reference/source || test -e reference/source-manifest.json; then
+            echo 'Reference already exists; no overwrite.'
+            exit 0
+          fi
+          python tools/import_snapshot.py
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.autocrlf false
+          git add -f -- reference/source reference/source-manifest.json
+          git diff --cached --stat | tail -n 1
+          git commit -m 'ref: expand verified d7266a28 snapshot directly from repository ZIP'
+          git push origin HEAD:main
