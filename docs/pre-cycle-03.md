@@ -18,3 +18,6 @@ Sem acesso ao computador real. Nenhuma afirmação de velocidade AMF, zero-copy,
 
 ## Continuidade
 [Planejamento 03–07](cycles-03-07.md) substitui proposta antiga. Cinco passos por ciclo; aprovação de Ciclo 03 revisado antes de sua execução. Próximo foco documento Rust, importação somente leitura, editor Windows e validação por contratos. A etapa de preparação não conta como aprovação do Ciclo 03.
+
+## Verificação adicional no fechamento
+CI Windows 46094486325 (commit 30d23a03) concluída com sucesso, inclusive compilação do probe DXGI e GPU wgpu, Full HD CPU e artefatos. CI 46094654880 (5211684e): inventário, validador de matriz, contratos e build/execução do probe DXGI com JSON aprovado; etapa Rust/Full HD ainda em execução na última consulta. Nenhum teste de RX7600 física realizado. [Execução concluída](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46094486325), [execução adicional](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46094654880).
