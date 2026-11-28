@@ -1,0 +1,360 @@
+{
+  "date": "2026-11-22",
+  "method": "A/B/A/B/A/B; 40 s, 1,200 frames, 1920x1080, libopenh264, audio enabled; two workers because the 40 s plan produces two parts; at least 60 s between runs.",
+  "runs": [
+    {
+      "name": "A1",
+      "passed": true,
+      "wallMs": 40117.95699999981,
+      "frames": 1200,
+      "seconds": 40,
+      "fps": "30/1",
+      "encoder": "libopenh264",
+      "audio": true,
+      "workers": 2,
+      "referenceSamples": [
+        {
+          "file": "part-0.bgra",
+          "bytes": 66355200,
+          "sha256": "d90202f9d6545b93fc62f26466f64efe59539c526857c439011cece78caef09d"
+        },
+        {
+          "file": "part-1.bgra",
+          "bytes": 8294400,
+          "sha256": "9890ece08278fbc739a0815965cd122c753323b7a752af0e62d5ed2b43fb8059"
+        }
+      ],
+      "reportSha256": "372e1586b9f2c125f5e99aebee8987e3a48044e2a965e298a51fc6fc534a85ac",
+      "mp4": {
+        "file": "FYN & RONAN — UM CASAL PERIGOSO - 044aa111-c109-437d-aab4-f74de040610b.mp4",
+        "bytes": 12588302,
+        "sha256": "dded4d13e1e4e9c3de95a48a31cb93c80d31fd20b6e5957324f2bfd5d1980f7f"
+      }
+    },
+    {
+      "name": "B1",
+      "passed": true,
+      "wallMs": 36966.837399999815,
+      "frames": 1200,
+      "seconds": 40,
+      "fps": "30/1",
+      "encoder": "libopenh264",
+      "audio": true,
+      "workers": 2,
+      "referenceSamples": [
+        {
+          "file": "part-0.bgra",
+          "bytes": 66355200,
+          "sha256": "d90202f9d6545b93fc62f26466f64efe59539c526857c439011cece78caef09d"
+        },
+        {
+          "file": "part-1.bgra",
+          "bytes": 8294400,
+          "sha256": "9890ece08278fbc739a0815965cd122c753323b7a752af0e62d5ed2b43fb8059"
+        }
+      ],
+      "reportSha256": "eb950126faa3e81d434905eb2aeaf3b1807c9344cf0c9b191dfdb37c7c295207",
+      "mp4": {
+        "file": "FYN & RONAN — UM CASAL PERIGOSO - 8e16a281-ce49-4cf9-833a-1721a685d3d9.mp4",
+        "bytes": 12588276,
+        "sha256": "be039850044508e4061f6d77a1328e88605aa5e77a97af69501857b997fce8ba"
+      }
+    },
+    {
+      "name": "A2",
+      "passed": true,
+      "wallMs": 39999.82730000075,
+      "frames": 1200,
+      "seconds": 40,
+      "fps": "30/1",
+      "encoder": "libopenh264",
+      "audio": true,
+      "workers": 2,
+      "referenceSamples": [
+        {
+          "file": "part-0.bgra",
+          "bytes": 66355200,
+          "sha256": "f61dadd35f8b9b89b1ab93a3e781c264308d5b3ca0dbc893acb31f078fc79529"
+        },
+        {
+          "file": "part-1.bgra",
+          "bytes": 8294400,
+          "sha256": "9890ece08278fbc739a0815965cd122c753323b7a752af0e62d5ed2b43fb8059"
+        }
+      ],
+      "reportSha256": "5f628dab33eb63f3ace6962804d3d48c65073960018b38b9458eebd06b116878",
+      "mp4": {
+        "file": "FYN & RONAN — UM CASAL PERIGOSO - f2303b6b-84d4-4665-b49d-a348386c435c.mp4",
+        "bytes": 12587467,
+        "sha256": "33dbb2f4a96a301909cd9fa52980104849ce1c23c32ee81779340c82e77bd032"
+      }
+    },
+    {
+      "name": "B2",
+      "passed": true,
+      "wallMs": 37733.4918,
+      "frames": 1200,
+      "seconds": 40,
+      "fps": "30/1",
+      "encoder": "libopenh264",
+      "audio": true,
+      "workers": 2,
+      "referenceSamples": [
+        {
+          "file": "part-0.bgra",
+          "bytes": 66355200,
+          "sha256": "cb0a48a423c3e488a8b0628b39cc98b04d1ceb698449d23267ec4e6c25f1050a"
+        },
+        {
+          "file": "part-1.bgra",
+          "bytes": 8294400,
+          "sha256": "9890ece08278fbc739a0815965cd122c753323b7a752af0e62d5ed2b43fb8059"
+        }
+      ],
+      "reportSha256": "b0127903e9d4dcb443502738b844a5112a8f53b0d58cfe73f98ed24648eb70d3",
+      "mp4": {
+        "file": "FYN & RONAN — UM CASAL PERIGOSO - 50f6a26b-d431-4551-925e-2aeb1a4dcd96.mp4",
+        "bytes": 12586910,
+        "sha256": "fe2e44698ad3a5bc5d2374b942dca7ffd77a5b00110253fd5a86eae2f5171177"
+      }
+    },
+    {
+      "name": "A3",
+      "passed": true,
+      "wallMs": 39004.031600000744,
+      "frames": 1200,
+      "seconds": 40,
+      "fps": "30/1",
+      "encoder": "libopenh264",
+      "audio": true,
+      "workers": 2,
+      "referenceSamples": [
+        {
+          "file": "part-0.bgra",
+          "bytes": 66355200,
+          "sha256": "d90202f9d6545b93fc62f26466f64efe59539c526857c439011cece78caef09d"
+        },
+        {
+          "file": "part-1.bgra",
+          "bytes": 8294400,
+          "sha256": "9890ece08278fbc739a0815965cd122c753323b7a752af0e62d5ed2b43fb8059"
+        }
+      ],
+      "reportSha256": "6de9e5bd527fbc6276b7cd6c3a9b919f51c79ab0c6aa549a7f93283f5eac1b49",
+      "mp4": {
+        "file": "FYN & RONAN — UM CASAL PERIGOSO - 0bb6fd37-7527-40f3-856d-19b59331278d.mp4",
+        "bytes": 12588299,
+        "sha256": "641b1dc3522184361d886e98364f76f602fea4037fb00642d423ac5aeeb7ba52"
+      }
+    },
+    {
+      "name": "B3",
+      "passed": true,
+      "wallMs": 36898.8465,
+      "frames": 1200,
+      "seconds": 40,
+      "fps": "30/1",
+      "encoder": "libopenh264",
+      "audio": true,
+      "workers": 2,
+      "referenceSamples": [
+        {
+          "file": "part-0.bgra",
+          "bytes": 66355200,
+          "sha256": "7a2ceeafa03daba71f4b84c43f40d9c42f23e6da05d16d6d9c012dfb66c9735f"
+        },
+        {
+          "file": "part-1.bgra",
+          "bytes": 8294400,
+          "sha256": "9890ece08278fbc739a0815965cd122c753323b7a752af0e62d5ed2b43fb8059"
+        }
+      ],
+      "reportSha256": "03d0dcab1b6f9d4955e90a2f09a827ba58a153ee3dc55a5e8344d091160d947c",
+      "mp4": {
+        "file": "FYN & RONAN — UM CASAL PERIGOSO - f478e8ab-0b19-42c8-93d6-18da7957130a.mp4",
+        "bytes": 12588307,
+        "sha256": "2511d5f19b48f96015453bc8d6ab9bd70eb80b8c13af85b06f9f4539f6315ecf"
+      }
+    }
+  ],
+  "pairs": [
+    {
+      "control": "A1",
+      "candidate": "B1",
+      "candidateVsControlPercent": -7.854636,
+      "frames": [
+        {
+          "sampleIndex": 0,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 1,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 2,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 3,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 4,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 5,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 6,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 7,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        }
+      ]
+    },
+    {
+      "control": "A2",
+      "candidate": "B2",
+      "candidateVsControlPercent": -5.665863,
+      "frames": [
+        {
+          "sampleIndex": 0,
+          "differentBytes": 4609,
+          "maxChannelDifference": 72,
+          "meanAbsoluteChannelDifference": 0.002552927
+        },
+        {
+          "sampleIndex": 1,
+          "differentBytes": 4609,
+          "maxChannelDifference": 72,
+          "meanAbsoluteChannelDifference": 0.002552927
+        },
+        {
+          "sampleIndex": 2,
+          "differentBytes": 4609,
+          "maxChannelDifference": 72,
+          "meanAbsoluteChannelDifference": 0.002552927
+        },
+        {
+          "sampleIndex": 3,
+          "differentBytes": 4609,
+          "maxChannelDifference": 72,
+          "meanAbsoluteChannelDifference": 0.002552927
+        },
+        {
+          "sampleIndex": 4,
+          "differentBytes": 4609,
+          "maxChannelDifference": 72,
+          "meanAbsoluteChannelDifference": 0.002552927
+        },
+        {
+          "sampleIndex": 5,
+          "differentBytes": 4609,
+          "maxChannelDifference": 72,
+          "meanAbsoluteChannelDifference": 0.002552927
+        },
+        {
+          "sampleIndex": 6,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 7,
+          "differentBytes": 500,
+          "maxChannelDifference": 3,
+          "meanAbsoluteChannelDifference": 0.000085359
+        }
+      ]
+    },
+    {
+      "control": "A3",
+      "candidate": "B3",
+      "candidateVsControlPercent": -5.397353,
+      "frames": [
+        {
+          "sampleIndex": 0,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 1,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 2,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 3,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 4,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 5,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 6,
+          "differentBytes": 0,
+          "maxChannelDifference": 0,
+          "meanAbsoluteChannelDifference": 0
+        },
+        {
+          "sampleIndex": 7,
+          "differentBytes": 500,
+          "maxChannelDifference": 3,
+          "meanAbsoluteChannelDifference": 0.000085359
+        }
+      ]
+    }
+  ],
+  "control": {
+    "medianMs": 39999.82730000075,
+    "minimumMs": 39004.031600000744,
+    "maximumMs": 40117.95699999981
+  },
+  "candidate": {
+    "medianMs": 36966.837399999815,
+    "minimumMs": 36898.8465,
+    "maximumMs": 37733.4918
+  },
+  "medianGainPercent": -7.582507,
+  "minimumGainPercent": -5.397353,
+  "decision": "INCONCLUSIVE / DO NOT PROMOTE: sample mismatch A3/B3; stop before 200 s gate."
+}

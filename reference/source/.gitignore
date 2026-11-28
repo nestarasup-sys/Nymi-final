@@ -1,0 +1,32 @@
+# Dependências, builds e outputs
+node_modules/
+out/
+dist/
+release/
+coverage/
+*.log
+npm-debug.log*
+
+# Dados pessoais, estado local e ferramentas nativas
+.env
+.env.*
+!.env.example
+app-data/
+/tools-local/
+resources/video-tools/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+*.backup
+*.tmp
+/video-studio-diagnostico-interrompido.zip
+
+# IDE / Sistema
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+/pasta do lixo/

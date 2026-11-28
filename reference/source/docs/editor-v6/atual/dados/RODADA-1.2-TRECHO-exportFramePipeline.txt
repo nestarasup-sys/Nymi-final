@@ -1,0 +1,40 @@
+import type { EditorV6ExportPart, EditorV6FrameMetrics } from '../../../src/shared/editorV6Export'
+import type { EditorV6FrameWorker } from './exportWorkers'
+import {
+  addEditorV6FrameMetrics,
+  recordEditorV6Timing,
+  recordEditorV6Timings,
+  type EditorV6TimingAccumulators
+} from './exportMetrics'
+
+type FrameCounters = {
+  rendered: number
+  reused: number
+  frames: number
+  frameSequenceDiagnostics?: EditorV6FrameSequenceDiagnostics
+}
+
+export type EditorV6FrameSequenceDiagnostics = {
+  frameCount: number
+  rawBytesWritten: number
+  runLengths: number[]
+  runCount: number
+  repeatedRunCount: number
+  repeatedFrames: number
+  averageRunLength: number
+  medianRunLength: number
+  maximumRunLength: number
+  avoidableBytesIfOneFramePerRun: number
+  backgroundConstantForegroundChangedFrames: number
+}
+
+export type EditorV6FrameWriteTimelineSample = {
+  frame: number
+  startOffsetMs: number
+  endOffsetMs: number
+  writeWaitMs: number
+  backpressureMs: number
+  backpressureStartOffsetMs?: number
+  backpressureEndOffsetMs?: number
+  bytes: number
+  identicalToPrevious: boolean

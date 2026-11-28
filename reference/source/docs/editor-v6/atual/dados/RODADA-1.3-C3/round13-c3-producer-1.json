@@ -1,0 +1,205 @@
+{
+  "passed": true,
+  "benchmarkKind": "real-project-producer-only",
+  "projectId": "408a77d1-d964-4c04-a66b-f4e9fcfeee46",
+  "projectTitle": "FYN & RONAN — UM CASAL PERIGOSO",
+  "startFrame": 0,
+  "durationFrames": 6000,
+  "timelineDurationFrames": 21944,
+  "width": 1920,
+  "height": 1080,
+  "fps": "30/1",
+  "workers": 4,
+  "encoderStarted": false,
+  "mp4Validated": false,
+  "runOrder": [
+    1
+  ],
+  "medianRenderingWallMs": 62944.18,
+  "runs": [
+    {
+      "run": 1,
+      "framesPresented": 6000,
+      "workers": 4,
+      "renderingWallMs": 62944.18,
+      "exportWallMs": 95708.51220000001,
+      "motionTransitionsRequired": 130,
+      "motionTransitionsPrepared": 130,
+      "hairPresetSlot": 2,
+      "videoInputs": 6,
+      "pipeSink": "discard",
+      "parts": [
+        {
+          "index": 0,
+          "startFrame": 0,
+          "endFrame": 600,
+          "frames": 600,
+          "rendered": 169,
+          "reused": 431,
+          "milliseconds": 17675.151399999995,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 222,
+            "windowCreationMs": 9.127599999999802,
+            "navigationMs": 673.8459000000003,
+            "readinessAfterNavigationMs": 2076.994399999996,
+            "snapshotMs": 1.8551000000006752
+          }
+        },
+        {
+          "index": 1,
+          "startFrame": 600,
+          "endFrame": 1200,
+          "frames": 600,
+          "rendered": 151,
+          "reused": 449,
+          "milliseconds": 18297.06590000001,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 294,
+            "windowCreationMs": 10.358099999997648,
+            "navigationMs": 1129.8773,
+            "readinessAfterNavigationMs": 1882.8375000000015,
+            "snapshotMs": 3.667699999998149
+          }
+        },
+        {
+          "index": 2,
+          "startFrame": 1200,
+          "endFrame": 1800,
+          "frames": 600,
+          "rendered": 180,
+          "reused": 420,
+          "milliseconds": 19672.384,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 262,
+            "windowCreationMs": 10.718000000000757,
+            "navigationMs": 177.14620000000286,
+            "readinessAfterNavigationMs": 2617.7620999999926,
+            "snapshotMs": 3.4495999999999185
+          }
+        },
+        {
+          "index": 3,
+          "startFrame": 1800,
+          "endFrame": 2400,
+          "frames": 600,
+          "rendered": 173,
+          "reused": 427,
+          "milliseconds": 19202.82340000001,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 289,
+            "windowCreationMs": 14.460800000000745,
+            "navigationMs": 256.55839999999444,
+            "readinessAfterNavigationMs": 2929.088200000013,
+            "snapshotMs": 3.475399999995716
+          }
+        },
+        {
+          "index": 4,
+          "startFrame": 2400,
+          "endFrame": 3000,
+          "frames": 600,
+          "rendered": 127,
+          "reused": 473,
+          "milliseconds": 15925.825000000012,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 313,
+            "windowCreationMs": 9.59879999999248,
+            "navigationMs": 1385.276800000007,
+            "readinessAfterNavigationMs": 2388.0552999999927,
+            "snapshotMs": 2.493900000001304
+          }
+        },
+        {
+          "index": 5,
+          "startFrame": 3000,
+          "endFrame": 3600,
+          "frames": 600,
+          "rendered": 180,
+          "reused": 420,
+          "milliseconds": 20645.723899999997,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 321,
+            "windowCreationMs": 10.385899999993853,
+            "navigationMs": 135.14510000000882,
+            "readinessAfterNavigationMs": 2201.3686000000016,
+            "snapshotMs": 6.089499999987311
+          }
+        },
+        {
+          "index": 6,
+          "startFrame": 3600,
+          "endFrame": 4200,
+          "frames": 600,
+          "rendered": 196,
+          "reused": 404,
+          "milliseconds": 20316.834099999993,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 277,
+            "windowCreationMs": 7.649399999994785,
+            "navigationMs": 179.9146000000037,
+            "readinessAfterNavigationMs": 2753.7958999999973,
+            "snapshotMs": 3.0231999999959953
+          }
+        },
+        {
+          "index": 7,
+          "startFrame": 4200,
+          "endFrame": 4800,
+          "frames": 600,
+          "rendered": 160,
+          "reused": 440,
+          "milliseconds": 18814.457599999994,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 311,
+            "windowCreationMs": 10.812900000004447,
+            "navigationMs": 182.19640000000072,
+            "readinessAfterNavigationMs": 3302.949900000007,
+            "snapshotMs": 2.4527999999991152
+          }
+        },
+        {
+          "index": 8,
+          "startFrame": 4800,
+          "endFrame": 5400,
+          "frames": 600,
+          "rendered": 141,
+          "reused": 459,
+          "milliseconds": 14419.027400000006,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 267,
+            "windowCreationMs": 8.894100000004983,
+            "navigationMs": 183.45219999999972,
+            "readinessAfterNavigationMs": 3478.1219999999885,
+            "snapshotMs": 4.57850000000326
+          }
+        },
+        {
+          "index": 9,
+          "startFrame": 5400,
+          "endFrame": 6000,
+          "frames": 600,
+          "rendered": 177,
+          "reused": 423,
+          "milliseconds": 11963.72589999999,
+          "pipeSink": "discard",
+          "workerStartup": {
+            "snapshotImages": 263,
+            "windowCreationMs": 8.942300000009709,
+            "navigationMs": 153.482600000003,
+            "readinessAfterNavigationMs": 1634.421399999992,
+            "snapshotMs": 4.652900000000955
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+Native Gacha / Editor V6 source archive
+Revision: d7266a28a9f796dfba810bf28d60d8bb8642ca06
+Branch: Dev-V2
+Included: tracked project files and 12 existing untracked Editor V6 reports.
+Excluded: .git, node_modules, dist, build, out, app-data, personal HTMLs, archived trash, and common credential/key filenames.
+Credential scan: no private keys or high-confidence real credentials found. One test fixture contains synthetic user-info solely to verify rejection of credential-bearing URLs.
+The original workspace files were not modified.

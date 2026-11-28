@@ -1,0 +1,287 @@
+{
+  "schemaVersion": 1,
+  "runName": "with-video-2026-11-22T18-46-35-363Z",
+  "input": {
+    "kind": "with-video",
+    "sha256": "6fcab08d4fabe0fafd89c875364d580a6d07b31cdfa78d0c9fe56a4d3ce5c4b3",
+    "bytes": 2488320000,
+    "frames": 150,
+    "bytesPerFrame": 16588800,
+    "width": 1920,
+    "height": 2160,
+    "fps": 30,
+    "ffmpegArgs": [
+      "-v",
+      "error",
+      "-y",
+      "-f",
+      "rawvideo",
+      "-pixel_format",
+      "bgra",
+      "-video_size",
+      "1920x2160",
+      "-framerate",
+      "30",
+      "-i",
+      "C:\\TRABALHO 2\\OUTROS\\GACHA EM C++\\out\\editor-v6-stress\\dumps\\round13-c2-03\\frames-with-video.bgra",
+      "-ss",
+      "0",
+      "-t",
+      "14.533333333333333",
+      "-i",
+      "C:\\TRABALHO 2\\OUTROS\\GACHA EM C++\\out\\editor-v6-stress\\dumps\\round13-c2-03\\video-input-0.mp4",
+      "-filter_complex",
+      "[0:v]crop=iw:ih/2:0:0,format=rgba,setsar=1[base];[0:v]crop=iw:ih/2:0:ih/2,format=rgba,setsar=1[fg];[1:v:0]scale=556.8:820.8:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,format=rgba,rotate=0:ow=rotw(iw):oh=roth(ih):c=none,setpts=PTS-STARTPTS+5.466666666666667/TB[clip0];[base][clip0]overlay=x='960-overlay_w/2':y='518.4-overlay_h/2':enable='gte(t,5.466666666666667)*lt(t,20)':eof_action=pass:repeatlast=0[mix0];[mix0][fg]overlay=0:0:format=auto:eof_action=pass:repeatlast=1[mixed];[mixed]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709[vout]",
+      "-map",
+      "[vout]",
+      "-an",
+      "-c:v",
+      "libopenh264",
+      "-b:v",
+      "12M",
+      "-rc_mode",
+      "quality",
+      "-allow_skip_frames",
+      "0",
+      "-threads",
+      "3",
+      "-pix_fmt",
+      "yuv420p",
+      "-color_range",
+      "tv",
+      "-colorspace",
+      "bt709",
+      "-color_primaries",
+      "bt709",
+      "-color_trc",
+      "bt709",
+      "-profile:v",
+      "high",
+      "-level:v",
+      "4.1",
+      "-g",
+      "60",
+      "-bf",
+      "0",
+      "-video_track_timescale",
+      "30000",
+      "-frames:v",
+      "150",
+      "{{OUTPUT}}"
+    ]
+  },
+  "protocol": "A/B/A/B/A/B, 60 s de descanso entre execuções, processo Node e máquina únicos",
+  "referenceForQuality": "C:\\TRABALHO 2\\OUTROS\\GACHA EM C++\\out\\editor-v6-stress\\runs\\round13-c2-with-video\\A1-worker-1.mp4",
+  "results": [
+    {
+      "arm": "A1",
+      "concurrency": 1,
+      "startedAt": "2026-11-22T18:46:35.370Z",
+      "wallMs": 1926.2219,
+      "workerWallMs": [
+        1916.5638
+      ],
+      "frames": 150,
+      "aggregateFps": 77.87264800592288,
+      "extrapolated6000FrameSeconds": 77.048876,
+      "validation": [
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "stderrBytes": [
+        0
+      ]
+    },
+    {
+      "arm": "B1",
+      "concurrency": 4,
+      "startedAt": "2026-11-22T18:47:37.611Z",
+      "wallMs": 5771.5315,
+      "workerWallMs": [
+        5716.1381,
+        5677.4205,
+        5751.075,
+        5715.4492
+      ],
+      "frames": 600,
+      "aggregateFps": 103.95854202649677,
+      "extrapolated6000FrameSeconds": 57.715315000000004,
+      "validation": [
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "stderrBytes": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "arm": "A2",
+      "concurrency": 1,
+      "startedAt": "2026-11-22T18:48:43.842Z",
+      "wallMs": 1834.8399,
+      "workerWallMs": [
+        1827.5198
+      ],
+      "frames": 150,
+      "aggregateFps": 81.75100181765177,
+      "extrapolated6000FrameSeconds": 73.393596,
+      "validation": [
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "stderrBytes": [
+        0
+      ]
+    },
+    {
+      "arm": "B2",
+      "concurrency": 4,
+      "startedAt": "2026-11-22T18:49:45.990Z",
+      "wallMs": 5666.3123,
+      "workerWallMs": [
+        5605.2832,
+        5653.5015,
+        5630.2066,
+        5633.2778
+      ],
+      "frames": 600,
+      "aggregateFps": 105.88897473935562,
+      "extrapolated6000FrameSeconds": 56.663123,
+      "validation": [
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "stderrBytes": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "arm": "A3",
+      "concurrency": 1,
+      "startedAt": "2026-11-22T18:50:52.100Z",
+      "wallMs": 1846.9565,
+      "workerWallMs": [
+        1840.2497
+      ],
+      "frames": 150,
+      "aggregateFps": 81.21469022145351,
+      "extrapolated6000FrameSeconds": 73.87826,
+      "validation": [
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "stderrBytes": [
+        0
+      ]
+    },
+    {
+      "arm": "B3",
+      "concurrency": 4,
+      "startedAt": "2026-11-22T18:51:54.261Z",
+      "wallMs": 5683.1574,
+      "workerWallMs": [
+        5657.5571,
+        5636.0163,
+        5663.5031,
+        5645.682
+      ],
+      "frames": 600,
+      "aggregateFps": 105.57511569185115,
+      "extrapolated6000FrameSeconds": 56.831574,
+      "validation": [
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "frames": 150,
+          "fps": "30/1",
+          "width": 1920,
+          "height": 1080
+        }
+      ],
+      "stderrBytes": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}
