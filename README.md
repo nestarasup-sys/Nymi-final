@@ -1,31 +1,32 @@
 # Nymi
 
-Editor desktop profissional de personagens, animação 2D, composição de cenas, timeline e produção audiovisual.
+Editor desktop profissional de personagens, animação 2D, composição de cenas, timeline e produção audiovisual. Qualidade, estabilidade, fidelidade visual e desempenho medido acima da preferência por tecnologia.
 
-## Missão
-Qualidade, estabilidade, fidelidade visual e desempenho medido acima da escolha de linguagem. Não confundir migração de framework com otimização do motor. Windows é a plataforma primária de validação inicial (decisão técnica provisória); manter o núcleo portável quando isso não prejudicar o produto.
+## Referência oficial (imutável)
+- ZIP: [d7266a28 — 27/11/2026](docs/native-gacha-editor-v6-source-d7266a28-20261127.zip), 1.739 arquivos; SHA-256 739dfced3cf9fcba0efeda1c4b081e4516b197ab2260db013d5fdf560fdcac5b.
+- [Árvore expandida](reference/source/) com 1.725 arquivos e [manifesto](reference/source-manifest.json). Os 14 excluídos da expansão continuam no ZIP público enviado pelo usuário. Não duplicar credenciais, logs ou perfis reais. [Procedência e extração](reference/README.md). Não consultar Native-gacha desatualizado. A referência não é a nova implementação.
 
-## Estado em 27/11/2026
-Fase 0 — auditoria e arquitetura. ZIP original extraído e CRC verificado: 1.739 arquivos, 49.976.778 bytes descompactados; revisão declarada d7266a28a9f796dfba810bf28d60d8bb8642ca06 (Dev-V2). SHA-256 do ZIP: 739dfced3cf9fcba0efeda1c4b081e4516b197ab2260db013d5fdf560fdcac5b. O ZIP original permanece referência imutável fora deste repositório público. A publicação integral está bloqueada até revisão de privacidade, licenças e recursos. Não foi feita alteração no código legado.
+## Estado atual
+Ciclo 01: núcleo experimental de referência em C++20, candidato Rust CPU e wgpu, plano de desenho NMP1, documento animado e exportação sintética. Paridade byte a byte dos três renderizadores em fixture pequeno, Linux software Vulkan e CPU Windows. Hardware GPU e equivalência integral ainda abertos. Rust/wgpu é direção prioritária de experimentação, não seleção final de stack. Windows é plataforma primária de validação.
 
-## Documentação
-- [Auditoria e mapa funcional](docs/audit.md)
-- [ADR 0001 — estratégia arquitetural e alternativas](docs/adr/0001-architecture.md)
-- [Requisitos e plano de migração](docs/roadmap.md)
-- [Protocolo de benchmarks e qualidade](docs/benchmarks.md)
-- [Estado e continuidade](docs/status.md)
+## Executar a demonstração nativa
+```sh
+cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+python fixtures/generate_demo.py demo.json
+python benchmarks/export_document.py --document demo.json --renderer build/nymi_plan_render --output demo.mp4
+```
+Comandos acima para Linux single-config; no Windows use o executável build/Release/nymi_plan_render.exe. Requer FFmpeg/ffprobe para exportar. Não é ainda o aplicativo desktop.
 
-A documentação é criada incrementalmente. Não declarar desempenho, paridade ou implementação sem evidência. Nenhum framework de interface é definitivo antes do gate comparativo.
+## Organização
+- [core](core/README.md): oracle C++.
+- [render-rs](render-rs/README.md): candidato Rust CPU/wgpu.
+- [contracts](contracts/README.md): formato de desenho e avaliador de laboratório.
+- [fixtures](fixtures/): dados sintéticos.
+- [benchmarks](benchmarks/README.md): testes e medições.
+- [tools](tools/): segurança e referência.
+- [docs/status](docs/status.md): retomada e pendências.
+- [Relatório ciclo 01](docs/cycle-01.md), [matriz funcional](docs/contracts-functional.md), [ADR 0004](docs/adr/0004-cycle01-selection.md), [roadmap](docs/roadmap.md), [baseline legado](docs/baseline-turbo.md), [protocolo](docs/benchmarks.md).
 
-## Desenvolvimento
-Branches por tarefa, PRs para mudanças estruturais, commits pequenos, testes e atualização do estado. Não publicar perfis reais, mídia privada, logs brutos, tokens ou ativos sem licença verificada. Não alterar ou migrar dados reais in-place. Utilizar fixtures sintéticas.
-
-## Baseline e fundação
-- [Perfil Turbo de produção](docs/baseline-turbo.md) — CPU/libopenh264, 1080p30, até 4 renderizadores; C++ experimental desligado.
-- [Segurança e referência](docs/reference-security.md)
-- [Gates da fase 00](docs/phase-00-gates.md)
-
-## Implementação nova
-- [Core nativo executável](core/README.md) — referência CPU C++20, não stack definitiva.
-- [Código original parcial](reference/legacy/README.md) — isolado, hashes verificados, não buildable.
-- [ADR 0002](docs/adr/0002-reference-core.md) — implementação paralela à auditoria; legado não restringe escolhas futuras.
+Trabalhar por ciclos de cinco passos aprovados, com autonomia nas subtarefas. Registrar resultados, commits, limites, testes e próximos cinco para aprovação. Não declarar desempenho sem medições comparáveis; não migrar dados reais in-place. Preservar contratos funcionais, não restrições tecnológicas.

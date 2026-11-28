@@ -1,0 +1,56 @@
+{
+  "commit": "d78eac6f8074d7726165ac00d91396147918483c",
+  "run": 46092412079,
+  "scope": "320x180 12 frames, startup + raster + readback + stdout; no physical GPU, no legacy workload",
+  "bytes": 2764800,
+  "sha256": "fccaddc9e11e99baeb9f718cd878ccc6c43e9695dd175f53d32693324ca5bbd1",
+  "linuxCpuOnly": {
+    "cpp": [
+      0.006145,
+      0.004517,
+      0.003309
+    ],
+    "rust": [
+      0.006525,
+      0.005919,
+      0.003986
+    ]
+  },
+  "linuxThreeBackends": {
+    "cpp": [
+      0.005112,
+      0.003175,
+      0.002831
+    ],
+    "rust": [
+      0.005887,
+      0.00449,
+      0.004114
+    ],
+    "wgpuSoftware": [
+      2.56251,
+      0.047367,
+      0.047718
+    ],
+    "adapter": "llvmpipe (LLVM 21.1.8, 256 bits) type=Cpu backend=Vulkan driver=llvmpipe"
+  },
+  "windowsCpu": {
+    "cpp": [
+      0.00939,
+      0.010255,
+      0.010595
+    ],
+    "rust": [
+      0.012506,
+      0.009618,
+      0.009783
+    ]
+  },
+  "allBytesIdentical": true,
+  "malformedInputsRejectedPerBackend": 2,
+  "rustUnitTestsPassed": 2,
+  "jobConclusions": [
+    "windows-cpu success",
+    "comparison success"
+  ]
+}

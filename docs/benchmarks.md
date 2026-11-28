@@ -29,3 +29,6 @@ Usar perfil [legacy-turbo.json](../benchmarks/profiles/legacy-turbo.json); compo
 
 ## Núcleo executável novo
 [Resultados do cursor](../benchmarks/results/core-reference-linux.json): 5 amostras, mediana 0,991084 ms para 6000 consultas sequenciais e 10000 clips, somando tamanhos de conjuntos ativos. Não inclui construção do índice, iteração dos sprites, render, GPU, encoder, I/O. CTest passou em Release e ASan/UBSan. Não comparar este número ao tempo de exportação Turbo. Ver core/README.md.
+
+## Ciclo 01 — comparação executada
+[Dados](../benchmarks/results/cycle01-render-parity.json), [CI](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46092412079). Fixture 320x180, 12 frames, 2.764.800 bytes idênticos C++ CPU/Rust CPU/wgpu. Medianas da rodada Linux com os três: 3,175 ms C++, 4,490 ms Rust, 47,718 ms llvmpipe; primeira execução wgpu 2,56251 s. Windows CPU: 10,255 ms C++, 9,783 ms Rust. Inclui processo/pipe; software Vulkan CPU, não GPU física. Não comparar runners ou extrapolar para produção. [Demo documento](../benchmarks/results/cycle01-native-demo.json): dois MP4 idênticos 1080p30 60 frames, 48 entidades, C++ local 1,5352 e 1,4784 s. [Legado](../benchmarks/results/cycle01-legacy-local.json) 500 pass/12 fail/3 skip. Pendente: workloads reais, memória, VRAM, hardware GPU, codec comparável e UI.

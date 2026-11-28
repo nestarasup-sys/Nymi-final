@@ -1,0 +1,21 @@
+{
+  "source": "local Linux C++ release",
+  "scope": "synthetic versioned JSON document 48 entities, 60 frames 1080p30, libx264 AAC 48k stereo test tone",
+  "validatedSeconds": [
+    1.5352,
+    1.4784
+  ],
+  "outputBytes": 511746,
+  "sha256": "1a8ed31b6578dd9e7243a0039e2d16c566c2f044b8d02c8ac18fa63287dc7896",
+  "sameHash": true,
+  "overwriteRejected": true,
+  "rendererFailureNoOutput": true,
+  "cppSanitizersPassed": true,
+  "invalidPlansRejected": [
+    "truncated",
+    "trailing",
+    "magic"
+  ],
+  "pythonDocumentTestsPassed": 4,
+  "motionOracleCases": 34
+}

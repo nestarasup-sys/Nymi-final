@@ -1,0 +1,44 @@
+name: Document integration
+on:
+  push:
+    paths: ['contracts/**', 'fixtures/**', 'core/**', 'render-rs/**', 'benchmarks/export_document.py', '.github/workflows/document-integration.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  document:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.0'
+      - name: Check motion against the exact legacy implementation
+        run: |
+          node --experimental-strip-types contracts/legacy_motion_oracle.mjs reference/source > regenerated-motion.json
+          python -c "import json; assert json.load(open('regenerated-motion.json')) == json.load(open('fixtures/legacy-motion-golden.json'))"
+          cd contracts
+          python -m unittest -v test_document test_motion
+      - name: Build native renderers
+        run: |
+          cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+          cargo build --release --manifest-path render-rs/Cargo.toml
+      - name: Export document on both CPU backends
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          mkdir demo
+          python fixtures/generate_demo.py demo/scene.json
+          python benchmarks/export_document.py --document demo/scene.json --renderer build/nymi_plan_render --output demo/cpp.mp4 > demo/cpp.json
+          python benchmarks/export_document.py --document demo/scene.json --renderer render-rs/target/release/nymi-render-lab --backend cpu --output demo/rust.mp4 > demo/rust.json
+          cat demo/cpp.json demo/rust.json
+          cmp demo/cpp.mp4 demo/rust.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-document-demo
+          path: demo/
