@@ -1,0 +1,49 @@
+name: Cycle 02 native UI prototypes
+on:
+  push:
+    paths: ['studio/**', '.github/workflows/cycle02-ui.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install PySide6==6.8.3
+      - run: cargo build --locked --release --manifest-path render-rs/Cargo.toml
+      - run: |
+          mkdir -p demo
+          python fixtures/generate_rig.py demo/rig.json
+          python contracts/rig_plan.py demo/rig.json demo/rig.nmp
+          QT_QPA_PLATFORM=offscreen python studio/qt/app.py render-rs/target/release/nymi-render-lab demo/rig.nmp --smoke demo/qt.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qt-prototype
+          path: demo/qt.png
+  rust-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxrandr-dev xvfb
+      - run: |
+          mkdir -p demo
+          python fixtures/generate_rig.py demo/rig.json
+          python contracts/rig_plan.py demo/rig.json demo/rig.nmp
+          cargo build --release --manifest-path studio/rust/Cargo.toml
+          timeout 45s xvfb-run -a studio/rust/target/release/nymi-studio-lab demo/rig.nmp --smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-studio-lab-linux
+          path: |
+            studio/rust/target/release/nymi-studio-lab
+            studio/rust/Cargo.lock
+            demo/rig.nmp
