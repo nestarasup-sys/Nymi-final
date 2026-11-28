@@ -1,7 +1,7 @@
 name: Cycle 03 Windows product
 on:
   push:
-    paths: ['product/**','studio/alpha/**','platform-win/**','render-rs/**','.github/workflows/cycle03-product.yml']
+    paths: ['product/**','fixtures/editor-v6-subset*.json','studio/alpha/**','platform-win/**','render-rs/**','.github/workflows/cycle03-product.yml']
   workflow_dispatch:
 permissions:
   contents: read

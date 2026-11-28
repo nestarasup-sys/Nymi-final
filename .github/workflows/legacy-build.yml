@@ -34,6 +34,15 @@ jobs:
           & node node_modules/electron-vite/bin/electron-vite.js build
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path out/main/main.js)) { throw 'main bundle missing' }
+      - name: Validate real legacy schema and static timeline oracle
+        shell: pwsh
+        run: |
+          Copy-Item tools/legacy_scene_oracle.mjs "$env:RUNNER_TEMP/legacy/nymi-alpha-oracle.mjs"
+          $fixture = Resolve-Path fixtures/editor-v6-subset.json
+          $expected = Resolve-Path fixtures/editor-v6-subset-oracle.json
+          Set-Location "$env:RUNNER_TEMP/legacy"
+          node --experimental-strip-types --import ./scripts/testing/register-typescript-extensions.mjs nymi-alpha-oracle.mjs $fixture $expected
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Install runtime and SQLite binding explicitly
         shell: pwsh
         run: |

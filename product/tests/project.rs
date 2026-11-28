@@ -75,3 +75,13 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     s.save_against(&e.doc,Some(&head)).unwrap();
     let mut stale=e.doc.clone();stale.revision+=100;assert!(s.save_against(&stale,Some(&head)).is_err());
 }
+
+#[test]fn schema_shaped_fixture_matches_shared_oracle(){
+    let t=Temp::new();let s=Store::new(t.0.join("new")).unwrap();let p=t.0.join("legacy.json");
+    fs::write(&p,include_bytes!("../../fixtures/editor-v6-subset.json")).unwrap();
+    let d=legacy::import(&p,&s).unwrap();let expected:serde_json::Value=serde_json::from_str(include_str!("../../fixtures/editor-v6-subset-oracle.json")).unwrap();
+    for row in expected.as_array().unwrap(){let frame=row["frame"].as_u64().unwrap()as u32;let mut parts=d.parts.iter().filter(|p|p.start<=frame&&frame<p.end).collect::<Vec<_>>();parts.sort_by_key(|p|(p.layer,&p.id));
+        let ids=parts.iter().map(|p|&p.id[..36]).collect::<Vec<_>>();let xs=parts.iter().map(|p|((scene::sample(p,frame).x/19.2)-50.).round()as i64).collect::<Vec<_>>();
+        assert_eq!(json!(ids),row["ids"]);assert_eq!(json!(xs),row["xs"]);
+    }
+}

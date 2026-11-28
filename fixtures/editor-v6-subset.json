@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "id": "00000001-1111-4111-8111-111111111111",
+  "title": "Nymi V6 synthetic contract fixture",
+  "color": "#123456",
+  "createdAt": "2026-11-27T00:00:00.000Z",
+  "updatedAt": "2026-11-27T00:00:00.000Z",
+  "backgroundColor": "#123456",
+  "backgroundAssetId": null,
+  "backgroundX": 0,
+  "backgroundY": 0,
+  "backgroundWidth": 100,
+  "backgroundHeight": 100,
+  "backgroundRotation": 0,
+  "assets": [
+    {
+      "id": "00000002-1111-4111-8111-111111111111",
+      "category": "character",
+      "name": "Actor",
+      "mimeType": "image/png",
+      "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGO0aTrxn4GBgYGJAQoAJfwCiR4B0OIAAAAASUVORK5CYII="
+    },
+    {
+      "id": "00000003-1111-4111-8111-111111111111",
+      "category": "object",
+      "name": "Object",
+      "mimeType": "image/png",
+      "dataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVR4nGO0aTrxn4GBgYGJAQoAJfwCiR4B0OIAAAAASUVORK5CYII="
+    }
+  ],
+  "elements": [
+    {
+      "id": "00000004-1111-4111-8111-111111111111",
+      "kind": "character",
+      "characterId": "synthetic-actor",
+      "assetId": "00000002-1111-4111-8111-111111111111",
+      "text": "Actor",
+      "x": 0,
+      "y": 0,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "zIndex": 1
+    },
+    {
+      "id": "00000005-1111-4111-8111-111111111111",
+      "kind": "image",
+      "assetId": "00000003-1111-4111-8111-111111111111",
+      "text": "Object",
+      "x": 0,
+      "y": 0,
+      "width": 20,
+      "height": 20,
+      "rotation": 0,
+      "zIndex": 2
+    }
+  ],
+  "timeline": {
+    "fps": 30,
+    "durationFrames": 6000,
+    "tracks": [
+      {
+        "id": "00000006-1111-4111-8111-111111111111",
+        "kind": "character",
+        "characterId": "synthetic-actor",
+        "name": "Character",
+        "muted": false,
+        "locked": false,
+        "blocks": [
+          {
+            "id": "00000008-1111-4111-8111-111111111111",
+            "label": "Actor",
+            "elementId": "00000004-1111-4111-8111-111111111111",
+            "startFrame": 10,
+            "durationFrames": 20,
+            "state": {
+              "id": "00000004-1111-4111-8111-111111111111",
+              "kind": "character",
+              "characterId": "synthetic-actor",
+              "assetId": "00000002-1111-4111-8111-111111111111",
+              "text": "Actor",
+              "x": 0,
+              "y": 0,
+              "width": 20,
+              "height": 20,
+              "rotation": 0,
+              "zIndex": 1
+            }
+          },
+          {
+            "id": "00000009-1111-4111-8111-111111111111",
+            "label": "Actor moved",
+            "elementId": "00000004-1111-4111-8111-111111111111",
+            "startFrame": 60,
+            "durationFrames": 10,
+            "state": {
+              "id": "00000004-1111-4111-8111-111111111111",
+              "kind": "character",
+              "characterId": "synthetic-actor",
+              "assetId": "00000002-1111-4111-8111-111111111111",
+              "text": "Actor",
+              "x": 15,
+              "y": 0,
+              "width": 20,
+              "height": 20,
+              "rotation": 0,
+              "zIndex": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "00000007-1111-4111-8111-111111111111",
+        "kind": "object",
+        "name": "Object",
+        "muted": false,
+        "locked": false,
+        "blocks": [
+          {
+            "id": "00000010-1111-4111-8111-111111111111",
+            "label": "Object",
+            "elementId": "00000005-1111-4111-8111-111111111111",
+            "startFrame": 10,
+            "durationFrames": 20,
+            "state": {
+              "id": "00000005-1111-4111-8111-111111111111",
+              "kind": "image",
+              "assetId": "00000003-1111-4111-8111-111111111111",
+              "text": "Object",
+              "x": 0,
+              "y": 0,
+              "width": 20,
+              "height": 20,
+              "rotation": 0,
+              "zIndex": 2
+            }
+          }
+        ]
+      }
+    ],
+    "knownElementIds": [
+      "00000004-1111-4111-8111-111111111111",
+      "00000005-1111-4111-8111-111111111111"
+    ]
+  }
+}
