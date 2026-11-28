@@ -27,3 +27,6 @@ Fontes: `src/renderer/src/ui/components/TopBar.tsx`, `TopBar.css`, `src/shared/a
 
 ## Capturas restantes
 Customizar (incluindo roster e abas), Roteiros (fichas/configurações/edição), Editor V6 (timeline, menus/inspetores/export), Base de vídeos, Studio, Biblioteca V6, Logs Dev, Fabricador Dev (12 seções e submenus). Capturas podem chegar em lotes. Não exigir todas para trabalho independente, mas não concluir fidelidade sem evidência suficiente.
+
+## Ciclo 04 — captura automática
+[Run Windows 46097641877](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877) aprovado. O harness oficial fabricator/capture-real-ui.cjs --synthetic-complete executa em perfil descartável, 12 capturas, duas poses e reabertura. [Artefato](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877/artifacts/15243962415). Não foram inspecionados os PNGs via conector nem comparados com o Alpha. Layout novo ancorado também em CSS (coleção 218 px, módulos 352 px, Fabricador 238 px); fidelidade não aprovada. As outras áreas precisam de captura própria.

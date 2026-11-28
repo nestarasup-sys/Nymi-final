@@ -1,0 +1,11 @@
+# Proposta — fechamento do 04 e Ciclo 05 (cinco passos)
+
+Aguardar aprovação conjunta. Alvo Windows 11 x64 / 4600G / RX7600 / 16 GiB / SATA / Full HD. Identidade e visual do legado d7266a28 normativos. Não remover capacidades nem redesenhar navegação.
+
+1. **Fechar gates 04: Fabricador/Customizer.** Verificar CI mais recente e corrigir; terminar contratos de modelo/gênero, ponte de pele, pivô, grade/pares/cola/corte, composição de roupa/face/cabelo e autoria de animação; integrar mesh no resolver compartilhado; thumbnails, drafts/recovery e captura comparativa de cada subárea. Testar fixtures reais sintéticas, oracle de geometria, persistência/concorrência, duas aparências independentes e preview/scene equivalentes. Resultado: Alpha 02 revisado e estado por ID, não declarar 04 fechado sem critérios.
+2. **Roteiros e fichas independentes.** Domínio versionado por ID, CRUD, fichas, relações, seções, diálogos bilíngues, import/export JSON V15.2 e vínculos de personagem/vídeo. Replicar layout original e validar round-trip, erros, reabertura e isolamento da timeline. Resultado: área narrativa utilizável.
+3. **Studio e Biblioteca V6.** Composição independente com elenco por identidade, revisão explícita, pose/expressão/cabelo, fundo, objetos, texto/balões, print, autosave/undo, biblioteca/picker. Testar dois projetos compartilhando personagem sem interferência, PNG e visual golden. Resultado: criação de cena integrada ao catálogo.
+4. **Editor V6 e Base de Vídeos.** Implementar tracks e blocos faltantes, comandos, snap/fit, split/trim/duplicate, menus e inspetores conforme fonte; catálogo de vídeos, categorias, busca, metadados, relações e importação. Testar limites, foco, undo, referências, persistência, seek e timecode 30/24. Resultado: edição integrada e não apenas shell.
+5. **Integração e Alpha 03.** Conversão explícita roteiro→cena/timeline, mídia/áudio e preview sincronizado, cache/revisões, cancelamento e recuperação. Validar jornadas J1–J6 possíveis, capturas pareadas, CI locked Windows, build e matriz; registrar limites e medir na RX7600 real quando disponível. Não promover export de produção antes do gate 06. Resultado: Alpha 03 e plano seguinte.
+
+Se uma frente não alcançar critérios, registrar como pendente em vez de marcar paridade ou esconder lacuna.

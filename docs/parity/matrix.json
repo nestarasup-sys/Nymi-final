@@ -16,9 +16,11 @@
       "capability": "Home, Customizar, Estúdio, Editor V6, Biblioteca V6, Roteiros, Base de Vídeos, Logs DEV, Fabricador DEV; /opcoes redirect",
       "legacy_source": "src/shared/applicationRoutes.ts",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "navigate all canonical routes, preserve redirects and project state",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Eight labeled destinations and group colors; unimplemented workspaces are placeholders; routing and all states pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-001",
@@ -26,9 +28,11 @@
       "capability": "Modelos — slots, base, partes, duplicação",
       "legacy_source": "src/renderer/src/features/fabricator/FabricatorModelWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "round-trip rig, slots and duplicate",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Model revisions, slots, inline/sidecar import, duplication; source parity incomplete.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-002",
@@ -36,9 +40,11 @@
       "capability": "Design Dev",
       "legacy_source": "src/renderer/src/features/fabricator/DesignWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "review every control and data mutation",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Shared model edit controls only; dedicated Design workflow pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-003",
@@ -48,7 +54,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "pose round-trip, anchors, ordering, skin bridge",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Pose sidecar snapshots, pivots and parent local transforms; skin bridge and full authoring pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-004",
@@ -58,7 +66,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "garments and joint fit across poses",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Bound wardrobe sets and pose dimensions; grid, glue, cut, assembly and full ordering pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-005",
@@ -68,7 +78,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "eye pairs, pupils, alignment",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Eye/pupil/brow component slots; dedicated editing and parity pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-006",
@@ -78,7 +90,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "face assets, catalog, placement",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Face slots and independent overrides; exact transforms and workflow pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-007",
@@ -86,9 +100,11 @@
       "capability": "Preset Expressão Dev",
       "legacy_source": "src/renderer/src/features/fabricator/ExpressionPresetWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "preset collection, per-part transforms, round-trip",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Preset modes and mapping; full preset collections pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-008",
@@ -96,9 +112,11 @@
       "capability": "Animador Rosto Dev",
       "legacy_source": "src/renderer/src/features/fabricator/FaceAnimatorWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "idle/blink/talk timing, exports",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Manual idle/blink/talk and local transform animation; dedicated face animation workflow pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-009",
@@ -106,9 +124,11 @@
       "capability": "Cabeças extra",
       "legacy_source": "src/renderer/src/features/fabricator/face/HeadExtrasWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "extra parts, import and anchors",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Head extra equipment category; full tool pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-010",
@@ -118,7 +138,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "layers, categories, source and grid import",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Hair components and layers; complete catalog authoring pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-011",
@@ -126,9 +148,11 @@
       "capability": "Animação Cabelo Dev",
       "legacy_source": "src/renderer/src/features/fabricator/hair-animation/HairAnimationWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "motion/mesh and transition parity",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Fixed-step solver and isolated mesh preview; full composition/authoring pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-012",
@@ -136,9 +160,11 @@
       "capability": "Animador Dev",
       "legacy_source": "src/renderer/src/features/fabricator/AnimatorWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "animation authoring and bake",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Local transform animation; dedicated authoring workflow pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "FAB-013",
@@ -156,9 +182,11 @@
       "capability": "Modelos, corpo, cabeça, roupas, outros; cores, contorno, proporções, restauração",
       "legacy_source": "src/renderer/src/features/customizer/CustomizerPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "all tabs, conditional controls, min/max, default, reset",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Roster, proportions, transforms, base palette and selection; full controls pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CUS-002",
@@ -166,9 +194,11 @@
       "capability": "Catálogo e ajuste de roupa",
       "legacy_source": "src/renderer/src/features/customizer/CustomizerClothesAdjustmentPanel.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "adjustments survive save and pose changes",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Wardrobe sets fitted by pose; full adjustments pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CUS-003",
@@ -176,9 +206,11 @@
       "capability": "Ajuste de cabeça",
       "legacy_source": "src/renderer/src/features/customizer/CustomizerHeadAdjustmentPanel.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "transformations and defaults",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Head components and part transform subset; legacy exact panel pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CUS-004",
@@ -186,9 +218,11 @@
       "capability": "Cabelo, olhos, rosto e extras",
       "legacy_source": "src/renderer/src/features/customizer/CustomizerHairWorkspace.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "catalog navigation, references and overrides",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Independent component slots, face presets; exact customization pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CUS-005",
@@ -196,9 +230,11 @@
       "capability": "Seleção de pose por categoria/página; thumbnails; limites de seleção",
       "legacy_source": "src/renderer/src/features/customizer/CustomizerPage.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "page bounds, busy state, active pose",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Pose selection; thumbnails, paging, category parity pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "STU-001",
@@ -620,7 +656,9 @@
       "cycle03_evidence": {
         "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
         "scope": "subset only; no claim of full legacy parity"
-      }
+      },
+      "cycle04_evidence": "Parent-local transforms and packed atlas for unmasked assets; skin bridges, masked packing and real GPU pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "HAIR-001",
@@ -628,9 +666,11 @@
       "capability": "Mesh e warping de cabelo",
       "legacy_source": "src/renderer/src/features/editorV6/exportHairMeshRenderer.ts",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "mesh visual parity, pose transitions, layers",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Isolated mesh and solver; not integrated in scene/export.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "MEDIA-001",
@@ -748,9 +788,11 @@
       "capability": "Biblioteca persistente independente, lista, IDs únicos e validação",
       "legacy_source": "electron/domains/customizer/repository.ts",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Criar/salvar/reabrir múltiplos personagens sem projeto de vídeo; rejeitar IDs duplicados",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Independent library persisted via generations; tests for recovery and IDs.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CHAR-002",
@@ -758,9 +800,11 @@
       "capability": "Criar, selecionar e excluir personagem; coordenar exclusão com saves pendentes",
       "legacy_source": "src/renderer/src/features/customizer/customizerCharacterRosterCommands.ts",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "CRUD e seleção persistida; exclusão concorrente não ressuscita registro nem perde dados",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Create/select/archive/restore; permanent deletion deliberately not implemented; concurrent workflows pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CHAR-003",
@@ -768,9 +812,11 @@
       "capability": "Carregar roster, seleção lembrada e tratamento de falhas",
       "legacy_source": "src/renderer/src/features/customizer/useCustomizerCharacterRoster.ts",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Reabrir aplicação, seleção estável, erros claros; não depender de documento temporal",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Load/select roster and error reporting; full UX pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CHAR-004",
@@ -778,9 +824,11 @@
       "capability": "Alterações e overrides por personagem, sem editar modelos fonte; salvamento serializado",
       "legacy_source": "src/renderer/src/features/customizer/useCustomizerCharacterCommands.ts",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Dois personagens referenciando mesma fonte mantêm overrides e revisão independentes",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Independent overrides and immutable source revision; sync commits; stale draft handling pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "CHAR-005",
@@ -788,9 +836,11 @@
       "capability": "Validação de referências a poses, roupas, cabelo e face no serviço de personagem",
       "legacy_source": "electron/domains/customizer/service.ts",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Referência inválida rejeitada; testar mudanças/publicação e exclusão segura com dependentes",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Validation of model/pose/equipment and revision changes; full legacy dependencies pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "NAV-002",
@@ -798,9 +848,11 @@
       "capability": "Home direciona ao Customizador e áreas podem ser abertas diretamente",
       "legacy_source": "src/renderer/src/ui/App.tsx",
       "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "Abrir Nymi na experiência de personagens; acessar todas as áreas sem criar vídeo",
-      "cycle": 4
+      "cycle": 4,
+      "cycle04_evidence": "Customizar default, horizontal navigation; full destinations pending.",
+      "cycle04_report": "docs/cycle-04.md"
     },
     {
       "id": "NAV-003",

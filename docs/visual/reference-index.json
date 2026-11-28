@@ -96,5 +96,16 @@
     "Biblioteca V6": "not_received",
     "Logs Dev": "not_received",
     "Fabricador Dev": "not_received"
-  }
+  },
+  "automatedCaptures": [
+    {
+      "id": "LEGACY-WIN-SYNTH-001",
+      "run": 46097641877,
+      "artifact": 15243962415,
+      "reference": "d7266a28",
+      "scope": "12 screenshots, synthetic fixture, Fabricador/Customizer/Studio harness, two poses and reopen",
+      "status": "generated_not_compared",
+      "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877/artifacts/15243962415"
+    }
+  ]
 }

@@ -14,3 +14,6 @@ Aguardar aprovação conjunta dos cinco passos do [Ciclo 04](cycle-04-proposed.m
 
 ## Referência visual antes do Ciclo 04
 Autor exige fidelidade máxima às interfaces originais e preservação de todas as áreas. Uma captura recebida (NAV-REF-001, barra horizontal, 1155×62); cotejada com TopBar.tsx/CSS. [Protocolo e índice](visual/README.md). Capturas de conteúdo ainda não recebidas. Mockups de sidebar/tema escuro não são direção de design; roster dentro de Customizar. Sem alterações de código nem início do Ciclo 04.
+
+## Ciclo 04 — rodada implementada, gates abertos
+[Relatório](cycle-04.md) · [formato](character-format.md) · [matriz](parity/matrix.json) · [Alpha 02](../studio/alpha/README.md). 9+9 testes verificados no produto 4d3bd21c; GUI smoke aprovado aabebea8; 12 capturas legado geradas. Revisão ee14616c e runs posteriores a verificar; não concluir equivalência ou hardware físico. Substitui a espera de aprovação 04 acima (histórico): usuário autorizou e cinco frentes receberam implementação. Próximo: [cinco passos fechamento 04/05](cycle-05-proposed.md), aguardando aprovação.

@@ -1,0 +1,9 @@
+# Biblioteca de personagens — formato experimental do Ciclo 04
+
+Domínio independente de Document temporal. Implementação product/src/characters.rs. Modelos com revisão por hash e slots 1–10; poses por slot 1–12; identidade de personagem persistente, overrides próprios, equipamentos, presets, parâmetros de cabelo e animação. Publicar modelo não troca revisão dos personagens existentes. Troca explícita valida referências; duplicação e arquivamento preservam recursos. Arquivamento não é exclusão definitiva. Biblioteca em gerações imutáveis, assets por SHA-256 e head otimista; corrupção recupera geração anterior. Sem coleta automática de assets.
+
+Importação somente leitura de project.json/pose.json e partes PNG e subset wardrobe.json v1 binding. Caminhos confinados à raiz da fonte; raw manifest preservado. Conversão de joints/pivôs para transformações locais e roupa em proporção ao osso. Campos não resolvidos não equivalem a suporte. Fonte e gênero, ponte de pele, operações de grade/pares/cola/corte, ordem e aparência completa precisam de fixtures. Recolor base experimental, não algoritmo completo legado.
+
+O adaptador scene_snapshot cria documento estático de 300 frames e copia assets, com character-source.json identificando personagem e revisão. Não é sincronização live, rig completo no export ou integração narrativa. Preview de cabelo separado do compositor final. Solver fixo 120Hz e mesh 24×32 em hair_motion.rs; teste numérico com oracle original. Atlas empacotado determinístico para sem máscara; páginas antigas para máscara, limite de 8M pixels. 
+
+Usar apenas biblioteca de teste nova, não abrir perfil real legado nem presumir compatibilidade entre versões experimentais. Campos e hashes podem mudar. Não há migração Alpha 02→final garantida. Gravação síncrona por edição, tratamento de draft/erro e durabilidade real ainda requerem reforço. Ver [relatório](cycle-04.md).

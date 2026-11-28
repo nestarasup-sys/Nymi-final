@@ -32,3 +32,6 @@ Toda capacidade ativa identificada deve estar validada ou substituída com equiv
 
 ## Dimensão visual
 [Protocolo visual](../visual/README.md) e índice de capturas. NAV-REF-001 confirma a barra recortada; nenhum workspace foi visto nas imagens ainda. A validação por ID precisa incluir evidência visual quando houver controle/interface. Presença de rótulos de abas não prova implementação funcional. Não alterar os estados da matriz sem testes.
+
+## Ciclo 04
+79 entradas: 45 parciais, 34 não implementadas, zero paridade integral validada. Atualizações apontam para [relatório](../cycle-04.md), não equivalência com o legado. Não contar placeholders como função. Capturas do legado geradas em Windows; comparação do novo app pendente.
