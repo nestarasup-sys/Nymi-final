@@ -1,5 +1,7 @@
 # ADR 0001 — Motor independente de interface
 
+> Histórico: arquitetura gráfica continua aplicável; critérios globais de seleção e identidade foram revisados no [ADR 0008](0008-character-first-ecosystem.md). Não usar os pesos históricos centrados em exportação como critério atual.
+
 Estado: aceita a direção modular; escolha de linguagem e toolkit ainda experimental. Windows primeiro, núcleo portável, sem pressupor que outros sistemas sejam requisito imediato.
 
 ## Decisão

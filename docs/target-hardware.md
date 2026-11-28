@@ -14,3 +14,6 @@ Dados relatados pelo usuário, não medidos remotamente. [Perfil estruturado](..
 - Benchmarks físicos: PIX, RGP, Radeon Memory Visualizer, ETW; medir frio/quente, >=5 repetições, mediana/p95, 6000 frames sintéticos e projeto representativo, comparação na mesma máquina e mesma cena. Hosted CI valida código, não desempenho do PC.
 
 [Inventário detalhado relatado](target-hardware-details.md).
+
+## Cargas de qualificação do ecossistema
+Além dos benchmarks de vídeo já definidos, medir abertura do Nymi em Customizar/personagens, carregar biblioteca e miniaturas, criação e salvamento de personagem, trocas de roupa/cabelo/rosto/pose, publicação de recurso Fabricador, navegação entre áreas, edição e recuperação de roteiro/fichas, preview Studio e vídeo. Medir latência input-to-present, RAM/VRAM e tempo de resposta em cada jornada; export não monopoliza CPU/GPU ou torna as outras áreas dependentes dele. Dimensões de artes de autoria são preservadas; Full HD limita qualificação da saída de vídeo, não modelos/atlas. Nenhuma meta de hardware alterada. Ver [identidade](product-identity.md).

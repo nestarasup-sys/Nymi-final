@@ -26,3 +26,6 @@ Toda capacidade ativa identificada deve estar validada ou substituída com equiv
 [CI Windows](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46094420635): 1739 arquivos do ZIP, 1679 textos, 957 linhas candidatas JSX, 980 handler, 671 condition, 870 metadata, 47 keyboard, 254 IPC, 559 schema. Categorias sobrepostas e heurísticas; artefato inventory.json com caminhos, hashes e números de linha, sem trechos. [Relatório](../pre-cycle-03.md).
 ## Ciclo 03
 70 entradas iniciais (60 famílias + 10 controles/regras granulares), 25 parciais e 45 não implementadas. Nenhuma paridade integral validada. Núcleo/importação subset e Alpha dão evidência de implementação, não equivalência semântica total. Inventário Codex complementar ainda não recebido.
+
+## Revisão de identidade antes do Ciclo 04
+79 entradas: 25 parciais, 54 não implementadas, 0 paridade integral validada. Novos IDs CHAR-001–005, NAV-002–003 e RO-004–005 ancorados em fontes oficiais inspecionadas. Biblioteca de personagens é domínio explícito, não apenas elenco de cena; legado gerencia roster em Customizar, sem rota exclusiva. Roteiros independente da timeline. Critérios de aceitação por área e jornadas J1–J6 em [identidade](../product-identity.md). A matriz não é inventário exaustivo nem percentual de produto. Nenhuma implementação nova declarada.

@@ -1,13 +1,16 @@
 # Nymi
 
-Editor desktop profissional de personagens, animação 2D, composição de cenas, timeline e produção audiovisual. Qualidade, estabilidade, fidelidade visual e desempenho medido acima da preferência por tecnologia.
+Aplicativo desktop inspirado no Gacha Life, criado pelo autor do Nymi, para criar, personalizar, gerenciar e animar personagens, com editor de vídeos profissional, nativo e profundamente integrado. O editor audiovisual é uma área do ecossistema, não sua finalidade única. Qualidade, estabilidade, fidelidade visual e desempenho medido em todas as áreas acima da preferência por tecnologia.
+
+## Identidade e áreas do Nymi
+Customizador · Personagens · Fabricador DEV · Roteiros · Studio · Editor de vídeos (Editor V6) · Bibliotecas/Base de Vídeos · Logs DEV. Personagens, recursos e roteiros existem independentemente de qualquer vídeo. A entrada privilegia Customizar/personagens. [Identidade normativa e jornadas](docs/product-identity.md) · [Arquitetura de domínios (ADR 0008)](docs/adr/0008-character-first-ecosystem.md).
 
 ## Referência oficial (imutável)
 - ZIP: [d7266a28 — 27/11/2026](docs/native-gacha-editor-v6-source-d7266a28-20261127.zip), 1.739 arquivos; SHA-256 739dfced3cf9fcba0efeda1c4b081e4516b197ab2260db013d5fdf560fdcac5b.
 - [Árvore expandida](reference/source/) com 1.725 arquivos e [manifesto](reference/source-manifest.json). Os 14 excluídos da expansão continuam no ZIP público enviado pelo usuário. Não duplicar credenciais, logs ou perfis reais. [Procedência e extração](reference/README.md). Não consultar Native-gacha desatualizado. A referência não é a nova implementação.
 
 ## Estado atual
-Ciclo 03 revisado: núcleo Rust de documentos persistentes, importação parcial Editor V6, avaliação por frame, Alpha 01 egui/DX12. Core 8 testes e seek 6000 quadros aprovados; GUI Windows smoke aprovado em revisão anterior, locks e nova revisão em CI. Diagnóstico legado cached-atlas Full HD 6000 quadros concluído, não equivale ao Turbo de produção. GPU física, paridade e exportação de produção pendentes. [Relatório](docs/cycle-03.md) · [Formato](docs/product-format.md) · [Alpha 01](studio/alpha/README.md) · [Próximo ciclo](docs/cycle-04-proposed.md).
+Ciclo 03 revisado: núcleo Rust de documentos de composição temporal persistentes, importação parcial Editor V6, avaliação por frame, Alpha 01 egui/DX12 (fatia experimental audiovisual, não o aplicativo completo). Core 8 testes e seek 6000 quadros aprovados; GUI Windows smoke aprovado em revisão anterior, locks e nova revisão em CI. Diagnóstico legado cached-atlas Full HD 6000 quadros concluído, não equivale ao Turbo de produção. GPU física, paridade e exportação de produção pendentes. [Relatório](docs/cycle-03.md) · [Formato](docs/product-format.md) · [Alpha 01](studio/alpha/README.md) · [Próximo ciclo](docs/cycle-04-proposed.md).
 
 ## Executar a demonstração nativa
 ```sh

@@ -18,7 +18,7 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "navigate all canonical routes, preserve redirects and project state",
-      "cycle": 3
+      "cycle": 4
     },
     {
       "id": "FAB-001",
@@ -740,6 +740,96 @@
       "legacy_evidence": "resolveEditorV6BackgroundAtFrame; source inspection Cycle03",
       "status": "not_implemented",
       "gate": "Background state persists after block; full legacy oracle",
+      "cycle": 5
+    },
+    {
+      "id": "CHAR-001",
+      "area": "Personagens",
+      "capability": "Biblioteca persistente independente, lista, IDs únicos e validação",
+      "legacy_source": "electron/domains/customizer/repository.ts",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Criar/salvar/reabrir múltiplos personagens sem projeto de vídeo; rejeitar IDs duplicados",
+      "cycle": 4
+    },
+    {
+      "id": "CHAR-002",
+      "area": "Personagens",
+      "capability": "Criar, selecionar e excluir personagem; coordenar exclusão com saves pendentes",
+      "legacy_source": "src/renderer/src/features/customizer/customizerCharacterRosterCommands.ts",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "CRUD e seleção persistida; exclusão concorrente não ressuscita registro nem perde dados",
+      "cycle": 4
+    },
+    {
+      "id": "CHAR-003",
+      "area": "Personagens",
+      "capability": "Carregar roster, seleção lembrada e tratamento de falhas",
+      "legacy_source": "src/renderer/src/features/customizer/useCustomizerCharacterRoster.ts",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Reabrir aplicação, seleção estável, erros claros; não depender de documento temporal",
+      "cycle": 4
+    },
+    {
+      "id": "CHAR-004",
+      "area": "Personagens",
+      "capability": "Alterações e overrides por personagem, sem editar modelos fonte; salvamento serializado",
+      "legacy_source": "src/renderer/src/features/customizer/useCustomizerCharacterCommands.ts",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Dois personagens referenciando mesma fonte mantêm overrides e revisão independentes",
+      "cycle": 4
+    },
+    {
+      "id": "CHAR-005",
+      "area": "Personagens",
+      "capability": "Validação de referências a poses, roupas, cabelo e face no serviço de personagem",
+      "legacy_source": "electron/domains/customizer/service.ts",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Referência inválida rejeitada; testar mudanças/publicação e exclusão segura com dependentes",
+      "cycle": 4
+    },
+    {
+      "id": "NAV-002",
+      "area": "Global",
+      "capability": "Home direciona ao Customizador e áreas podem ser abertas diretamente",
+      "legacy_source": "src/renderer/src/ui/App.tsx",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Abrir Nymi na experiência de personagens; acessar todas as áreas sem criar vídeo",
+      "cycle": 4
+    },
+    {
+      "id": "NAV-003",
+      "area": "Global",
+      "capability": "Navegação aguarda salvamentos pendentes; falha preserva área aberta",
+      "legacy_source": "src/renderer/src/ui/components/TopBar.tsx",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Trocar áreas com alterações, falha/cancelamento e recuperação sem perda",
+      "cycle": 4
+    },
+    {
+      "id": "RO-004",
+      "area": "Roteiros",
+      "capability": "Elenco por IDs de personagens, fichas e relações, documentos narrativos independentes da timeline",
+      "legacy_source": "src/shared/roteiros.ts",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Criar, editar e reabrir roteiro/ficha, vínculos por ID, falas bilíngues; conversão explícita ao editor",
+      "cycle": 5
+    },
+    {
+      "id": "RO-005",
+      "area": "Roteiros",
+      "capability": "Catálogo de roteiros, criação/duplicação/exclusão e persistência, personagens e vídeos compartilhados",
+      "legacy_source": "src/renderer/src/features/roteiros/RoteirosPage.tsx",
+      "legacy_evidence": "Inspeção direta da fonte oficial d7266a28 durante revisão de identidade; comportamento integral ainda requer fixtures/testes.",
+      "status": "not_implemented",
+      "gate": "Organizar roteiros sem vídeo criado, reabrir, preservar referências compartilhadas e erros de salvamento",
       "cycle": 5
     }
   ]

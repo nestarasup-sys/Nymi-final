@@ -1,4 +1,6 @@
-# ADR 0007 — Documento Nymi e shell Alpha Windows
+# ADR 0007 — Documento de composição temporal e shell experimental Alpha Windows
+
+> Escopo esclarecido pelo [ADR 0008](0008-character-first-ecosystem.md): o documento Rust descrito aqui é do subsistema de composição temporal, não o domínio global do Nymi. Alpha 01 é um protótipo audiovisual, não a interface final do ecossistema.
 
 Ciclo 03. Rust product crate owns document, timing, assets, commands, revision, recovery, legacy subset and scene evaluation. Timeline 30 FPS/1600 samples at 48 kHz; duration up to 1,000,000 frames from legacy schema, 256 parts, 200 tracks, 10,000 keys/part are current implementation bounds, not final feature limits. UI and CLI share evaluator; CPU oracle and DX12 render consume same per-frame NMP2 commands. No frame-per-duration buffer. Current uniform atlas packing and 8M pixel budget are explicit lab constraints, not production storage policy. Unknown legacy fields retained in raw manifest asset by SHA-256; supported image/snapshot states mapped, missing/unsupported media and features reported. Local asset path validated against canonical source root. No silent conversion of entire legacy project or original mutation.
 

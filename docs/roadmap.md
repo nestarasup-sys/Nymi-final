@@ -1,4 +1,4 @@
-> Documento histórico de requisitos iniciais. Plataforma, metas e sequência de entrega agora são definidas em [target-hardware.md](target-hardware.md) e [cycles-03-07.md](cycles-03-07.md). Preservado para rastreabilidade; 4K e portabilidade não são metas.
+> Documento histórico de requisitos iniciais. A identidade normativa e fronteiras atuais são [product-identity.md](product-identity.md) e [ADR 0008](adr/0008-character-first-ecosystem.md). Plataforma, metas e sequência de entrega agora são definidas em [target-hardware.md](target-hardware.md) e [cycles-03-07.md](cycles-03-07.md). Preservado para rastreabilidade; 4K e portabilidade não são metas.
 
 # Requisitos e roteiro
 

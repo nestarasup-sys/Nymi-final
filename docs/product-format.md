@@ -1,4 +1,6 @@
-# Nymi project alpha v1
+# Nymi project alpha v1 — documento de composição temporal
+
+> Formato de laboratório/produto audiovisual, não formato universal de personagem, catálogo ou roteiro. Ver [ADR 0008](adr/0008-character-first-ecosystem.md).
 
 Directory assets/<sha256>, revisions/<20-digit revision>-<sha256>.json. Asset bytes immutable and verified when saving/opening. Raw source JSON and local asset ID/hash map are archived in new project; no source mutation. Document fields version/id/title/revision/duration/background/tracks/parts/legacy_source/legacy_assets/unsupported. Frame ranges half-open [start,end); integer 30 FPS; hierarchical transforms sampled on demand; short-angle smoothstep; signed scale for mirroring; image rectangles in 1920x1080 pixels; premultiplied RGBA8. Tracks include muted/hidden/locked. Keys strictly increasing and begin at part start. Parent cycle/depth validation. Undo/redo in memory (256 part edits), not durable history; revisions preserved separately.
 
