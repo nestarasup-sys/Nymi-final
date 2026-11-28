@@ -54,7 +54,16 @@ impl Library{
         if !name_ok(&p.name)||!self.models.contains_key(&p.model)||p.components.iter().any(|(category,h)|!FACE.contains(&category.as_str())||!self.components.get(h).is_some_and(|c|c.model==p.model&&c.category==*category)){return Err(bad("face preset references"));}
         let h=digest_value(&p)?;self.face_presets.insert(h.clone(),p);Ok(h)
     }
-    pub fn publish_wardrobe(&mut self,w:Wardrobe)->Result<String>{if !self.models.contains_key(&w.model)||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64{return Err(bad("wardrobe shape"));}let h=digest_value(&w)?;self.wardrobe.insert(h.clone(),w);Ok(h)}
+    fn validate_wardrobe_bindings(&self,w:&Wardrobe)->Result<()>{
+        let m=self.models.get(&w.model).ok_or_else(||bad("wardrobe model"))?;
+        if !name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64||!valid_hash(&w.source){return Err(bad("wardrobe shape"));}
+        let mut ids=BTreeSet::new();
+        for p in &w.pieces{
+            if !valid_id(&p.id)||!ids.insert(&p.id)||!name_ok(&p.name)||!valid_hash(&p.image)||!m.bones.iter().any(|b|b.id==p.bone)||p.center.iter().chain(p.ratios.iter()).chain(std::iter::once(&p.rotation)).any(|v|!v.is_finite()||v.abs()>8192.)||p.ratios.iter().any(|v|*v<=0.||*v>16.){return Err(bad("wardrobe binding"));}
+        }
+        Ok(())
+    }
+    pub fn publish_wardrobe(&mut self,w:Wardrobe)->Result<String>{self.validate_wardrobe_bindings(&w)?;let h=digest_value(&w)?;self.wardrobe.insert(h.clone(),w);Ok(h)}
     pub fn create(&mut self,name:String,model:String,gender:String)->Result<String>{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
@@ -69,6 +78,19 @@ impl Library{
         if next==*old{return Ok(true);}
         next.revision=expected.checked_add(1).ok_or_else(||bad("revision overflow"))?;
         self.resolve(&next,0)?;self.characters.insert(id.into(),next);Ok(true)
+    }
+    /// Duplicate appearance into a new identity, preserving pinned catalog revisions.
+    /// Narrative and scene references remain attached to the original character.
+    pub fn duplicate_character(&mut self,source:&str,expected:u64,name:String)->Result<String>{
+        let old=self.characters.get(source).ok_or_else(||bad("character missing"))?;
+        if old.archived||old.revision!=expected{return Err(bad("character archived or stale"));}
+        if !name_ok(&name)||self.characters.len()>=10000{return Err(bad("character name/library limit"));}
+        let id=format!("character-{}",self.next_id);
+        let next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
+        if self.characters.contains_key(&id){return Err(bad("ID collision"));}
+        let mut copy=old.clone();copy.id=id.clone();copy.name=name;copy.revision=0;
+        self.resolve(&copy,0)?;
+        self.characters.insert(id.clone(),copy);self.next_id=next_id;self.selected=Some(id.clone());Ok(id)
     }
     pub fn duplicate_model(&mut self,source:&str,slot:u8)->Result<String>{
         if self.slots.contains_key(&slot){return Err(bad("destination slot occupied"));}
@@ -162,9 +184,9 @@ impl Library{
         for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
         for(h,p)in &self.face_presets{if digest_value(p)?!=*h||!name_ok(&p.name)||!self.models.contains_key(&p.model)||p.components.iter().any(|(category,h)|!FACE.contains(&category.as_str())||!self.components.get(h).is_some_and(|c|c.model==p.model&&c.category==*category)){return Err(bad("face preset integrity"));}}
         for(h,w)in &self.wardrobe{
-            if digest_value(w)?!=*h||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64||!self.models.contains_key(&w.model){return Err(bad("wardrobe integrity"));}
-            store.asset(&w.source)?;let mut ids=BTreeSet::new();
-            for p in &w.pieces{if !valid_id(&p.id)||!ids.insert(&p.id)||!name_ok(&p.name)||!self.models[&w.model].bones.iter().any(|b|b.id==p.bone)||p.center.iter().chain(p.ratios.iter()).chain(std::iter::once(&p.rotation)).any(|v|!v.is_finite()||v.abs()>8192.)||p.ratios.iter().any(|v|*v<=0.||*v>16.){return Err(bad("wardrobe binding"));}store.asset(&p.image)?;}
+            if digest_value(w)?!=*h{return Err(bad("wardrobe integrity"));}
+            self.validate_wardrobe_bindings(w)?;store.asset(&w.source)?;
+            for p in &w.pieces{store.asset(&p.image)?;}
         }
         for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;if let Some(src)=&c.legacy_source{store.asset(src)?;}for h in c.image_overrides.values(){store.asset(h)?;}if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
         if self.selected.as_ref().is_some_and(|id|!self.characters.get(id).is_some_and(|c|!c.archived)){return Err(bad("selection"));}

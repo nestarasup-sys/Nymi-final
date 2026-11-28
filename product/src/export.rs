@@ -51,16 +51,16 @@ impl Drop for Decoder{fn drop(&mut self){self.rx.take();kill(&mut self.child);if
 pub fn render_preview(ffmpeg:Option<&Path>,s:&Store,p:&Plan,frame:u32,overlay:&mut Overlay,out:&mut[u32])->Result<()>{
     if let Some(c)=p.clips.iter().find(|c|c.start<=frame&&frame<c.end){let exe=ffmpeg.ok_or_else(||bad("select ffmpeg.exe to preview video"))?;let b=preview_clip(exe,s,c,frame)?;av::blit_video(c.rect,&b,out)?;}overlay.draw(p,frame,out)
 }
-fn audio_stream(probe:&Path,p:&Path)->Result<bool>{
+fn audio_stream(probe:&Path,p:&Path,cancel:&AtomicBool)->Result<bool>{
     let mut a=args(&["-v","error","-protocol_whitelist","file,pipe","-select_streams","a:0","-show_entries","stream=codec_type","-of","json"]);a.push(path_arg(p));
-    let b=media_probe::run(probe,&a,128*1024,Duration::from_secs(15))?;let v:Value=serde_json::from_slice(&b)?;Ok(v["streams"].as_array().is_some_and(|a|!a.is_empty()))
+    let b=media_probe::run_cancelable(probe,&a,128*1024,Duration::from_secs(15),cancel)?;let v:Value=serde_json::from_slice(&b)?;Ok(v["streams"].as_array().is_some_and(|a|!a.is_empty()))
 }
 fn encode_args(exe:&Path,s:&Store,p:&Plan,o:&Options,count:u32,samples:u64,tmp:&Path,cancel:&AtomicBool)->Result<Vec<OsString>>{
     let mut a=args(&["-v","error","-nostdin","-n","-filter_threads","2","-filter_complex_threads","2","-f","rawvideo","-pixel_format","rgba","-video_size","1920x1080","-framerate"]);a.push(o.fps.to_string().into());a.extend(args(&["-i","pipe:0"]));
     if p.clips.iter().filter(|c|c.audio&&c.start<o.end&&c.end>o.first).count()>24{return Err(bad("audio input budget; split the export range"));}
     let probe=exe.with_file_name("ffprobe.exe");let mut filters=vec![];let mut labels=vec![];let mut input=1;
     for c in &p.clips{cancelled(cancel)?;let lo=c.start.max(o.first);let hi=c.end.min(o.end);if !c.audio||lo>=hi{continue;}
-        let path=av::media_path(s,c)?;if !audio_stream(&probe,&path)?{continue;}
+        let path=av::media_path(s,c)?;if !audio_stream(&probe,&path,cancel)?{continue;}
         let offset=c.source_start+lo-c.start;let start=u64::from(offset)*1600;let end=start+u64::from(hi-lo)*1600;let delay=u64::from(lo-o.first)*1600;
         a.extend(args(&["-threads","2","-protocol_whitelist","file,pipe","-i"]));a.push(path_arg(&path));
         filters.push(format!("[{input}:a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=start_sample={start}:end_sample={end},asetpts=PTS-STARTPTS,adelay={delay}S:all=1[a{input}]"));labels.push(format!("[a{input}]"));input+=1;
@@ -95,9 +95,9 @@ impl Encoder{
     }
 }
 impl Drop for Encoder{fn drop(&mut self){self.tx.take();kill(&mut self.child);if let Some(t)=self.writer.take(){let _=t.join();}if let Some(t)=self.log.take(){let _=t.join();}}}
-fn check_output(probe:&Path,path:&Path,count:u32,fps:u32,samples:u64)->Result<()>{
+fn check_output(probe:&Path,path:&Path,count:u32,fps:u32,samples:u64,cancel:&AtomicBool)->Result<()>{
     let mut a=args(&["-v","error","-protocol_whitelist","file,pipe","-count_frames","-show_entries","stream=codec_type,codec_name,width,height,pix_fmt,nb_read_frames,r_frame_rate,sample_rate,channels,duration,color_space,color_range","-of","json"]);a.push(path_arg(path));
-    let b=media_probe::run(probe,&a,128*1024,Duration::from_secs(120))?;let v:Value=serde_json::from_slice(&b)?;
+    let b=media_probe::run_cancelable(probe,&a,128*1024,Duration::from_secs(120),cancel)?;let v:Value=serde_json::from_slice(&b)?;
     let streams=v["streams"].as_array().ok_or_else(||bad("export streams"))?;let vi=streams.iter().find(|v|v["codec_type"]=="video").ok_or_else(||bad("video stream"))?;let au=streams.iter().find(|v|v["codec_type"]=="audio").ok_or_else(||bad("audio stream"))?;
     let rate=format!("{fps}/1");let video_duration=f64::from(count)/f64::from(fps);let ad=au["duration"].as_str().and_then(|s|s.parse::<f64>().ok()).ok_or_else(||bad("audio duration"))?;
     let vd=vi["duration"].as_str().and_then(|s|s.parse::<f64>().ok()).ok_or_else(||bad("video duration"))?;
@@ -138,7 +138,7 @@ pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBoo
         let before=Instant::now();encoder.send(b,cancel)?;write_ms+=before.elapsed().as_millis()as u64;progress(i+1,count);
     }
     drop(decoder);encoder.finish(cancel)?;drop(encoder);cancelled(cancel)?;
-    check_output(&exe.with_file_name("ffprobe.exe"),&tmp,count,o.fps,samples)?;cancelled(cancel)?;
-    let(size,sha)=av::digest_file(&tmp)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;fs::hard_link(&tmp,dest)?;
+    check_output(&exe.with_file_name("ffprobe.exe"),&tmp,count,o.fps,samples,cancel)?;cancelled(cancel)?;
+    let(size,sha)=av::digest_file(&tmp)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;cancelled(cancel)?;fs::hard_link(&tmp,dest)?;
     Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,reused_frames,base_renders,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT})
 }

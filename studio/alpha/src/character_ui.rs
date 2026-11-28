@@ -155,6 +155,11 @@ impl CharacterUi{
                             self.equipment(ui,&c,&["roupa"]);}
                         4=>{self.bone_controls(ui,&c,&m);}
                         _=>{ui.label(&c.id);ui.text_edit_singleline(&mut self.name);if ui.button("Salvar nome").clicked(){let n=self.name.clone();self.edit(&c,|c|c.name=n);}
+                            if ui.button("Duplicar personagem").clicked(){
+                                let mut name=c.name.clone();while name.len()+" (cópia)".len()>320{name.pop();}name.push_str(" (cópia)");
+                                self.commit(|l,_|{l.duplicate_character(&c.id,c.revision,name)?;Ok(())});
+                                if let Some(selected)=self.selected(){self.name=selected.name;}
+                            }
                             if ui.button("Arquivar personagem").clicked()&&rfd::MessageDialog::new().set_title("Arquivar").set_description("Remover da coleção ativa? O histórico e as referências serão preservados.").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes{self.commit(|l,_|l.archive(&c.id));}}
                     }
                 });

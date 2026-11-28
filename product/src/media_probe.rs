@@ -1,13 +1,22 @@
 //! Explicit local FFmpeg tools, bounded subprocess output and timeout. No playback claim.
 use crate::*;
-use std::{process::{Command,Stdio},time::{Duration,Instant},ffi::OsString};
+use std::{process::{Command,Stdio},time::{Duration,Instant},ffi::OsString,sync::atomic::{AtomicBool,Ordering}};
 pub fn run(exe:&Path,args:&[OsString],limit:usize,timeout:Duration)->Result<Vec<u8>>{
+    run_cancelable(exe,args,limit,timeout,&AtomicBool::new(false))
+}
+pub fn run_cancelable(exe:&Path,args:&[OsString],limit:usize,timeout:Duration,cancel:&AtomicBool)->Result<Vec<u8>>{
+    if cancel.load(Ordering::Relaxed){return Err(bad("media tool cancelled"));}
     let mut cmd=Command::new(exe);cmd.args(args).stdin(Stdio::null()).stderr(Stdio::null()).stdout(Stdio::piped());
     #[cfg(windows)]{use std::os::windows::process::CommandExt;cmd.creation_flags(0x08000000);}
     let mut child=cmd.spawn()?;let stdout=child.stdout.take().ok_or_else(||bad("media stdout"))?;
     let reader=std::thread::spawn(move||{let mut b=vec![];stdout.take((limit+1)as u64).read_to_end(&mut b).map(|_|b)});
-    let start=Instant::now();let status=loop{if let Some(s)=child.try_wait()?{break s;}if start.elapsed()>=timeout{let _=child.kill();let _=child.wait();let _=reader.join();return Err(bad("media tool timeout"));}std::thread::sleep(Duration::from_millis(15));};
-    let b=reader.join().map_err(|_|bad("media reader"))??;if !status.success()||b.len()>limit{return Err(bad("media tool failed/output limit"));}Ok(b)
+    let start=Instant::now();let status=loop{
+        let reason=if cancel.load(Ordering::Relaxed){Some("media tool cancelled")}else if start.elapsed()>=timeout{Some("media tool timeout")}else{None};
+        if let Some(reason)=reason{let _=child.kill();let _=child.wait();let _=reader.join();return Err(bad(reason));}
+        match child.try_wait(){Ok(Some(s))=>break s,Ok(None)=>{},Err(e)=>{let _=child.kill();let _=child.wait();let _=reader.join();return Err(e.into());}}
+        std::thread::sleep(Duration::from_millis(15));
+    };
+    let b=reader.join().map_err(|_|bad("media reader"))??;if cancel.load(Ordering::Relaxed){return Err(bad("media tool cancelled"));}if !status.success()||b.len()>limit{return Err(bad("media tool failed/output limit"));}Ok(b)
 }
 pub fn duration_frames(probe:&Path,path:&Path)->Result<u32>{
     let args=[OsString::from("-v"),"error".into(),"-protocol_whitelist".into(),"file,pipe".into(),"-show_entries".into(),"format=duration:stream=codec_type".into(),"-of".into(),"json".into(),path.as_os_str().to_owned()];
