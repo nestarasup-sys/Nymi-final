@@ -42,7 +42,7 @@ impl Default for Workspace{fn default()->Self{Self{version:1,revision:0,next_id:
 fn name(s:&str)->bool{!s.trim().is_empty()&&s.len()<=320}
 fn timeline(s:&str)->bool{matches!(s,"unspecified"|"past"|"present"|"future")}
 fn seconds(v:Option<f64>)->bool{v.is_none_or(|x|x.is_finite()&&(0.0..=33333.).contains(&x))}
-pub fn frames(s:f64)->Result<u32>{if !seconds(Some(s)){return Err(bad("invalid seconds"));}Ok((s*30.).round()as u32)}
+pub fn frames(s:f64)->Result<u32>{if !seconds(Some(s)){return Err(bad("invalid seconds"));}Ok((s*30.-1e-8).ceil().max(0.)as u32)}
 impl Workspace{
     pub fn id(&mut self,prefix:&str)->Result<String>{if !valid_id(prefix){return Err(bad("ID prefix"));}let id=format!("{prefix}-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;Ok(id)}
     pub fn create_script(&mut self,title:String,cast:Vec<String>)->Result<String>{let id=self.id("script")?;self.scripts.insert(id.clone(),Script{id:id.clone(),title,video_title:String::new(),character_ids:cast,background_asset_id:None,ui_gif_asset_id:None,opening:None,tiktoks:vec![],source:None});Ok(id)}
@@ -174,7 +174,13 @@ pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
 }
 /// Immutable independent project; text and video plan retained, not silently declared rendered.
 pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Result<Document>{
-    let mut d=w.scenes.get(&p.scene_id).ok_or_else(||bad("scene"))?.document(w,p.duration)?;
+    let sc=w.scenes.get(&p.scene_id).ok_or_else(||bad("scene"))?;let mut d=sc.document(w,p.duration)?;
+    let mut av=crate::audiovisual::studio_plan(&sc.captions,p.duration)?;
+    for l in &p.lines{av.captions.push(crate::audiovisual::Caption{start:l.start,end:l.end,kind:l.kind.clone(),pt:l.portuguese.clone(),en:l.english.clone(),rect:[360,790,1200,220]});}
+    for v in &p.videos{let entry=w.videos.get(&v.video_id).ok_or_else(||bad("video missing"))?;let file=source.root.join("videos").join(&entry.file_name);av.clips.push(crate::audiovisual::copy_media(&file,target,v.start,v.end,0,[560,90,800,450],true)?);}
+    av.attach(&mut d,target)?;d.unsupported.retain(|x|x!="Text overlays retained separately; raster export not yet integrated");
+    // Original character expression identifiers are not silently interpreted as text-only.
+    if p.lines.iter().any(|l|!l.expression.is_empty()&&l.expression!="idle"){d.unsupported.push("Expression animation not resolved from narrative; export blocked".into());}
     for part in &d.parts{target.put(&source.asset(&part.asset)?)?;if let Some(h)=&part.mask{target.put(&source.asset(h)?)?;}}
-    let raw=serde_json::to_vec_pretty(p)?;let h=target.put(&raw)?;d.legacy_source=Some(h);d.unsupported.extend(p.warnings.clone());d.validate()?;target.save(&d)?;Ok(d)
+    let raw=serde_json::to_vec_pretty(p)?;let h=target.put(&raw)?;d.legacy_source=Some(h);d.validate()?;target.save(&d)?;Ok(d)
 }

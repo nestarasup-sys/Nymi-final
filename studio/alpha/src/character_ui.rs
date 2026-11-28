@@ -66,7 +66,7 @@ impl CharacterUi{
         }}
         if self.submitted!=self.serial{
             if let(Some(c),Some(s))=(self.selected(),&self.store){
-                match self.library.resolve(&c,self.frame){Ok(doc)=>{let req=RenderRequest{serial:self.serial,doc,store:s.assets.clone(),frame:0,gpu:false,hair:c.hair_settings.clone().map(|s|(s,self.frame))};if self.tx.try_send(req).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.shown=self.serial;self.submitted=self.serial;self.texture=None;}}
+                match self.library.resolve(&c,self.frame){Ok(doc)=>{let req=RenderRequest{serial:self.serial,doc,store:s.assets.clone(),frame:0,gpu:false,hair:c.hair_settings.clone().map(|s|(s,self.frame)),ffmpeg:None,av_override:None};if self.tx.try_send(req).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.shown=self.serial;self.submitted=self.serial;self.texture=None;}}
             }else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}
         }
         if self.shown!=self.serial{ctx.request_repaint_after(Duration::from_millis(16));}

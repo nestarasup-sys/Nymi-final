@@ -111,6 +111,7 @@ impl Store{
         }
         for p in &d.parts{self.asset(&p.asset)?;if let Some(m)=&p.mask{self.asset(m)?;}}
         if let Some(h)=&d.legacy_source{self.asset(h)?;}for h in d.legacy_assets.values(){self.asset(h)?;}
+        audiovisual::Plan::from_doc(d,self)?.verify_media(self)?;
         if b.len() as u64>MAX_JSON{return Err(bad("document size"));}
         self.publish(&self.root.join("revisions"),&name,&b)?;
         Ok(self.root.join("revisions").join(name))
@@ -121,7 +122,7 @@ impl Store{
         for p in paths{let parsed=(||->Result<Document>{
             let b=read_bounded(&p,MAX_JSON)?;let d:Document=serde_json::from_slice(&b)?;d.validate()?;
             if p.file_name().and_then(|x|x.to_str())!=Some(format!("{:020}-{}.json",d.revision,hash(&b)).as_str()){return Err(bad("generation integrity"));}
-            for part in &d.parts{self.asset(&part.asset)?;if let Some(m)=&part.mask{self.asset(m)?;}}if let Some(h)=&d.legacy_source{self.asset(h)?;}for h in d.legacy_assets.values(){self.asset(h)?;}Ok(d)
+            for part in &d.parts{self.asset(&part.asset)?;if let Some(m)=&part.mask{self.asset(m)?;}}if let Some(h)=&d.legacy_source{self.asset(h)?;}for h in d.legacy_assets.values(){self.asset(h)?;}let av=audiovisual::Plan::from_doc(&d,self)?;for c in &av.clips{audiovisual::media_path(self,c)?;}Ok(d)
         })();match parsed{Ok(d)=>return Ok((d,skipped)),Err(_)=>skipped+=1}}
         Err(bad("no valid project generation"))
     }
@@ -166,9 +167,17 @@ impl Editor{
     fn fresh_id(&self)->Result<String>{let mut i=self.doc.revision;loop{let id=format!("block-{i}");if !self.doc.parts.iter().any(|p|p.id==id){return Ok(id);}i=i.checked_add(1).ok_or_else(||bad("ID overflow"))?;}}
     pub fn split(&mut self,id:&str,frame:u32)->Result<String>{
         let p=self.editable_leaf(id)?;if frame<=p.start||frame>=p.end{return Err(bad("split outside interior"));}
-        if p.keys.last().is_some_and(|k|k.frame>=frame){return Err(bad("split through interpolated keys requires curve-preserving group command"));}
-        let new=self.fresh_id()?;let mut right=p.clone();right.id=new.clone();right.start=frame;right.keys.retain(|k|k.frame>=frame);if right.keys.first().is_none_or(|k|k.frame!=frame){right.keys.insert(0,scene::sample(&p,frame));}
-        self.structural(|d|{let left=d.parts.iter_mut().find(|p|p.id==id).unwrap();left.end=frame;left.keys.retain(|k|k.frame<frame);d.parts.push(right);Ok(())})?;Ok(new)
+        let new=self.fresh_id()?;let mut left=p.clone();let mut right=p.clone();left.end=frame;right.id=new.clone();right.start=frame;
+        left.keys.retain(|k|k.frame<frame);right.keys.retain(|k|k.frame>=frame);
+        // Smoothstep is not invariant under reparameterization. Preserve all integer samples in
+        // the segment crossing the split, bounded by the document key budget.
+        let prev=p.keys.iter().rev().find(|k|k.frame<frame).unwrap().frame;
+        if let Some(next)=p.keys.iter().find(|k|k.frame>=frame).map(|k|k.frame){
+            if (next-prev) as usize+left.keys.len()+right.keys.len()>10000{return Err(bad("split curve exceeds bounded key budget"));}
+            for f in prev+1..frame{left.keys.push(scene::sample(&p,f));}
+            let mut tail=(frame..next).map(|f|scene::sample(&p,f)).collect::<Vec<_>>();tail.append(&mut right.keys);right.keys=tail;
+        }else{right.keys.insert(0,scene::sample(&p,frame));}
+        self.structural(|d|{*d.parts.iter_mut().find(|p|p.id==id).unwrap()=left;d.parts.push(right);Ok(())})?;Ok(new)
     }
     pub fn duplicate(&mut self,id:&str)->Result<String>{
         let mut p=self.editable_leaf(id)?;let new=self.fresh_id()?;let len=p.end-p.start;let end=p.end.checked_add(len).ok_or_else(||bad("duplicate range"))?;if end>self.doc.duration{return Err(bad("duplicate beyond project"));}

@@ -3,9 +3,10 @@
 use eframe::egui;
 mod character_ui;
 mod ecosystem_ui;
+mod export_ui;
 use nymi_project::{self as project,Document,Editor,Store,scene::Scene};
 use std::{path::PathBuf,sync::mpsc::{self,SyncSender,Receiver},time::{Duration,Instant}};
-struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32,gpu:bool,hair:Option<(project::hair_motion::Settings,u32)>}
+struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32,gpu:bool,hair:Option<(project::hair_motion::Settings,u32)>,ffmpeg:Option<PathBuf>,av_override:Option<project::audiovisual::Plan>}
 struct RenderResult{serial:u64,pixels:Result<Vec<u8>,String>,ms:f64}
 fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
     let(tx,rx)=mpsc::sync_channel::<RenderRequest>(1);let(out,results)=mpsc::sync_channel(1);
@@ -13,6 +14,7 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
         let mut cache:Option<(PathBuf,Vec<String>,Scene)>=None;
         let mut pixels=vec![0;1920*1080];
         let mut gpu_cache:Option<nymi_render_lab::rig_gpu::Renderer>=None;
+        let mut av_cache:Option<(PathBuf,Option<String>,project::audiovisual::Plan,project::audiovisual::Overlay)>=None;
         while let Ok(mut job)=rx.recv(){
             while let Ok(new)=rx.try_recv(){job=new;}
             let start=Instant::now();
@@ -21,27 +23,31 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
                 let hashes=job.doc.parts.iter().flat_map(|p|std::iter::once(p.asset.clone()).chain(p.mask.clone())).collect::<Vec<_>>();
                 if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load_rasters(&job.doc,&job.store,&images)?));gpu_cache=None;}
                 let scene=&mut cache.as_mut().unwrap().2;
+                let av_hash=job.doc.legacy_assets.get(project::audiovisual::INDEX).cloned();
+                if !av_cache.as_ref().is_some_and(|(r,h,_,_)|r==&job.store.root&&h==&av_hash){av_cache=Some((job.store.root.clone(),av_hash,project::audiovisual::Plan::from_doc(&job.doc,&job.store)?,project::audiovisual::Overlay::new()));}
                 if job.gpu{
                     scene.evaluate(&job.doc,job.frame)?;
                     if gpu_cache.is_none(){gpu_cache=Some(pollster::block_on(nymi_render_lab::rig_gpu::Renderer::new(&scene.plan)).map_err(|e|project::bad(&e.to_string()))?);}
                     let mut bytes=Vec::with_capacity(1920*1080*4);
                     gpu_cache.as_ref().unwrap().write_frame(&scene.plan,0,&mut bytes).map_err(|e|project::bad(&e.to_string()))?;
-                    Ok(bytes)
-                }else{scene.render(&job.doc,job.frame,&mut pixels)?;Ok(nymi_render_lab::words_bytes(&pixels))}
+                    for(p,b)in pixels.iter_mut().zip(bytes.chunks_exact(4)){*p=u32::from_le_bytes(b.try_into().unwrap());}
+                }else{scene.render(&job.doc,job.frame,&mut pixels)?;}
+                if let Some(plan)=&job.av_override{project::export::render_preview(job.ffmpeg.as_deref(),&job.store,plan,job.frame,&mut project::audiovisual::Overlay::new(),&mut pixels)?;}else{let(_,_,plan,overlay)=av_cache.as_mut().unwrap();project::export::render_preview(job.ffmpeg.as_deref(),&job.store,plan,job.frame,overlay,&mut pixels)?;}
+                Ok(nymi_render_lab::words_bytes(&pixels))
             })().map_err(|e|e.to_string());
             if out.send(RenderResult{serial:job.serial,pixels:result,ms:start.elapsed().as_secs_f64()*1000.}).is_err(){break;}
         }
     });(tx,results)
 }
 struct App{
-    area:usize,characters:character_ui::CharacterUi,ecosystem:ecosystem_ui::EcosystemUi,ecosystem_smoke:bool, capture_dir:Option<PathBuf>,capture_stage:usize,capture_wait:bool,
+    area:usize,characters:character_ui::CharacterUi,ecosystem:ecosystem_ui::EcosystemUi,ecosystem_smoke:bool, export_ui:export_ui::ExportUi, capture_dir:Option<PathBuf>,capture_stage:usize,capture_wait:bool,
     store:Option<Store>,head:Option<String>,editor:Option<Editor>,frame:u32,selected:Option<String>,texture:Option<egui::TextureHandle>,
     serial:u64,submitted:u64,shown:u64,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
     gpu:bool,zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,project::Key)>,
 }
 impl App{
     fn new(path:Option<PathBuf>,smoke:bool,character_smoke:bool,ecosystem_smoke:bool)->Self{
-        let(tx,rx)=renderer();let mut a=Self{area:if ecosystem_smoke{4}else if path.is_some()&&!character_smoke{2}else{0},characters:character_ui::CharacterUi::new(if character_smoke||ecosystem_smoke{path.clone()}else{None}),ecosystem:ecosystem_ui::EcosystemUi::new(),ecosystem_smoke,capture_dir:if ecosystem_smoke{path.clone()}else{None},capture_stage:0,capture_wait:false,store:None,head:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
+        let(tx,rx)=renderer();let mut a=Self{area:if ecosystem_smoke{4}else if path.is_some()&&!character_smoke{2}else{0},characters:character_ui::CharacterUi::new(if character_smoke||ecosystem_smoke{path.clone()}else{None}),ecosystem:ecosystem_ui::EcosystemUi::new(),ecosystem_smoke,export_ui:export_ui::ExportUi::new(),capture_dir:if ecosystem_smoke{path.clone()}else{None},capture_stage:0,capture_wait:false,store:None,head:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
         if ecosystem_smoke{a.characters.setup_ecosystem_smoke();let(root,l)=a.characters.context().unwrap();a.ecosystem.ensure(root,l);a.ecosystem.smoke_setup(l).unwrap();}else if !character_smoke{if let Some(p)=path{a.open(p);}}a
     }
     fn capture(&mut self,ctx:&egui::Context){
@@ -78,7 +84,7 @@ impl App{
         if !self.may_leave(){return;}
         let Some(parent)=rfd::FileDialog::new().set_title("Pasta para produção de teste").pick_folder()else{return};
         let result=(||->project::Result<()>{let mut i=1;let root=loop{let p=parent.join(format!("Nymi-Production-{i:03}"));match std::fs::create_dir(&p){Ok(())=>break p,Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>i+=1,Err(e)=>return Err(e.into())}};
-            let s=Store::new(root)?;let(_,l)=self.characters.context().ok_or_else(||project::bad("Biblioteca"))?;let d=self.ecosystem.production(l,&s)?;self.install(s,d)?;self.status="Plano de roteiro salvo • mídia/texto ainda pendentes".into();Ok(())})();if let Err(e)=result{self.status=e.to_string();}
+            let s=Store::new(root)?;let(_,l)=self.characters.context().ok_or_else(||project::bad("Biblioteca"))?;let d=self.ecosystem.production(l,&s)?;self.install(s,d)?;self.status="Plano de roteiro salvo • composição audiovisual parcial".into();Ok(())})();if let Err(e)=result{self.status=e.to_string();}
     }
     fn structural(&mut self,cmd:u8){let Some(id)=self.selected.clone()else{return};if let Some(e)=self.editor.as_mut(){let r=match cmd{0=>e.split(&id,self.frame).map(Some),1=>e.duplicate(&id).map(Some),_=>e.delete(&id).map(|_|None)};match r{Ok(id)=>{self.selected=id;self.refresh();},Err(e)=>self.status=e.to_string()}}}
     fn save(&mut self){
@@ -103,7 +109,7 @@ impl App{
             match result.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=self.texture.as_mut(){t.set(im,egui::TextureOptions::LINEAR);}else{self.texture=Some(ctx.load_texture("Nymi canvas",im,egui::TextureOptions::LINEAR));}},Err(e)=>{self.texture=None;self.status=e}}
         }}
         if self.submitted!=self.serial{if let(Some(e),Some(s))=(&self.editor,&self.store){
-            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame,gpu:self.gpu,hair:None};
+            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame,gpu:self.gpu,hair:None,ffmpeg:self.export_ui.ffmpeg.clone(),av_override:None};
             if self.tx.try_send(j).is_ok(){self.submitted=self.serial;}
         }}
         if self.shown!=self.serial&&self.editor.is_some(){ctx.request_repaint_after(Duration::from_millis(16));}
@@ -136,9 +142,11 @@ impl eframe::App for App{
         }
         if self.playing{let elapsed=self.last_tick.elapsed().as_secs_f64();let advance=(elapsed*30.)as u32;if advance>0{self.last_tick+=Duration::from_secs_f64(advance as f64/30.);self.seek(self.frame.saturating_add(advance));}ctx.request_repaint_after(Duration::from_millis(10));}
         self.pump(ctx);
+        let prev=self.export_ui.ffmpeg.clone();self.export_ui.show(ctx,self.editor.as_ref().map(|e|&e.doc),self.store.as_ref());if prev!=self.export_ui.ffmpeg{self.refresh();}
+        if self.export_ui.running()&&ctx.input(|i|i.viewport().close_requested()){self.export_ui.cancel();ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
         egui::TopBottomPanel::top("header").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{
-            ui.heading("NYMI");ui.label("ALPHA 03");ui.separator();
-            if ui.button("Novo exemplo").clicked(){self.create(None);}if ui.button("Roteiro → cena (teste)").clicked(){self.production();}if ui.button("Cena de personagem (teste)").clicked(){self.character_scene();}
+            ui.heading("NYMI");ui.label("ALPHA 04");ui.separator();
+            if ui.button("Novo exemplo").clicked(){self.create(None);}if ui.button("Exportar Full HD").clicked(){self.export_ui.open=true;}if ui.button("Roteiro → cena (teste)").clicked(){self.production();}if ui.button("Cena de personagem (teste)").clicked(){self.character_scene();}
             if ui.button("Abrir projeto").clicked(){if let Some(p)=rfd::FileDialog::new().pick_folder(){self.open(p);}}
             if ui.button("Importar V6 JSON").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.create(Some(p));}}
             if ui.add_enabled(self.editor.is_some(),egui::Button::new("Salvar")).clicked(){self.save();}
@@ -228,7 +236,7 @@ fn main()->eframe::Result<()>{
         if exact.next().is_some(){return Err("ambiguous RX 7600 display adapters".into());}Ok(a)
     }));
     let options=eframe::NativeOptions{renderer:eframe::Renderer::Wgpu,wgpu_options:eframe::egui_wgpu::WgpuConfiguration{wgpu_setup:setup.into(),desired_maximum_frame_latency:Some(1),..Default::default()},viewport:egui::ViewportBuilder::default().with_inner_size([1440.,850.]).with_min_inner_size([960.,600.]),..Default::default()};
-    let result=eframe::run_native("Nymi Alpha 03",options,Box::new(move|cc|{
+    let result=eframe::run_native("Nymi Alpha 04",options,Box::new(move|cc|{
         let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::light();cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke,character_smoke,ecosystem_smoke)))
     }));
     if let Some(p)=diagnostic{let message=match &result{Ok(())=>String::from("eframe returned success"),Err(e)=>format!("eframe error: {e}")};let _=std::fs::write(p,message);}

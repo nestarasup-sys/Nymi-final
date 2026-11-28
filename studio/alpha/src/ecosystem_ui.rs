@@ -180,7 +180,7 @@ impl EcosystemUi{
     }
     fn studio(&mut self,ctx:&egui::Context,l:&Library){
         egui::TopBottomPanel::top("studio-header").show(ctx,|ui|{ui.horizontal(|ui|{ui.heading("Studio");ui.text_edit_singleline(&mut self.title);if ui.button("+ Novo Studio").clicked()&&self.flush(l){let title=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_scene(title)?;Ok(())}){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.refresh();}}
-            if ui.button("Print PNG").clicked()&&self.flush(l){if let(Some(id),Some(s))=(self.scene.as_ref(),self.store.as_ref()){if let Some(path)=rfd::FileDialog::new().set_file_name("studio.png").save_file(){self.status=match print_scene(&self.w,id,&s.assets,&path){Ok(())=>"PNG salvo (sem texto)".into(),Err(e)=>e.to_string()};}}}
+            if ui.button("Print PNG").clicked()&&self.flush(l){if let(Some(id),Some(s))=(self.scene.as_ref(),self.store.as_ref()){if let Some(path)=rfd::FileDialog::new().set_file_name("studio.png").save_file(){self.status=match print_scene(&self.w,id,&s.assets,&path){Ok(())=>"PNG salvo".into(),Err(e)=>e.to_string()};}}}
         });});
         egui::SidePanel::left("studio-projects").exact_width(200.).show(ctx,|ui|{
             ui.heading("Projetos");let rows=self.w.scenes.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
@@ -198,18 +198,18 @@ impl EcosystemUi{
                         changed|=ui.add(egui::DragValue::new(&mut a.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut a.y).prefix("Y ")).changed();changed|=ui.add(egui::Slider::new(&mut a.scale,0.1..=3.).text("Escala")).changed();changed|=ui.checkbox(&mut a.flip,"Espelhar").changed();if ui.button("Remover").clicked(){remove=Some(i);}
                     });}if let Some(i)=remove{s.actors.remove(i);changed=true;}
                     for p in &mut s.objects{ui.collapsing(&p.name,|ui|{if let Some(k)=p.keys.first_mut(){changed|=ui.add(egui::DragValue::new(&mut k.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.y).prefix("Y ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.rotation).prefix("Rotação ")).changed();}});}
-                    if ui.button("+ Texto / narrador").clicked(){let n=s.captions.len()+1;s.captions.push(Caption{id:format!("caption-{n}"),kind:"narrador".into(),text:"Texto".into(),english:String::new(),character_id:None,x:960.,y:160.,width:400.,height:90.});}
-                    for c in &mut s.captions{ui.text_edit_multiline(&mut c.text);ui.selectable_value(&mut c.kind,"narrador".into(),"Narrador");ui.selectable_value(&mut c.kind,"fala".into(),"Fala");ui.selectable_value(&mut c.kind,"pensamento".into(),"Pensamento");}
+                    if ui.button("+ Texto / narrador").clicked(){let n=s.captions.len()+1;s.captions.push(Caption{id:format!("caption-{n}"),kind:"narrador".into(),text:"Texto".into(),english:String::new(),character_id:None,x:960.,y:160.,width:400.,height:90.});changed=true;}
+                    for c in &mut s.captions{changed|=ui.text_edit_multiline(&mut c.text).changed();ui.label("English");changed|=ui.text_edit_multiline(&mut c.english).changed();changed|=ui.selectable_value(&mut c.kind,"narrador".into(),"Narrador").changed();changed|=ui.selectable_value(&mut c.kind,"fala".into(),"Fala").changed();changed|=ui.selectable_value(&mut c.kind,"pensamento".into(),"Pensamento").changed();for (label,value) in [("X",&mut c.x),("Y",&mut c.y),("Largura",&mut c.width),("Altura",&mut c.height)]{changed|=ui.add(egui::DragValue::new(value).prefix(label)).changed();}}
                 });
             }
             if changed{self.refresh();}
         });
         self.pump_scene(ctx);
-        egui::CentralPanel::default().show(ctx,|ui|{if let Some(t)=&self.texture{let w=ui.available_width().min(ui.available_height()*16./9.);let r=ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));if let Some(s)=&self.scene_draft{for c in &s.captions{let pos=r.rect.min+egui::vec2(c.x as f32*w/1920.,c.y as f32*w/1920.);ui.painter().text(pos,egui::Align2::CENTER_CENTER,&c.text,egui::FontId::proportional(16.),egui::Color32::BLACK);}}}else{ui.label("Prévia Studio");}});
+        egui::CentralPanel::default().show(ctx,|ui|{if let Some(t)=&self.texture{let w=ui.available_width().min(ui.available_height()*16./9.);let r=ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));let _=r;}else{ui.label("Prévia Studio");}});
     }
     fn pump_scene(&mut self,ctx:&egui::Context){
         while let Ok(r)=self.rx.try_recv(){if r.serial==self.serial{self.shown=r.serial;match r.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=&mut self.texture{t.set(im,egui::TextureOptions::LINEAR)}else{self.texture=Some(ctx.load_texture("studio-scene",im,egui::TextureOptions::LINEAR));}},Err(e)=>self.status=e}}}
-        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false,hair:None}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
+        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false,hair:None,ffmpeg:None,av_override:project::audiovisual::studio_plan(&s.captions,1).ok()}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
         if self.shown!=self.serial{ctx.request_repaint_after(std::time::Duration::from_millis(16));}
     }
     fn logs(&mut self,ctx:&egui::Context,l:&Library){egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Logs Dev • diagnóstico local");ui.label(format!("Revisão {} • {} roteiros • {} cenas • {} vídeos",self.w.revision,self.w.scripts.len(),self.w.scenes.len(),self.w.videos.len()));if ui.button("Verificar integridade").clicked(){if let Some(s)=&self.store{self.status=match self.w.validate(&s.assets,l){Ok(())=>"Manifesto e referências válidos".into(),Err(e)=>e.to_string()};}}ui.label("Backup/restauração e relatório completo ainda pendentes.");});}
@@ -222,7 +222,7 @@ impl EcosystemUi{
 fn confirm(text:&str)->bool{rfd::MessageDialog::new().set_title("Confirmar").set_description(text).set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes}
 fn write_new(path:&std::path::Path,b:&[u8])->project::Result<()>{use std::io::Write;let mut f=std::fs::OpenOptions::new().create_new(true).write(true).open(path)?;f.write_all(b)?;f.sync_all()?;Ok(())}
 fn print_scene(w:&Workspace,id:&str,s:&project::Store,p:&std::path::Path)->project::Result<()>{
-    let scene=w.scenes.get(id).ok_or_else(||project::bad("scene"))?;if !scene.captions.is_empty(){return Err(project::bad("Print com texto ainda não suportado; nenhuma imagem incompleta foi salva"));}
-    let d=scene.document(w,1)?;let mut r=project::scene::Scene::load(&d,s)?;let mut pixels=vec![0;1920*1080];r.render(&d,0,&mut pixels)?;
+    let scene=w.scenes.get(id).ok_or_else(||project::bad("scene"))?;
+    let d=scene.document(w,1)?;let mut r=project::scene::Scene::load(&d,s)?;let mut pixels=vec![0;1920*1080];r.render(&d,0,&mut pixels)?;let p=project::audiovisual::studio_plan(&scene.captions,1)?;project::audiovisual::Overlay::new().draw(&p,0,&mut pixels)?;
     project::write_rgba_png(p,1920,1080,&pixels)
 }
