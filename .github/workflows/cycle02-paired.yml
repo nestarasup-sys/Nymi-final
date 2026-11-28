@@ -1,7 +1,7 @@
 name: Cycle 02 paired optimization
 on:
   push:
-    paths: ['benchmarks/compare_optimizations.py', '.github/workflows/cycle02-paired.yml']
+    paths: ['render-rs/**', 'benchmarks/compare_optimizations.py', '.github/workflows/cycle02-paired.yml']
   workflow_dispatch:
 permissions:
   contents: read

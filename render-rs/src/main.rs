@@ -17,7 +17,7 @@ fn main() -> Result<(),Box<dyn Error>> {
             #[cfg(feature="gpu")] {
                 if args.len()!=3{return Err("unexpected args".into());}
                 let renderer=pollster::block_on(rig_gpu::Renderer::new(&plan))?;
-                for frame in 0..plan.frames.len(){renderer.write_frame(&plan,frame,&mut output,args[1]!="--gpu-naive")?;}
+                for frame in 0..plan.frames.len(){renderer.write_frame(&plan,frame,&mut output)?;}
             }
             #[cfg(not(feature="gpu"))] return Err("compile with --features gpu".into());
         } else if args[1]=="--rig-frame"{
@@ -49,7 +49,7 @@ fn main() -> Result<(),Box<dyn Error>> {
         #[cfg(feature="gpu")]
         Some("--gpu")|Some("--gpu-naive")=>{
             let renderer=pollster::block_on(gpu::Renderer::new(&plan))?;
-            for frame in &plan.frames {renderer.write_frame(&plan,frame,&mut output)?;}
+            for frame in &plan.frames {renderer.write_frame(&plan,frame,&mut output,args[1]!="--gpu-naive")?;}
         }
         _=>return Err("unsupported backend (compile with --features gpu for wgpu)".into())
     }
