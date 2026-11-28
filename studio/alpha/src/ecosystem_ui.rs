@@ -1,0 +1,174 @@
+use eframe::egui;
+use nymi_project::{self as project,characters::Library,ecosystem::*};
+use std::path::PathBuf;
+use super::{renderer,RenderRequest,RenderResult};
+use std::sync::mpsc::{SyncSender,Receiver};
+pub struct EcosystemUi{
+    store:Option<WorkspaceStore>,w:Workspace,head:Option<String>,status:String,script:Option<String>,scene:Option<String>,video:Option<String>,sheet:Option<String>,title:String,query:String,section:usize,
+    script_draft:Option<Script>,sheet_draft:Option<Sheet>,video_draft:Option<Video>,scene_draft:Option<SceneDoc>,view_sheets:bool,kind:String,
+    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,
+}
+impl EcosystemUi{
+    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None}}
+    pub fn ensure(&mut self,root:&std::path::Path,l:&Library){
+        if self.store.as_ref().is_some_and(|s|s.assets.root==root){return;}
+        let result=(||->project::Result<_>{let s=WorkspaceStore::open(root.to_owned())?;let(w,h,n)=s.load(l)?;Ok((s,w,h,n))})();
+        match result{Ok((s,w,h,n))=>{self.store=Some(s);self.w=w;self.head=h;self.status=format!("Workspace aberto • {n} gerações ignoradas");self.script=None;self.scene=None;self.video=None;self.sheet=None;self.script_draft=None;self.scene_draft=None;self.sheet_draft=None;self.video_draft=None;self.refresh();},Err(e)=>{self.store=None;self.status=e.to_string();}}
+    }
+    pub fn dirty(&self)->bool{
+        self.script_draft.as_ref().is_some_and(|x|self.w.scripts.get(&x.id)!=Some(x))||
+        self.sheet_draft.as_ref().is_some_and(|x|self.w.sheets.get(&x.character_id)!=Some(x))||
+        self.video_draft.as_ref().is_some_and(|x|self.w.videos.get(&x.id)!=Some(x))||
+        self.scene_draft.as_ref().is_some_and(|x|self.w.scenes.get(&x.id)!=Some(x))
+    }
+    pub fn flush(&mut self,l:&Library)->bool{
+        if !self.dirty(){return true;}
+        let (a,b,c,d)=(self.script_draft.clone(),self.sheet_draft.clone(),self.video_draft.clone(),self.scene_draft.clone());
+        self.commit(l,|w,_|{if let Some(a)=a{w.scripts.insert(a.id.clone(),a);}if let Some(b)=b{w.sheets.insert(b.character_id.clone(),b);}if let Some(c)=c{w.videos.insert(c.id.clone(),c);}if let Some(d)=d{w.scenes.insert(d.id.clone(),d);}Ok(())})
+    }
+    fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
+    fn commit(&mut self,l:&Library,f:impl FnOnce(&mut Workspace,&project::Store)->project::Result<()>)->bool{
+        let Some(s)=&self.store else{return false};let mut w=self.w.clone();
+        match f(&mut w,&s.assets).and_then(|_|s.save(&mut w,l,self.head.as_deref())){
+            Ok(h)=>{self.head=Some(h);self.w=w;self.status="Salvo".into();self.refresh();true},Err(e)=>{self.status=e.to_string();false}
+        }
+    }
+    pub fn show(&mut self,ctx:&egui::Context,area:usize,l:&Library){
+        egui::TopBottomPanel::bottom("ecosystem-status").show(ctx,|ui|{ui.horizontal(|ui|{ui.label(&self.status);if self.dirty(){ui.label("• Alterações não salvas");}if ui.button("Salvar").clicked(){self.flush(l);}});});
+        if self.store.is_none(){egui::CentralPanel::default().show(ctx,|ui|{ui.label("Abra uma biblioteca válida em Customizar.");});return;}
+        match area{1=>self.roteiros(ctx,l),3=>self.videos(ctx,l),4=>self.studio(ctx,l),5=>self.images(ctx,l),6=>self.logs(ctx,l),_=>{}}
+    }
+    fn roteiros(&mut self,ctx:&egui::Context,l:&Library){
+        egui::TopBottomPanel::top("roteiros-tabs").show(ctx,|ui|{ui.horizontal(|ui|{
+            if ui.selectable_label(!self.view_sheets,"Roteiros").clicked()&&self.flush(l){self.view_sheets=false;}
+            if ui.selectable_label(self.view_sheets,"Fichas de personagens").clicked()&&self.flush(l){self.view_sheets=true;}
+            if !self.view_sheets{
+                ui.text_edit_singleline(&mut self.title);
+                if ui.button("+ Novo roteiro").clicked()&&self.flush(l){let name=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_script(name,vec![])?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}
+                if ui.button("Importar JSON React (subset)").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_react(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}}
+            }
+        });});
+        if self.view_sheets{
+            egui::SidePanel::left("sheet-list").exact_width(306.).show(ctx,|ui|{ui.heading("Personagens");for c in l.characters.values().filter(|c|!c.archived){
+                if ui.selectable_label(self.sheet.as_ref()==Some(&c.id),&c.name).clicked()&&self.flush(l){self.sheet=Some(c.id.clone());self.sheet_draft=Some(self.w.sheets.get(&c.id).cloned().unwrap_or_else(||Sheet{character_id:c.id.clone(),character_name:c.name.clone(),..Default::default()}));}
+            }});
+            egui::CentralPanel::default().show(ctx,|ui|{let Some(s)=self.sheet_draft.as_mut()else{ui.label("Selecione um personagem.");return;};
+                ui.heading(&s.character_name);egui::ScrollArea::vertical().show(ui,|ui|{
+                    for(label,v)in[("Personalidade",&mut s.personality),("História",&mut s.backstory),("Relação com Fyn",&mut s.fyn_relationship),("Estilo de fala",&mut s.speaking_style),("Regras adicionais",&mut s.additional_rules)]{ui.label(label);ui.add(egui::TextEdit::multiline(v).desired_width(f32::INFINITY).desired_rows(3));}
+                    ui.heading("Relacionamentos");for r in &mut s.relationships{egui::ComboBox::from_id_salt(&r.id).selected_text(l.characters.get(&r.target_character_id).map_or("Personagem",|c|c.name.as_str())).show_ui(ui,|ui|for c in l.characters.values().filter(|c|c.id!=s.character_id){ui.selectable_value(&mut r.target_character_id,c.id.clone(),&c.name);});ui.text_edit_multiline(&mut r.description);}
+                    if ui.button("+ Relação").clicked(){if let Some(c)=l.characters.values().find(|c|c.id!=s.character_id&&!s.relationships.iter().any(|r|r.target_character_id==c.id)){s.relationships.push(Relationship{id:format!("rel-{}",s.relationships.len()+1),target_character_id:c.id.clone(),description:String::new()});}}
+                });});return;
+        }
+        egui::SidePanel::left("script-list").exact_width(306.).show(ctx,|ui|{
+            ui.heading("Roteiros");let rows=self.w.scripts.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
+            for (id,name) in rows{if ui.selectable_label(self.script.as_ref()==Some(&id),name).clicked()&&self.flush(l){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.section=0;}}
+            if let Some(id)=self.script.clone(){
+                if ui.button("Duplicar").clicked()&&self.flush(l){let mut new_id=String::new();if self.commit(l,|w,_|{let mut s=w.scripts[&id].clone();new_id=w.id("script")?;s.id=new_id.clone();s.title.push_str(" (cópia)");w.scripts.insert(new_id.clone(),s);Ok(())}){self.script=Some(new_id.clone());self.script_draft=self.w.scripts.get(&new_id).cloned();}}
+                if ui.button("Exportar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().set_file_name("roteiro-nymi.json").save_file(){self.status=match export_script(&self.w,&id).and_then(|b|write_new(&p,&b)){Ok(())=>"Exportado".into(),Err(e)=>e.to_string()};}}
+                if ui.button("Excluir roteiro").clicked()&&confirm("Excluir roteiro da lista?")&&self.flush(l){if self.commit(l,|w,_|{w.scripts.remove(&id);Ok(())}){self.script=None;self.script_draft=None;}}
+            }
+        });
+        egui::CentralPanel::default().show(ctx,|ui|{let Some(s)=self.script_draft.as_mut()else{ui.label("Crie ou selecione um roteiro.");return;};
+            egui::ScrollArea::vertical().show(ui,|ui|{
+                ui.heading("Roteiro");ui.text_edit_singleline(&mut s.title);ui.label("Título do vídeo");ui.text_edit_singleline(&mut s.video_title);
+                ui.collapsing("Elenco",|ui|{for c in l.characters.values().filter(|c|!c.archived){let mut has=s.character_ids.contains(&c.id);if ui.checkbox(&mut has,&c.name).changed(){if has{s.character_ids.push(c.id.clone());}else{s.character_ids.retain(|id|id!=&c.id);}}}});
+                ui.horizontal_wrapped(|ui|{if s.opening.is_some(){ui.selectable_value(&mut self.section,0,"Abertura");}else if ui.button("+ Abertura").clicked(){s.opening=Some(Section{id:"opening".into(),title:"Abertura".into(),timeline:"unspecified".into(),..Default::default()});self.section=0;}
+                    for(i,sec)in s.tiktoks.iter().enumerate(){ui.selectable_value(&mut self.section,i+1,&sec.title);}
+                    if ui.button("+ TikTok").clicked(){let n=s.tiktoks.len()+1;s.tiktoks.push(Section{id:format!("tiktok-{n}"),title:format!("TikTok {n}"),timeline:"unspecified".into(),..Default::default()});self.section=n;}
+                });
+                let cast=s.character_ids.clone();
+                let sec=if self.section==0{s.opening.as_mut()}else{s.tiktoks.get_mut(self.section-1)};
+                if let Some(sec)=sec{ui.text_edit_singleline(&mut sec.title);ui.label("Descrição");ui.text_edit_multiline(&mut sec.description);ui.label("Contexto adicional");ui.text_edit_multiline(&mut sec.additional_context);
+                    egui::ComboBox::from_id_salt("script-video").selected_text(sec.video_id.as_ref().and_then(|id|self.w.videos.get(id)).map_or("Sem vídeo",|v|v.name.as_str())).show_ui(ui,|ui|{
+                        ui.selectable_value(&mut sec.video_id,None,"Sem vídeo");for v in self.w.videos.values(){ui.selectable_value(&mut sec.video_id,Some(v.id.clone()),&v.name);}
+                    });let mut remove=None;
+                    for (i,line) in sec.blocks.iter_mut().enumerate(){ui.group(|ui|{
+                        ui.horizontal(|ui|{egui::ComboBox::from_id_salt(("line",&line.id)).selected_text(l.characters.get(&line.character_id).map_or("Personagem",|c|c.name.as_str())).show_ui(ui,|ui|for id in &cast{ui.selectable_value(&mut line.character_id,id.clone(),l.characters.get(id).map_or(id.as_str(),|c|c.name.as_str()));});
+                            ui.selectable_value(&mut line.kind,"fala".into(),"Fala");ui.selectable_value(&mut line.kind,"pensamento".into(),"Pensamento");if ui.button("Excluir").clicked(){remove=Some(i);}});
+                        ui.label("Expressão");ui.text_edit_singleline(&mut line.expression);ui.label("Português");ui.text_edit_multiline(&mut line.text_portuguese);ui.label("English");ui.text_edit_multiline(&mut line.text_english);
+                        let mut timed=line.start_at.is_some();if ui.checkbox(&mut timed,"Início explícito (s)").changed(){line.start_at=if timed{Some(0.)}else{None};}if let Some(t)=&mut line.start_at{ui.add(egui::DragValue::new(t).range(0.0..=33333.0));}
+                    });}
+                    if let Some(i)=remove{sec.blocks.remove(i);}
+                    if ui.button("+ Fala").clicked(){if let Some(c)=cast.first(){let mut i=sec.blocks.len()+1;while sec.blocks.iter().any(|b|b.id==format!("{}-line-{i}",sec.id)){i+=1;}sec.blocks.push(Line{id:format!("{}-line-{i}",sec.id),character_id:c.clone(),kind:"fala".into(),expression:String::new(),text_portuguese:String::new(),text_english:String::new(),start_at:None});}}
+                }
+            });
+        });
+    }
+    fn videos(&mut self,ctx:&egui::Context,l:&Library){
+        egui::TopBottomPanel::top("video-top").show(ctx,|ui|{ui.horizontal(|ui|{
+            ui.heading("Base de vídeos");ui.text_edit_singleline(&mut self.query);
+            if ui.button("Importar vídeo").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("Vídeo",&["mp4","webm","mov","m4v"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=w.import_video(s,&p)?;Ok(())}){self.video=Some(id.clone());self.video_draft=self.w.videos.get(&id).cloned();}}}
+        });});
+        egui::SidePanel::left("video-list").exact_width(300.).show(ctx,|ui|{ui.heading("Categorias");ui.text_edit_singleline(&mut self.title);
+            if ui.button("+ Categoria").clicked()&&self.flush(l){let name=self.title.clone();self.commit(l,|w,_|{let id=w.id("category")?;w.categories.insert(id.clone(),Category{id,name,color:"#8661ca".into()});Ok(())});}
+            let cats=self.w.categories.values().cloned().collect::<Vec<_>>();for cat in cats{ui.horizontal(|ui|{ui.label(&cat.name);if ui.button("Renomear").clicked()&&self.flush(l){let name=self.title.clone();self.commit(l,|w,_|{w.categories.get_mut(&cat.id).unwrap().name=name;Ok(())});}if ui.button("×").clicked()&&confirm("Remover categoria?")&&self.flush(l){self.commit(l,|w,_|{w.remove_category(&cat.id);Ok(())});}});}
+            ui.separator();let rows=self.w.videos.values().filter(|v|v.name.to_lowercase().contains(&self.query.to_lowercase())).map(|v|(v.id.clone(),v.name.clone())).collect::<Vec<_>>();
+            for (id,name) in rows{if ui.selectable_label(self.video.as_ref()==Some(&id),name).clicked()&&self.flush(l){self.video=Some(id.clone());self.video_draft=self.w.videos.get(&id).cloned();}}
+        });
+        egui::CentralPanel::default().show(ctx,|ui|{
+            let mut delete=None;
+            if let Some(v)=self.video_draft.as_mut(){ui.heading("Detalhes");ui.text_edit_singleline(&mut v.name);ui.label(format!("{} bytes • {}",v.size,v.file_name));
+                ui.label("Duração em quadros (informação manual, não medida)");let mut f=v.duration_frames.unwrap_or(0);if ui.add(egui::DragValue::new(&mut f).range(0..=project::MAX_FRAMES)).changed(){v.duration_frames=if f==0{None}else{Some(f)};}
+                let mut n=v.video_number.unwrap_or(0);if ui.add(egui::DragValue::new(&mut n).range(0..=500).prefix("Número ")).changed(){v.video_number=if n==0{None}else{Some(n)};}
+                egui::ComboBox::from_id_salt("category").selected_text(v.category_id.as_ref().and_then(|id|self.w.categories.get(id)).map_or("Sem categoria",|c|c.name.as_str())).show_ui(ui,|ui|{ui.selectable_value(&mut v.category_id,None,"Sem categoria");for c in self.w.categories.values(){ui.selectable_value(&mut v.category_id,Some(c.id.clone()),&c.name);}});
+                egui::ComboBox::from_id_salt("timeline").selected_text(&v.timeline).show_ui(ui,|ui|for x in ["unspecified","past","present","future"]{ui.selectable_value(&mut v.timeline,x.into(),x);});
+                ui.label("Descrição");ui.text_edit_multiline(&mut v.description);ui.label("Contexto adicional");ui.text_edit_multiline(&mut v.additional_context);
+                if ui.button("Remover do catálogo").clicked()&&confirm("Remover referência do catálogo? Arquivo mantido para recuperação."){delete=Some(v.id.clone());}
+            }else{ui.label("Selecione um vídeo.");}
+            if let Some(id)=delete{if self.flush(l)&&self.commit(l,|w,_|w.remove_video(&id)){self.video=None;self.video_draft=None;}}
+        });
+    }
+    fn images(&mut self,ctx:&egui::Context,l:&Library){
+        egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Biblioteca V6");
+            ui.horizontal(|ui|{ui.selectable_value(&mut self.kind,"background".into(),"Fundos");ui.selectable_value(&mut self.kind,"object".into(),"Objetos");ui.selectable_value(&mut self.kind,"gif".into(),"GIF (primeiro quadro)");if ui.button("Importar imagem").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){let kind=self.kind.clone();self.commit(l,|w,s|{w.import_image(s,&p,kind)?;Ok(())});}}});
+            egui::ScrollArea::vertical().show(ui,|ui|for a in self.w.images.values().filter(|a|a.kind==self.kind){ui.group(|ui|{ui.label(&a.name);ui.label(&a.id);});});
+        });
+    }
+    fn studio(&mut self,ctx:&egui::Context,l:&Library){
+        egui::TopBottomPanel::top("studio-header").show(ctx,|ui|{ui.horizontal(|ui|{ui.heading("Studio");ui.text_edit_singleline(&mut self.title);if ui.button("+ Novo Studio").clicked()&&self.flush(l){let title=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_scene(title)?;Ok(())}){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.refresh();}}
+            if ui.button("Print PNG").clicked()&&self.flush(l){if let(Some(id),Some(s))=(self.scene.as_ref(),self.store.as_ref()){if let Some(path)=rfd::FileDialog::new().set_file_name("studio.png").save_file(){self.status=match print_scene(&self.w,id,&s.assets,&path){Ok(())=>"PNG salvo (sem texto)".into(),Err(e)=>e.to_string()};}}}
+        });});
+        egui::SidePanel::left("studio-projects").exact_width(200.).show(ctx,|ui|{
+            ui.heading("Projetos");let rows=self.w.scenes.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
+            for(id,title)in rows{if ui.selectable_label(self.scene.as_ref()==Some(&id),title).clicked()&&self.flush(l){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.refresh();}}
+            if let Some(id)=self.scene.clone(){ui.separator();ui.heading("Elenco");for c in l.characters.values().filter(|c|!c.archived){if ui.button(format!("+ {}",c.name)).clicked()&&self.flush(l){if self.commit(l,|w,_|{w.add_actor(&id,l,&c.id)?;Ok(())}){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
+                ui.separator();ui.heading("Objetos");let images=self.w.images.values().filter(|a|a.kind=="object").cloned().collect::<Vec<_>>();for a in images{if ui.button(&a.name).clicked()&&self.flush(l){if self.commit(l,|w,_|add_object(w,&id,&a.id)){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
+            }
+        });
+        egui::SidePanel::right("studio-inspector").exact_width(276.).show(ctx,|ui|{
+            ui.heading("Editor • Custom • Presets");let mut changed=false;
+            if let Some(s)=self.scene_draft.as_mut(){ui.text_edit_singleline(&mut s.title);let mut c=egui::Color32::from_rgba_unmultiplied(s.background as u8,(s.background>>8)as u8,(s.background>>16)as u8,255);if ui.color_edit_button_srgba(&mut c).changed(){s.background=u32::from_le_bytes(c.to_array());changed=true;}
+                egui::ComboBox::from_id_salt("studio-bg").selected_text(s.background_asset.as_ref().and_then(|id|self.w.images.get(id)).map_or("Cor de fundo",|a|a.name.as_str())).show_ui(ui,|ui|{changed|=ui.selectable_value(&mut s.background_asset,None,"Cor de fundo").changed();for a in self.w.images.values().filter(|a|a.kind=="background"){changed|=ui.selectable_value(&mut s.background_asset,Some(a.id.clone()),&a.name).changed();}});
+                egui::ScrollArea::vertical().show(ui,|ui|{
+                    let mut remove=None;for(i,a)in s.actors.iter_mut().enumerate(){ui.collapsing(format!("{} • {}",l.characters.get(&a.link.character_id).map_or("Personagem",|c|c.name.as_str()),a.id),|ui|{
+                        changed|=ui.add(egui::DragValue::new(&mut a.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut a.y).prefix("Y ")).changed();changed|=ui.add(egui::Slider::new(&mut a.scale,0.1..=3.).text("Escala")).changed();changed|=ui.checkbox(&mut a.flip,"Espelhar").changed();if ui.button("Remover").clicked(){remove=Some(i);}
+                    });}if let Some(i)=remove{s.actors.remove(i);changed=true;}
+                    for p in &mut s.objects{ui.collapsing(&p.name,|ui|{if let Some(k)=p.keys.first_mut(){changed|=ui.add(egui::DragValue::new(&mut k.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.y).prefix("Y ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.rotation).prefix("Rotação ")).changed();}});}
+                    if ui.button("+ Texto / narrador").clicked(){let n=s.captions.len()+1;s.captions.push(Caption{id:format!("caption-{n}"),kind:"narrador".into(),text:"Texto".into(),english:String::new(),character_id:None,x:960.,y:160.,width:400.,height:90.});}
+                    for c in &mut s.captions{ui.text_edit_multiline(&mut c.text);ui.selectable_value(&mut c.kind,"narrador".into(),"Narrador");ui.selectable_value(&mut c.kind,"fala".into(),"Fala");ui.selectable_value(&mut c.kind,"pensamento".into(),"Pensamento");}
+                });
+            }
+            if changed{self.refresh();}
+        });
+        self.pump_scene(ctx);
+        egui::CentralPanel::default().show(ctx,|ui|{if let Some(t)=&self.texture{let w=ui.available_width().min(ui.available_height()*16./9.);let r=ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));if let Some(s)=&self.scene_draft{for c in &s.captions{let pos=r.rect.min+egui::vec2(c.x as f32*w/1920.,c.y as f32*w/1920.);ui.painter().text(pos,egui::Align2::CENTER_CENTER,&c.text,egui::FontId::proportional(16.),egui::Color32::BLACK);}}}else{ui.label("Prévia Studio");}});
+    }
+    fn pump_scene(&mut self,ctx:&egui::Context){
+        while let Ok(r)=self.rx.try_recv(){if r.serial==self.serial{self.shown=r.serial;match r.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=&mut self.texture{t.set(im,egui::TextureOptions::LINEAR)}else{self.texture=Some(ctx.load_texture("studio-scene",im,egui::TextureOptions::LINEAR));}},Err(e)=>self.status=e}}}
+        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
+        if self.shown!=self.serial{ctx.request_repaint_after(std::time::Duration::from_millis(16));}
+    }
+    fn logs(&mut self,ctx:&egui::Context,l:&Library){egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Logs Dev • diagnóstico local");ui.label(format!("Revisão {} • {} roteiros • {} cenas • {} vídeos",self.w.revision,self.w.scripts.len(),self.w.scenes.len(),self.w.videos.len()));if ui.button("Verificar integridade").clicked(){if let Some(s)=&self.store{self.status=match self.w.validate(&s.assets,l){Ok(())=>"Manifesto e referências válidos".into(),Err(e)=>e.to_string()};}}ui.label("Backup/restauração e relatório completo ainda pendentes.");});}
+    pub fn production(&mut self,l:&Library,target:&project::Store)->project::Result<project::Document>{
+        if !self.flush(l){return Err(project::bad("Salvamento do workspace falhou"));}
+        let script=self.script.as_ref().ok_or_else(||project::bad("Selecione um roteiro"))?;let scene=self.scene.as_ref().ok_or_else(||project::bad("Selecione um Studio"))?;
+        let p=plan(&self.w,script,scene)?;let s=self.store.as_ref().ok_or_else(||project::bad("workspace"))?;materialize(&self.w,&p,&s.assets,target)
+    }
+}
+fn confirm(text:&str)->bool{rfd::MessageDialog::new().set_title("Confirmar").set_description(text).set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes}
+fn write_new(path:&std::path::Path,b:&[u8])->project::Result<()>{use std::io::Write;let mut f=std::fs::OpenOptions::new().create_new(true).write(true).open(path)?;f.write_all(b)?;f.sync_all()?;Ok(())}
+fn print_scene(w:&Workspace,id:&str,s:&project::Store,p:&std::path::Path)->project::Result<()>{
+    let scene=w.scenes.get(id).ok_or_else(||project::bad("scene"))?;if !scene.captions.is_empty(){return Err(project::bad("Print com texto ainda não suportado; nenhuma imagem incompleta foi salva"));}
+    let d=scene.document(w,1)?;let mut r=project::scene::Scene::load(&d,s)?;let mut pixels=vec![0;1920*1080];r.render(&d,0,&mut pixels)?;
+    project::write_rgba_png(p,1920,1080,&pixels)
+}

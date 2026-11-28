@@ -35,6 +35,7 @@ impl CharacterUi{
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
+    pub fn context(&self)->Option<(&std::path::Path,&Library)>{self.store.as_ref().map(|s|(s.assets.root.as_path(),&self.library))}
     fn open(&mut self,root:PathBuf){
         let result=(||->project::Result<_>{let s=LibraryStore::open(root)?;let(l,h,skipped)=s.load()?;Ok((s,l,h,skipped))})();
         match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}

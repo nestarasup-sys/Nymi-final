@@ -210,3 +210,11 @@ pub fn demo(store:&Store)->Result<Document>{
     }
     let d=Document{version:1,id:"demo".into(),title:"Nymi Alpha 01 — cena sintética".into(),revision:0,duration:6000,background:0xff302018,tracks,parts,legacy_source:None,legacy_assets:BTreeMap::new(),unsupported:vec![]};d.validate()?;Ok(d)
 }
+
+pub fn write_rgba_png(path:&Path,w:u32,h:u32,pixels:&[u32])->Result<()>{
+    if u64::from(w)*u64::from(h)!=pixels.len()as u64{return Err(bad("PNG dimensions"));}
+    let mut bytes=Vec::with_capacity(pixels.len()*4);
+    for &p in pixels{let mut v=p.to_le_bytes();let a=u32::from(v[3]);if a>0&&a<255{for k in 0..3{v[k]=((u32::from(v[k])*255+a/2)/a).min(255)as u8;}}bytes.extend(v);}
+    let im=image::RgbaImage::from_raw(w,h,bytes).ok_or_else(||bad("PNG size"))?;let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;
+    let mut f=OpenOptions::new().create_new(true).write(true).open(path)?;f.write_all(&b.into_inner())?;f.sync_all()?;Ok(())
+}
