@@ -1,0 +1,191 @@
+//! Independent catalog and character library. A temporal Document is only an adapter.
+use crate::*;
+use base64::Engine;
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Transform{pub x:f64,pub y:f64,pub rotation:f64,pub sx:f64,pub sy:f64}
+impl Default for Transform{fn default()->Self{Self{x:0.,y:0.,rotation:0.,sx:1.,sy:1.}}}
+impl Transform{fn key(&self,frame:u32)->Key{Key{frame,x:self.x,y:self.y,rotation:self.rotation,sx:self.sx,sy:self.sy}}}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Bone{pub id:String,pub name:String,pub parent:Option<String>,pub layer:i32,pub rect:[f64;4],pub image:String,pub transform:Transform,pub hidden:bool}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Pose{pub name:String,pub transforms:BTreeMap<String,Transform>}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Model{pub name:String,pub slot:u8,pub bones:Vec<Bone>,pub poses:BTreeMap<u8,Pose>,pub source:Option<String>,pub warnings:Vec<String>}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Component{pub name:String,pub category:String,pub model:String,pub bone:String,pub image:String,pub rect:[f64;4],pub layer:i32,pub transform:Transform}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Override{pub transform:Option<Transform>,pub opacity:u8,pub hidden:bool}
+impl Default for Override{fn default()->Self{Self{transform:None,opacity:255,hidden:false}}}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct MotionKey{pub frame:u32,pub transform:Transform}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Motion{pub frames:u32,pub channels:BTreeMap<String,Vec<MotionKey>>}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Character{pub id:String,pub name:String,pub gender:String,pub model:String,pub pose:Option<u8>,pub revision:u64,
+ pub equipped:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,pub archived:bool}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Library{pub version:u32,pub revision:u64,pub models:BTreeMap<String,Model>,pub slots:BTreeMap<u8,String>,
+pub components:BTreeMap<String,Component>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
+impl Default for Library{fn default()->Self{Self{version:1,revision:0,models:BTreeMap::new(),slots:BTreeMap::new(),components:BTreeMap::new(),characters:BTreeMap::new(),selected:None,next_id:1}}}
+fn digest_value<T:Serialize>(v:&T)->Result<String>{Ok(hash(&serde_json::to_vec(v)?))}
+fn name_ok(s:&str)->bool{!s.trim().is_empty()&&s.len()<=320}
+const CATEGORIES:&[&str]=&["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"];
+impl Library{
+    pub fn publish_model(&mut self,m:Model)->Result<String>{
+        if !(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model limits"));}
+        let h=digest_value(&m)?;self.slots.insert(m.slot,h.clone());self.models.insert(h.clone(),m);Ok(h)
+    }
+    pub fn publish_component(&mut self,c:Component)->Result<String>{
+        if !CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone)){return Err(bad("component category/model/anchor"));}
+        let h=digest_value(&c)?;self.components.insert(h.clone(),c);Ok(h)
+    }
+    pub fn create(&mut self,name:String,model:String,gender:String)->Result<String>{
+        if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
+        let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
+        if self.characters.contains_key(&id){return Err(bad("ID collision"));}
+        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false});self.selected=Some(id.clone());Ok(id)
+    }
+    pub fn edit(&mut self,id:&str,expected:u64,f:impl FnOnce(&mut Character))->Result<bool>{
+        let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
+        if old.revision!=expected||old.archived{return Ok(false);}
+        let mut next=old.clone();f(&mut next);
+        if next.id!=id||next.model!=old.model||next.revision!=old.revision{return Err(bad("immutable ID/model revision"));}
+        if next==*old{return Ok(true);}
+        next.revision=expected.checked_add(1).ok_or_else(||bad("revision overflow"))?;
+        self.resolve(&next,0)?;self.characters.insert(id.into(),next);Ok(true)
+    }
+    pub fn archive(&mut self,id:&str)->Result<()>{
+        let rev=self.characters.get(id).ok_or_else(||bad("character missing"))?.revision;
+        if !self.edit(id,rev,|c|c.archived=true)?{return Err(bad("character already archived"));}
+        if self.selected.as_deref()==Some(id){self.selected=self.characters.values().find(|c|!c.archived).map(|c|c.id.clone());}Ok(())
+    }
+    pub fn resolve(&self,c:&Character,frame:u32)->Result<Document>{
+        let m=self.models.get(&c.model).ok_or_else(||bad("missing model revision"))?;
+        if !name_ok(&c.name)||!valid_id(&c.id)||!matches!(c.gender.as_str(),"female"|"male"){return Err(bad("character metadata"));}
+        for (v,(a,b)) in c.proportions.iter().zip([(50,150),(60,150),(60,140),(60,140),(60,140),(60,140)]){if *v<a||*v>b{return Err(bad("proportions"));}}
+        let pose=c.pose.map(|p|m.poses.get(&p).ok_or_else(||bad("pose missing"))).transpose()?;
+        let ids=m.bones.iter().map(|b|b.id.as_str()).collect::<BTreeSet<_>>();
+        if c.overrides.keys().any(|k|!ids.contains(k.as_str())){return Err(bad("unknown override"));}
+        if let Some(motion)=&c.motion{
+            if motion.frames==0||motion.frames>MAX_FRAMES{return Err(bad("motion duration"));}
+            for (id,keys) in &motion.channels{if !ids.contains(id.as_str())||keys.is_empty()||keys.len()>10000||keys[0].frame!=0||keys.last().unwrap().frame>=motion.frames||keys.windows(2).any(|k|k[0].frame>=k[1].frame){return Err(bad("motion channel"));}
+                for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}
+            }
+        }
+        let mut parts=vec![];let mut tracks=vec![];
+        let mut add=|id:String,name:String,parent:Option<String>,layer:i32,rect:[f64;4],image:String,t:Transform,hidden:bool,opacity:u8|{
+            let track=format!("t-{}",id);tracks.push(Track{id:track.clone(),name:name.clone(),hidden,locked:false,muted:false});
+            parts.push(Part{id,name,parent,track,layer,start:0,end:1,rect,asset:image,mask:None,opacity,keys:vec![t.key(0)]});
+        };
+        for b in &m.bones{
+            let mut t=pose.and_then(|p|p.transforms.get(&b.id)).unwrap_or(&b.transform).clone();
+            if let Some(motion)=&c.motion{if let Some(keys)=motion.channels.get(&b.id){t=sample_motion(keys,frame%motion.frames);}}
+            let o=c.overrides.get(&b.id);if let Some(v)=o.and_then(|o|o.transform.as_ref()){t=v.clone();}
+            // Root width/height and scale; head-local dimensions are independent.
+            if b.parent.is_none(){t.sx*=f64::from(c.proportions[0])*f64::from(c.proportions[4])/10000.;t.sy*=f64::from(c.proportions[0])*f64::from(c.proportions[5])/10000.;}
+            if b.name.to_lowercase().contains("head")||b.name.to_lowercase().contains("cabeça"){t.sx*=f64::from(c.proportions[1])*f64::from(c.proportions[2])/10000.;t.sy*=f64::from(c.proportions[1])*f64::from(c.proportions[3])/10000.;}
+            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,b.image.clone(),t,b.hidden||o.is_some_and(|o|o.hidden),o.map_or(255,|o|o.opacity));
+        }
+        for (category,h) in &c.equipped{
+            let a=self.components.get(h).ok_or_else(||bad("component missing"))?;
+            if &a.category!=category||a.model!=c.model||!ids.contains(a.bone.as_str()){return Err(bad("incompatible component"));}
+            add(format!("equipment-{category}"),a.name.clone(),Some(a.bone.clone()),a.layer,a.rect,a.image.clone(),a.transform.clone(),false,255);
+        }
+        let doc=Document{version:1,id:c.id.clone(),title:c.name.clone(),revision:c.revision,duration:1,background:0,tracks,parts,legacy_source:None,legacy_assets:BTreeMap::new(),unsupported:m.warnings.clone()};
+        doc.validate()?;Ok(doc)
+    }
+    pub fn validate(&self,store:&Store)->Result<()>{
+        if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.next_id==0{return Err(bad("library limits"));}
+        for (h,m) in &self.models{
+            if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
+            if let Some(src)=&m.source{store.asset(src)?;}
+            for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
+            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
+            self.resolve(&c,0)?;
+            for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}c.pose=Some(*slot);self.resolve(&c,0)?;}
+        }
+        for (slot,h) in &self.slots{if !self.models.get(h).is_some_and(|m|m.slot==*slot){return Err(bad("slot index"));}}
+        for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
+        for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
+        if self.selected.as_ref().is_some_and(|id|!self.characters.get(id).is_some_and(|c|!c.archived)){return Err(bad("selection"));}
+        Ok(())
+    }
+}
+fn transform_ok(t:&Transform)->bool{[t.x,t.y,t.rotation,t.sx,t.sy].iter().all(|x|x.is_finite()&&x.abs()<=8192.)&&t.sx.abs()>=0.01&&t.sy.abs()>=0.01&&t.sx.abs()<=16.&&t.sy.abs()<=16.}
+pub fn sample_motion(keys:&[MotionKey],f:u32)->Transform{
+    let i=keys.partition_point(|k|k.frame<=f).saturating_sub(1);let a=&keys[i];let Some(b)=keys.get(i+1)else{return a.transform.clone()};
+    let t=f.saturating_sub(a.frame)as f64/(b.frame-a.frame)as f64;let t=t*t*(3.-2.*t);let l=|a:f64,b:f64|a+(b-a)*t;let a=&a.transform;let b=&b.transform;
+    Transform{x:l(a.x,b.x),y:l(a.y,b.y),rotation:a.rotation+((b.rotation-a.rotation+180.).rem_euclid(360.)-180.)*t,sx:l(a.sx,b.sx),sy:l(a.sy,b.sy)}
+}
+pub struct LibraryStore{pub assets:Store,dir:PathBuf}
+impl LibraryStore{
+    pub fn open(root:PathBuf)->Result<Self>{let assets=Store::new(root)?;let dir=assets.root.join("library-generations");fs::create_dir_all(&dir)?;Ok(Self{assets,dir})}
+    fn files(&self)->Result<Vec<PathBuf>>{let mut p=fs::read_dir(&self.dir)?.filter_map(|e|e.ok()).map(|e|e.path()).filter(|p|p.file_name().and_then(|n|n.to_str()).is_some_and(|n|n.len()==90&&n.ends_with(".json")&&n.get(..20).and_then(|s|s.parse::<u64>().ok()).is_some()&&n.get(20..21)==Some("-")&&n.get(21..85).is_some_and(valid_hash))).collect::<Vec<_>>();p.sort();p.reverse();Ok(p)}
+    pub fn load(&self)->Result<(Library,Option<String>,usize)>{
+        let p=self.files()?;let head=p.first().and_then(|p|p.file_name()).map(|n|n.to_string_lossy().into_owned());
+        if p.is_empty(){return Ok((Library::default(),None,0));}
+        for(i,path)in p.iter().enumerate(){let result=(||->Result<Library>{let bytes=read_bounded(path,MAX_JSON)?;let l:Library=serde_json::from_slice(&bytes)?;if path.file_name().and_then(|n|n.to_str())!=Some(format!("{:020}-{}.json",l.revision,hash(&bytes)).as_str()){return Err(bad("library hash"));}l.validate(&self.assets)?;Ok(l)})();if let Ok(l)=result{return Ok((l,head,i));}}
+        Err(bad("no valid library generation"))
+    }
+    pub fn save(&self,l:&mut Library,expected:Option<&str>)->Result<String>{
+        let lock=self.dir.join(".publish.lock");let f=OpenOptions::new().write(true).create_new(true).open(&lock).map_err(|_|bad("library locked; inspect stale lock"))?;
+        struct Guard(PathBuf);impl Drop for Guard{fn drop(&mut self){let _=fs::remove_file(&self.0);}}drop(f);let _guard=Guard(lock);
+        let head=self.files()?.first().and_then(|p|p.file_name()).map(|n|n.to_string_lossy().into_owned());
+        if head.as_deref()!=expected{return Err(bad("library changed; reopen before saving"));}
+        l.validate(&self.assets)?;
+        let mut next=l.clone();next.revision=head.as_deref().and_then(|n|n.get(..20)).and_then(|v|v.parse::<u64>().ok()).unwrap_or(l.revision).max(l.revision).checked_add(1).ok_or_else(||bad("library revision"))?;
+        let b=serde_json::to_vec(&next)?;if b.len()as u64>MAX_JSON{return Err(bad("library size"));}
+        let name=format!("{:020}-{}.json",next.revision,hash(&b));self.assets.publish(&self.dir,&name,&b)?;*l=next;Ok(name)
+    }
+}
+/// Inline legacy FabricatorProject subset; original raw JSON retained, no writes to source.
+pub fn import_model(path:&Path,store:&Store)->Result<Model>{
+    let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
+    if v["schemaVersion"]!=1{return Err(bad("Fabricator schemaVersion"));}
+    let slot=u8::try_from(v["slot"].as_u64().ok_or_else(||bad("slot"))?)?;
+    let name=v["name"].as_str().ok_or_else(||bad("name"))?.to_owned();
+    let number=|v:&Value,k:&str|v[k].as_f64().filter(|n|n.is_finite()).ok_or_else(||bad("model geometry"));
+    let width=number(&v,"width")?;let height=number(&v,"height")?;
+    if width<=0.||height<=0.||width>8192.||height>8192.{return Err(bad("model dimensions"));}
+    let scale=(800./height).min(1500./width);
+    let parts=v["parts"].as_array().ok_or_else(||bad("parts"))?;if parts.len()>128{return Err(bad("model parts"));}
+    let order=v["layerOrder"].as_array().map(|a|a.iter().filter_map(Value::as_str).collect::<Vec<_>>()).unwrap_or_default();
+    let mut bones=vec![];for(i,p)in parts.iter().enumerate(){
+        let id=p["id"].as_str().ok_or_else(||bad("part ID"))?.to_owned();let name=p["name"].as_str().ok_or_else(||bad("part name"))?.to_owned();
+        let (x,y,w,h,r)=(number(p,"x")?,number(p,"y")?,number(p,"width")?,number(p,"height")?,number(p,"rotation")?);
+        let url=p["dataUrl"].as_str().ok_or_else(||bad("inline image required; sidecar not yet supported"))?;
+        let (prefix,b64)=url.split_once(',').ok_or_else(||bad("data URL"))?;if !matches!(prefix,"data:image/png;base64"|"data:image/jpeg;base64"|"data:image/webp;base64"){return Err(bad("image type"));}
+        let bytes=base64::engine::general_purpose::STANDARD.decode(b64)?;decode(&bytes)?;let image=store.put(&bytes)?;
+        let hidden=v["hiddenPartIds"].as_array().is_some_and(|a|a.iter().any(|x|x.as_str()==Some(&id)));
+        let layer=order.iter().position(|s|*s==id).unwrap_or(order.len()+i) as i32;
+        bones.push(Bone{id,name,parent:None,layer,rect:[-w*scale/2.,-h*scale/2.,w*scale,h*scale],image,transform:Transform{x:960.+(x+w/2.-width/2.)*scale,y:540.+(y+h/2.-height/2.)*scale,rotation:r,..Default::default()},hidden});
+    }
+    let mut warnings=vec!["Importação parcial: geometria estática normalizada para preview; campos originais preservados".into()];
+    if v["joints"].as_array().is_some_and(|a|!a.is_empty()){warnings.push("Juntas/âncoras legadas ainda não convertidas para hierarquia".into());}
+    if v["maleTorso"].is_object(){warnings.push("Torso masculino ainda não resolvido".into());}
+    Ok(Model{name,slot,bones,poses:BTreeMap::new(),source:Some(store.put(&raw)?),warnings})
+}
+pub fn demo_model(store:&Store)->Result<Model>{
+    let mut bones=vec![];
+    for (id,name,parent,x,y,w,h,color,layer) in [
+        ("body","Corpo",None,960.,620.,200.,250.,[168,168,168,255],1),
+        ("head","Cabeça",Some("body"),0.,-220.,300.,260.,[244,191,155,255],3),
+        ("arm","Braço",Some("body"),110.,-90.,70.,200.,[244,191,155,255],2),
+        ("leg-l","Perna E",Some("body"),-55.,120.,75.,190.,[83,90,130,255],0),
+        ("leg-r","Perna D",Some("body"),55.,120.,75.,190.,[83,90,130,255],0)]{
+        let image=solid(store,color)?;
+        bones.push(Bone{id:id.into(),name:name.into(),parent:parent.map(str::to_owned),layer,rect:if id=="arm"{[-w/2.,0.,w,h]}else{[-w/2.,-h/2.,w,h]},image,transform:Transform{x,y,..Default::default()},hidden:false});
+    }
+    let mut transforms=BTreeMap::new();transforms.insert("arm".into(),Transform{x:110.,y:-90.,rotation:-65.,..Default::default()});
+    Ok(Model{name:"Modelo sintético".into(),slot:1,bones,poses:BTreeMap::from([(1,Pose{name:"Acenar".into(),transforms})]),source:None,warnings:vec![]})
+}
+pub fn solid(store:&Store,color:[u8;4])->Result<String>{
+    let im=image::RgbaImage::from_pixel(8,8,image::Rgba(color));let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;store.put(&b.into_inner())
+}
+/// Exact fixed-palette substitution; alpha preserved. Not the full legacy recolor algorithm.
+pub fn recolor(store:&Store,asset:&str,from:[u8;3],to:[u8;3])->Result<String>{
+    let r=decode(&store.asset(asset)?)?;let mut bytes=Vec::with_capacity(r.rgba.len()*4);
+    for &p in r.rgba.iter(){let mut p=p.to_le_bytes();if p[..3]==from{p[..3].copy_from_slice(&to);}bytes.extend_from_slice(&p);}
+    let im=image::RgbaImage::from_raw(r.w,r.h,bytes).ok_or_else(||bad("recolor size"))?;let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;store.put(&b.into_inner())
+}
