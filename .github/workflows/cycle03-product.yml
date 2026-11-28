@@ -16,9 +16,9 @@ jobs:
           python-version: '3.12'
       - name: Test and compile Rust document and renderer
         run: |
-          cargo test --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo test --locked --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo build --release --features gpu --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo build --locked --release --features gpu --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Create persistent 6000-frame project and seek
         shell: pwsh
@@ -44,9 +44,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build native Windows editor
         run: |
-          cargo build --release --manifest-path studio/alpha/Cargo.toml --target x86_64-pc-windows-msvc
+          cargo build --locked --release --manifest-path studio/alpha/Cargo.toml --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo run --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc --bin project-cli -- demo smoke-project
+          cargo run --locked --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc --bin project-cli -- demo smoke-project
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Launch GUI smoke in Windows runner
         shell: pwsh
