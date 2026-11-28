@@ -1,0 +1,36 @@
+name: Cycle 02 rig
+on:
+  push:
+    paths: ['render-rs/**', 'contracts/**', 'fixtures/generate_rig.py', '.github/workflows/cycle02-rig.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          cd contracts
+          python -m unittest -v test_rig test_document test_motion
+      - run: cargo test --locked --manifest-path render-rs/Cargo.toml
+      - run: cargo build --locked --release --manifest-path render-rs/Cargo.toml
+      - run: |
+          mkdir -p demo
+          python fixtures/generate_rig.py demo/rig.json
+          python contracts/rig_plan.py demo/rig.json demo/rig.nmp
+          render-rs/target/release/nymi-render-lab --rig demo/rig.nmp > demo/rig.rgba
+          render-rs/target/release/nymi-render-lab --rig-frame demo/rig.nmp 30 > demo/frame30.rgba
+          python -c "from pathlib import Path; p=Path('demo/rig.rgba').read_bytes(); n=320*240*4; assert len(p)==60*n; assert p[30*n:31*n]==Path('demo/frame30.rgba').read_bytes(); assert p[:n]!=p[30*n:31*n]"
+          sha256sum demo/rig.rgba demo/frame30.rgba
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rig-fixture
+          path: |
+            demo/rig.json
+            demo/rig.nmp
+            demo/frame30.rgba

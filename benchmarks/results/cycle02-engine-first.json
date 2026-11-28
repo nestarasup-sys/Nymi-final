@@ -1,0 +1,80 @@
+{
+  "run": 46093392982,
+  "job": 140819249625,
+  "commit": "5cf63c242032348c2697ce212769107405d10b13",
+  "scope": "same synthetic NMP1 inputs, process startup + streaming RGBA + SHA, RSS renderer only; llvmpipe is software CPU",
+  "scenarios": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "frames": 60,
+      "cpp": {
+        "seconds": [
+          0.492737,
+          0.484263,
+          0.487171
+        ],
+        "rssKiB": [
+          11600,
+          11600,
+          11580
+        ]
+      },
+      "rust": {
+        "seconds": [
+          0.453124,
+          0.460597,
+          0.449125
+        ],
+        "rssKiB": [
+          11228,
+          11172,
+          11216
+        ]
+      },
+      "sameHash": true
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "frames": 12,
+      "cpp": {
+        "seconds": [
+          0.423255,
+          0.421509,
+          0.417101
+        ],
+        "rssKiB": [
+          35952,
+          35808,
+          35952
+        ]
+      },
+      "rust": {
+        "seconds": [
+          0.384523,
+          0.375108,
+          0.387374
+        ],
+        "rssKiB": [
+          35472,
+          35512,
+          35496
+        ]
+      },
+      "sameHash": true
+    }
+  ],
+  "softwareVulkan": {
+    "adapter": "llvmpipe",
+    "smallMedianSeconds": 0.037927,
+    "fullHdSeconds": 0.990335,
+    "fullHdRssKiB": 92860,
+    "sameHash": true
+  },
+  "legacyDiagnosticRun": "failed: syntax error in new collector, corrected separately"
+}
