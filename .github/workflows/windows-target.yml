@@ -56,4 +56,6 @@ jobs:
           path: |
             inventory.json
             build/Release/nymi_plan_render.exe
+            build/Release/nymi_dxgi_probe.exe
+            tools/windows/qualify.ps1
             render-rs/target/x86_64-pc-windows-msvc/release/nymi-render-lab.exe
