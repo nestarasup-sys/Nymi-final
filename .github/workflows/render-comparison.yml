@@ -1,0 +1,60 @@
+name: Render comparison
+on:
+  push:
+    paths: ['core/**', 'contracts/**', 'render-rs/**', 'benchmarks/compare_plan.py', '.github/workflows/render-comparison.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build C++ reference
+        run: |
+          cmake -S core -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+          ctest --test-dir build --output-on-failure
+      - name: Build and test Rust CPU
+        run: |
+          cargo test --manifest-path render-rs/Cargo.toml
+          cargo build --release --manifest-path render-rs/Cargo.toml
+          python benchmarks/compare_plan.py --cpp build/nymi_plan_render --rust render-rs/target/release/nymi-render-lab > cpu-parity.json
+          cat cpu-parity.json
+      - name: Install software Vulkan for correctness only
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
+      - name: Build wgpu and compare
+        run: |
+          cargo build --release --features gpu --manifest-path render-rs/Cargo.toml
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          python benchmarks/compare_plan.py --cpp build/nymi_plan_render --rust render-rs/target/release/nymi-render-lab --gpu > software-vulkan-parity.json
+          cat software-vulkan-parity.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: parity-reports
+          path: |
+            cpu-parity.json
+            software-vulkan-parity.json
+            render-rs/Cargo.lock
+  windows-cpu:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cmake -S core -B build
+      - run: cmake --build build --config Release
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: cargo test --manifest-path render-rs/Cargo.toml
+      - run: cargo build --release --manifest-path render-rs/Cargo.toml
+      - run: python benchmarks/compare_plan.py --cpp build/Release/nymi_plan_render.exe --rust render-rs/target/release/nymi-render-lab.exe

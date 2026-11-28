@@ -1,0 +1,96 @@
+//! NMP1 validation and CPU oracle candidate. No unsafe code.
+#![forbid(unsafe_code)]
+use std::io::{self, Read};
+
+pub const MAX_PLAN_BYTES: u64 = 32 * 1024 * 1024;
+fn invalid(message: &str) -> io::Error { io::Error::new(io::ErrorKind::InvalidData, message) }
+fn word(r: &mut impl Read) -> io::Result<u32> {
+    let mut b = [0; 4]; r.read_exact(&mut b)?; Ok(u32::from_le_bytes(b))
+}
+pub fn words_bytes(words: &[u32]) -> Vec<u8> {
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+pub fn premul(p: u32) -> u32 {
+    let a = p >> 24;
+    let channel = |shift: u32| (((p >> shift) & 255) * a + 127) / 255;
+    channel(0) | channel(8) << 8 | channel(16) << 16 | a << 24
+}
+pub fn over(src: u32, dst: u32) -> u32 {
+    let k = 255 - (src >> 24);
+    let c = |shift: u32| ((src >> shift) & 255) + ((((dst >> shift) & 255) * k + 127) / 255);
+    c(0) | c(8) << 8 | c(16) << 16 | c(24) << 24
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Sprite { pub x: i32, pub y: i32, pub w: u32, pub h: u32, pub tex: u32, pub flip: u32 }
+impl Sprite {
+    pub fn words(self) -> [u32;6] { [self.x as u32,self.y as u32,self.w,self.h,self.tex,self.flip] }
+}
+pub struct Plan {
+    pub width: u32, pub height: u32, pub tw: u32, pub th: u32,
+    pub background: u32, pub textures: Vec<u32>, pub frames: Vec<Vec<Sprite>>,
+}
+impl Plan {
+    pub fn read(mut r: impl Read) -> io::Result<Self> {
+        if word(&mut r)? != 0x31504d4e { return Err(invalid("NMP1 magic")); }
+        let w=word(&mut r)?; let h=word(&mut r)?; let n=word(&mut r)?;
+        let tw=word(&mut r)?; let th=word(&mut r)?; let tc=word(&mut r)?;
+        let background=premul(word(&mut r)?);
+        if !(1..=4096).contains(&w) || !(1..=4096).contains(&h) || !(1..=600).contains(&n)
+           || !(1..=512).contains(&tw) || !(1..=512).contains(&th) || !(1..=64).contains(&tc)
+           || u64::from(tw)*u64::from(th)*u64::from(tc)>4_194_304 { return Err(invalid("plan limits")); }
+        let mut textures=Vec::with_capacity((tw*th*tc) as usize);
+        for _ in 0..tw*th*tc { textures.push(premul(word(&mut r)?)); }
+        let mut frames=Vec::with_capacity(n as usize);
+        for _ in 0..n {
+            let count=word(&mut r)?;
+            if count>256 {return Err(invalid("sprite count"));}
+            let mut frame=Vec::with_capacity(count as usize);
+            for _ in 0..count {
+                let s=Sprite { x:word(&mut r)? as i32, y:word(&mut r)? as i32, w:word(&mut r)?, h:word(&mut r)?,tex:word(&mut r)?,flip:word(&mut r)? };
+                if !(-32768..=32768).contains(&s.x) || !(-32768..=32768).contains(&s.y)
+                   || !(1..=16384).contains(&s.w) || !(1..=16384).contains(&s.h) || s.tex>=tc || s.flip>1 {return Err(invalid("sprite limits"));}
+                frame.push(s);
+            }
+            frames.push(frame);
+        }
+        if r.read(&mut [0])?!=0 { return Err(invalid("trailing bytes")); }
+        Ok(Self {width:w,height:h,tw,th,background,textures,frames})
+    }
+    pub fn cpu_frame(&self, frame: &[Sprite], out: &mut [u32]) {
+        assert_eq!(out.len(), (self.width*self.height) as usize);
+        out.fill(self.background);
+        for &s in frame {
+            let x0=s.x.max(0); let y0=s.y.max(0);
+            let x1=(s.x+s.w as i32).min(self.width as i32); let y1=(s.y+s.h as i32).min(self.height as i32);
+            for y in y0..y1 {
+                let sy=(y-s.y) as u32*self.th/s.h;
+                for x in x0..x1 {
+                    let mut sx=(x-s.x) as u32*self.tw/s.w;
+                    if s.flip!=0 {sx=self.tw-1-sx;}
+                    let src=self.textures[(s.tex*self.tw*self.th+sy*self.tw+sx) as usize];
+                    let dst=&mut out[(y as u32*self.width+x as u32) as usize];
+                    *dst=over(src,*dst);
+                }
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn small() -> Vec<u8> {
+        words_bytes(&[0x31504d4e,2,1,1,1,1,1,0xffff0000,0x800000ff,1,0,0,1,1,0,0])
+    }
+    #[test] fn compositing() {
+        let p=Plan::read(&small()[..]).unwrap();
+        let mut out=[0;2];p.cpu_frame(&p.frames[0],&mut out);
+        assert_eq!(out,[0xff7f0080,0xffff0000]);
+        assert_eq!(premul(0x800064ff),0x80003280);
+    }
+    #[test] fn rejects_bad_input() {
+        let mut b=small(); b.pop(); assert!(Plan::read(&b[..]).is_err());
+        let mut b=small(); b.push(0); assert!(Plan::read(&b[..]).is_err());
+        let mut b=small(); b[4..8].copy_from_slice(&4097u32.to_le_bytes()); assert!(Plan::read(&b[..]).is_err());
+        let mut b=small(); let n=b.len(); b[n-8..n-4].copy_from_slice(&1u32.to_le_bytes()); assert!(Plan::read(&b[..]).is_err());
+    }
+}
