@@ -35,8 +35,11 @@ impl CharacterUi{
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
+    pub fn draft_pending(&self)->bool{self.draft.as_ref().is_some_and(|(id,m)|self.library.models.get(id)!=Some(m))}
+    pub fn discard_draft(&mut self){self.draft=None;}
     pub fn context(&self)->Option<(&std::path::Path,&Library)>{self.store.as_ref().map(|s|(s.assets.root.as_path(),&self.library))}
     fn open(&mut self,root:PathBuf){
+        if self.draft_pending(){self.status="Publique ou descarte o rascunho do modelo antes de trocar biblioteca".into();return;}
         let result=(||->project::Result<_>{let s=LibraryStore::open(root)?;let(l,h,skipped)=s.load()?;Ok((s,l,h,skipped))})();
         match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
     }
@@ -192,7 +195,7 @@ impl CharacterUi{
     }
     fn fabricator(&mut self,ctx:&egui::Context){
         egui::SidePanel::left("fabricator-model").exact_width(238.).show(ctx,|ui|{
-            ui.heading("Fabricador Dev");for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}ui.separator();
+            ui.heading("Fabricador Dev");if self.draft_pending(){ui.label("Rascunho não publicado");if ui.button("Descartar rascunho").clicked(){self.discard_draft();}}for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}ui.separator();
             ui.heading("Modelos Dev");ui.add(egui::DragValue::new(&mut self.model_slot).range(1..=10).prefix("Slot "));
             if ui.button("Modelo sintético").clicked(){self.demo();}
             if ui.button("Importar project.json / JSON com imagens").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{l.publish_model(import_model(&p,s)?)?;Ok(())});}}
@@ -207,11 +210,12 @@ impl CharacterUi{
             let b=m.bones[self.bone].clone();let mut t=if self.fab==1{m.poses.get(&self.pose_slot).and_then(|p|p.transforms.get(&b.id)).cloned().unwrap_or_else(||b.transform.clone())}else{b.transform.clone()};
             match self.fab{
                 0|11=>{ui.horizontal(|ui|{ui.add(egui::DragValue::new(&mut self.duplicate_slot).range(1..=10).prefix("Destino "));if ui.button("Duplicar modelo").clicked(){let dst=self.duplicate_slot;self.commit(|l,_|{l.duplicate_model(&h,dst)?;Ok(())});}});
-                    ui.text_edit_singleline(&mut m.name);ui.add(egui::DragValue::new(&mut t.x).prefix("X "));ui.add(egui::DragValue::new(&mut t.y).prefix("Y "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação "));m.bones[self.bone].transform=t;if ui.button("Publicar revisão").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
+                    ui.text_edit_singleline(&mut m.name);ui.add(egui::DragValue::new(&mut t.x).prefix("X "));ui.add(egui::DragValue::new(&mut t.y).prefix("Y "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação "));m.bones[self.bone].transform=t;if ui.button("Publicar revisão").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});if self.library.slots.get(&m.slot)!=Some(&h){self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}else{self.draft=Some((h.clone(),m.clone()));}}
                 1=>{if ui.button("Importar pose.json").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut candidate=m.clone();self.commit(|l,s|{import_pose(&path,s,&mut candidate)?;l.publish_model(candidate)?;Ok(())});self.draft=None;}}
                     ui.add(egui::DragValue::new(&mut self.pose_slot).range(1..=12).prefix("Pose "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação da parte "));
-                    let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default(),bones:None,source:None});p.transforms.insert(b.id,t);if ui.button("Publicar pose").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
+                    let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default(),bones:None,source:None});p.transforms.insert(b.id,t);if ui.button("Publicar pose").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});if self.library.slots.get(&m.slot)!=Some(&h){self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}else{self.draft=Some((h.clone(),m.clone()));}}
                 2|3|4|7|8=>{
+                    if self.fab==2{ui.horizontal(|ui|{for cols in [3,4]{if ui.button(format!("Grade tronco {cols}×3")).clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){let model=h.clone();self.commit(|l,s|{project::wardrobe_grid::import_torso_grid(&path,s,l,&model,cols)?;Ok(())});}}}});}
                     if self.fab==2&&ui.button("Importar wardrobe.json (conjunto)").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let key=h.clone();let model=self.library.models[&h].clone();self.commit(|l,s|{l.publish_wardrobe(import_wardrobe(&path,s,&key,&model)?)?;Ok(())});}}
                     ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
                     egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});

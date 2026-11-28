@@ -103,7 +103,8 @@ impl App{
 }
 impl eframe::App for App{
     fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame){
-        if let Some(target)=character_ui::nav(ctx,self.area){if target!=self.area{if self.area==2&&self.editor.as_ref().is_some_and(|e|e.dirty){self.save();}let ok=self.characters.context().is_none_or(|(_,l)|self.ecosystem.flush(l));if ok&&!self.editor.as_ref().is_some_and(|e|e.dirty){self.playing=false;self.area=target;}}}
+        if let Some(target)=character_ui::nav(ctx,self.area){if target!=self.area&&!(self.area==7&&self.characters.draft_pending()){if self.area==2&&self.editor.as_ref().is_some_and(|e|e.dirty){self.save();}let ok=self.characters.context().is_none_or(|(_,l)|self.ecosystem.flush(l));if ok&&!self.editor.as_ref().is_some_and(|e|e.dirty){self.playing=false;self.area=target;}}}
+        if self.area==7&&ctx.input(|i|i.viewport().close_requested())&&self.characters.draft_pending(){ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
         if self.area==0||self.area==7{self.characters.show(ctx,self.area);return;}
         if self.area!=2{
             if let Some((root,l))=self.characters.context(){self.ecosystem.ensure(root,l);if ctx.input(|i|i.viewport().close_requested())&&!self.ecosystem.flush(l){ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}self.ecosystem.show(ctx,self.area,l);}
