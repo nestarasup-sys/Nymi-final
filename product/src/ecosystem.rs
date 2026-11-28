@@ -15,7 +15,7 @@ pub struct Line{pub id:String,pub character_id:String,pub kind:String,pub expres
 pub struct Section{pub id:String,pub title:String,pub video_title:String,pub video_id:Option<String>,pub blocks:Vec<Line>,pub description:String,pub timeline:String,pub scene_end_seconds:Option<f64>,pub first_group_reaction_seconds:Option<f64>,pub second_group_reaction_seconds:Option<f64>,pub additional_context:String}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(rename_all="camelCase")]
-pub struct Script{pub id:String,pub title:String,pub video_title:String,pub character_ids:Vec<String>,pub background_asset_id:Option<String>,pub ui_gif_asset_id:Option<String>,pub opening:Option<Section>,pub tiktoks:Vec<Section>,pub source:Option<String>}
+pub struct Script{pub id:String,pub title:String,pub video_title:String,pub character_ids:Vec<String>,pub background_asset_id:Option<String>,pub ui_gif_asset_id:Option<String>,pub opening:Option<Section>,pub tiktoks:Vec<Section>,pub source:Option<String>,#[serde(default,skip_serializing_if="Option::is_none")]pub portable_source:Option<String>,#[serde(default,skip_serializing_if="Vec::is_empty")]pub portable_warnings:Vec<String>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(rename_all="camelCase")]
 pub struct Category{pub id:String,pub name:String,pub color:String}
@@ -45,7 +45,7 @@ fn seconds(v:Option<f64>)->bool{v.is_none_or(|x|x.is_finite()&&(0.0..=33333.).co
 pub fn frames(s:f64)->Result<u32>{if !seconds(Some(s)){return Err(bad("invalid seconds"));}Ok((s*30.-1e-8).ceil().max(0.)as u32)}
 impl Workspace{
     pub fn id(&mut self,prefix:&str)->Result<String>{if !valid_id(prefix){return Err(bad("ID prefix"));}let id=format!("{prefix}-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;Ok(id)}
-    pub fn create_script(&mut self,title:String,cast:Vec<String>)->Result<String>{let id=self.id("script")?;self.scripts.insert(id.clone(),Script{id:id.clone(),title,video_title:String::new(),character_ids:cast,background_asset_id:None,ui_gif_asset_id:None,opening:None,tiktoks:vec![],source:None});Ok(id)}
+    pub fn create_script(&mut self,title:String,cast:Vec<String>)->Result<String>{let id=self.id("script")?;self.scripts.insert(id.clone(),Script{id:id.clone(),title,video_title:String::new(),character_ids:cast,background_asset_id:None,ui_gif_asset_id:None,opening:None,tiktoks:vec![],source:None,portable_source:None,portable_warnings:vec![]});Ok(id)}
     pub fn create_scene(&mut self,title:String)->Result<String>{let id=self.id("scene")?;self.scenes.insert(id.clone(),SceneDoc{id:id.clone(),title,background:0xffcdb5d7,background_asset:None,actors:vec![],objects:vec![],captions:vec![]});Ok(id)}
     pub fn add_actor(&mut self,scene:&str,library:&Library,character:&str)->Result<String>{self.add_actor_impl(scene,library,character,None)}
     pub fn add_actor_baked(&mut self,scene:&str,library:&Library,character:&str,store:&Store)->Result<String>{self.add_actor_impl(scene,library,character,Some(store))}
@@ -92,7 +92,7 @@ impl Workspace{
         for(id,s)in &self.scripts{
             let cast=s.character_ids.iter().collect::<BTreeSet<_>>();
             if id!=&s.id||!valid_id(id)||!name(&s.title)||cast.len()!=s.character_ids.len()||cast.len()>24||cast.iter().any(|id|!library.characters.contains_key(*id))||s.tiktoks.len()>500{return Err(bad("script metadata/cast"));}
-            if let Some(h)=&s.source{store.asset(h)?;}for id in s.background_asset_id.iter().chain(s.ui_gif_asset_id.iter()){if !self.images.contains_key(id){return Err(bad("script asset"));}}
+            if let Some(h)=&s.source{store.asset(h)?;}if let Some(h)=&s.portable_source{store.asset(h)?;}if s.portable_warnings.len()>100||s.portable_warnings.iter().any(|w|w.len()>500){return Err(bad("portable warnings"));}for id in s.background_asset_id.iter().chain(s.ui_gif_asset_id.iter()){if !self.images.contains_key(id){return Err(bad("script asset"));}}
             let mut section_ids=BTreeSet::new();let mut line_ids=BTreeSet::new();
             for sec in s.opening.iter().chain(&s.tiktoks){
                 if !valid_id(&sec.id)||!section_ids.insert(&sec.id)||!timeline(&sec.timeline)||sec.video_id.as_ref().is_some_and(|id|!self.videos.contains_key(id))||sec.blocks.len()>10000||![sec.scene_end_seconds,sec.first_group_reaction_seconds,sec.second_group_reaction_seconds].into_iter().all(seconds){return Err(bad("script section"));}
@@ -153,7 +153,9 @@ impl SceneDoc{
     }
 }
 pub fn plan(w:&Workspace,script:&str,scene:&str)->Result<Production>{
-    let s=w.scripts.get(script).ok_or_else(||bad("script"))?;let sc=w.scenes.get(scene).ok_or_else(||bad("scene"))?;
+    let s=w.scripts.get(script).ok_or_else(||bad("script"))?;
+    if !s.portable_warnings.is_empty(){return Err(bad(&format!("Portable source not fully converted: {}",s.portable_warnings.join("; "))));}
+    let sc=w.scenes.get(scene).ok_or_else(||bad("scene"))?;
     let cast=sc.actors.iter().map(|a|a.link.character_id.as_str()).collect::<BTreeSet<_>>();if s.character_ids.iter().any(|id|!cast.contains(id.as_str())){return Err(bad("scene missing script cast"));}
     let mut p=Production{version:1,script_id:script.into(),scene_id:scene.into(),duration:1,actors:sc.actors.iter().map(|a|a.link.clone()).collect(),lines:vec![],videos:vec![],warnings:vec!["Timing subset: explicit starts or sequential 3-second lines; video/audio/text playback not integrated".into()]};let mut cursor=0u32;
     for sec in s.opening.iter().chain(&s.tiktoks){
@@ -177,19 +179,38 @@ impl WorkspaceStore{
     }
 }
 
-/// Import the documented portable react subset. Reject unsupported layout/intro/beats rather than silently discard.
+/// Import narrative fields from the pinned portable React format, preserve original bytes
+/// and explicitly block production for unconverted visual/temporal fields.
 pub fn import_react(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result<String>{
     let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
     if v["format"]!="NYMI_EDITOR_V6_REACT_V1"{return Err(bad("portable format"));}
-    if v.get("intro").is_some()||v["beats"].as_array().is_some_and(|b|!b.is_empty())||v["videos"].as_array().is_some_and(|b|!b.is_empty()){return Err(bad("import subset: intro/beats/videos not yet supported"));}
+    let obj=v.as_object().ok_or_else(||bad("portable object"))?;
+    let mut warnings=BTreeSet::new();
+    let videos=v["videos"].as_array().ok_or_else(||bad("portable videos array"))?;
+    if !videos.is_empty(){warnings.insert("Vídeos e layout/cards ainda não convertidos".to_string());}
+    for (key,message) in [("intro","Intro ainda não convertida"),("beats","Eventos de pose/expressão/gaze ainda não convertidos")]{
+        if let Some(value)=v.get(key){let items=value.as_array().ok_or_else(||bad("portable optional array"))?;if !items.is_empty(){warnings.insert(message.into());}}
+    }
+    for key in ["seed","backgroundColor","backgroundLibraryId","autoPoseEverySeconds","autoListenerGaze"]{
+        if obj.contains_key(key){warnings.insert(format!("{key}: configuração visual/temporal preservada, não convertida"));}
+    }
+    if obj.keys().any(|k|!matches!(k.as_str(),"format"|"title"|"seed"|"backgroundColor"|"backgroundLibraryId"|"intro"|"autoPoseEverySeconds"|"autoListenerGaze"|"cast"|"videos"|"lines"|"beats"|"durationSeconds")){warnings.insert("Campos portáteis adicionais não convertidos".into());}
     let resolve=|s:&str|->Result<String>{if l.characters.get(s).is_some_and(|c|!c.archived){return Ok(s.into());}
         let ids=l.characters.values().filter(|c|!c.archived&&c.name.to_lowercase()==s.trim().to_lowercase()).map(|c|c.id.clone()).collect::<Vec<_>>();if ids.len()!=1{return Err(bad("character missing or ambiguous"));}Ok(ids[0].clone())};
     let title=v["title"].as_str().filter(|s|name(s)&&s.len()<=100).ok_or_else(||bad("title"))?.to_owned();
-    let mut cast=vec![];for a in v["cast"].as_array().ok_or_else(||bad("cast"))?{cast.push(resolve(a["character"].as_str().ok_or_else(||bad("character"))?)?);}
+    let mut cast=vec![];
+    for a in v["cast"].as_array().ok_or_else(||bad("cast"))?{
+        cast.push(resolve(a["character"].as_str().ok_or_else(||bad("character"))?)?);
+        let obj=a.as_object().ok_or_else(||bad("cast object"))?;
+        for key in ["x","y"]{let n=a[key].as_f64().filter(|n|n.is_finite()&&n.abs()<=200.).ok_or_else(||bad("cast coordinates"))?;if n!=0.{warnings.insert("Posicionamento do elenco ainda não convertido".into());}}
+        if obj.keys().any(|k|!matches!(k.as_str(),"character"|"x"|"y")){warnings.insert("Escala, pose, expressão ou outros ajustes do elenco preservados, não convertidos".into());}
+    }
     if cast.is_empty()||cast.len()>24||cast.iter().collect::<BTreeSet<_>>().len()!=cast.len(){return Err(bad("cast size/duplicates"));}
     let mut candidate=w.clone();let id=candidate.create_script(title,cast.clone())?;let section_id=candidate.id("section")?;
     let mut sec=Section{id:section_id,title:"Abertura".into(),timeline:"unspecified".into(),..Default::default()};
+    if let Some(value)=v.get("durationSeconds"){sec.scene_end_seconds=Some(value.as_f64().filter(|n|*n>0.&&seconds(Some(*n))).ok_or_else(||bad("portable duration"))?);}
     for a in v["lines"].as_array().ok_or_else(||bad("lines"))?{
+        if a.as_object().ok_or_else(||bad("line object"))?.keys().any(|k|!matches!(k.as_str(),"character"|"kind"|"text"|"englishText"|"startSeconds"|"durationSeconds")){warnings.insert("Layout ou outros atributos de fala preservados, não convertidos".into());}
         let character=resolve(a["character"].as_str().ok_or_else(||bad("line character"))?)?;if !cast.contains(&character){return Err(bad("line outside cast"));}
         let kind=match a["kind"].as_str(){Some("speech")=>"fala",Some("thought")=>"pensamento",_=>return Err(bad("line kind"))};
         let start=a["startSeconds"].as_f64().filter(|t|seconds(Some(*t))).ok_or_else(||bad("start seconds"))?;
@@ -198,9 +219,15 @@ pub fn import_react(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result
         if frames(start)?.checked_add(frames(dur)?.max(1)).is_none_or(|f|f>MAX_FRAMES){return Err(bad("line range"));}
         sec.blocks.push(Line{id:candidate.id("line")?,character_id:character,kind:kind.into(),expression:String::new(),text_portuguese:a["text"].as_str().filter(|s|!s.is_empty()&&s.len()<=10000).ok_or_else(||bad("line text"))?.into(),text_english:a["englishText"].as_str().unwrap_or("").into(),start_at:Some(start),duration_seconds:Some(dur)});
     }
-    let s=candidate.scripts.get_mut(&id).unwrap();s.opening=Some(sec);s.source=Some(store.put(&raw)?);candidate.validate(store,l)?;*w=candidate;Ok(id)
+    let s=candidate.scripts.get_mut(&id).unwrap();s.opening=Some(sec);let h=store.put(&raw)?;s.source=Some(h.clone());s.portable_source=Some(h);s.portable_warnings=warnings.into_iter().collect();candidate.validate(store,l)?;*w=candidate;Ok(id)
 }
 pub fn import_native_script(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result<String>{let bytes=read_bounded(path,MAX_ASSET)?;let mut s:Script=serde_json::from_slice(&bytes)?;let mut candidate=w.clone();let id=candidate.id("script")?;s.id=id.clone();s.source=Some(store.put(&bytes)?);candidate.scripts.insert(id.clone(),s);candidate.validate(store,l)?;*w=candidate;Ok(id)}
+/// Exact source export, not a serialization of edits in the new authoring domain.
+pub fn export_portable_original(w:&Workspace,store:&Store,id:&str)->Result<Vec<u8>>{
+    let s=w.scripts.get(id).ok_or_else(||bad("script"))?;
+    let h=s.portable_source.as_ref().ok_or_else(||bad("no original portable source"))?;
+    store.asset(h)
+}
 pub fn export_script(w:&Workspace,id:&str)->Result<Vec<u8>>{let s=w.scripts.get(id).ok_or_else(||bad("script"))?;Ok(serde_json::to_vec_pretty(s)?)}
 pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
     let a=w.images.get(asset).filter(|a|a.kind=="object").cloned().ok_or_else(||bad("object asset"))?;let id=w.id("object")?;
@@ -209,6 +236,8 @@ pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
 }
 /// Immutable independent project; text and video plan retained, not silently declared rendered.
 pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Result<Document>{
+    let script=w.scripts.get(&p.script_id).ok_or_else(||bad("script"))?;
+    if !script.portable_warnings.is_empty(){return Err(bad("portable source has unconverted capabilities"));}
     let sc=w.scenes.get(&p.scene_id).ok_or_else(||bad("scene"))?;let mut d=sc.document(w,p.duration)?;
     let mut av=crate::audiovisual::studio_plan(&sc.captions,p.duration)?;
     for l in &p.lines{av.captions.push(crate::audiovisual::Caption{start:l.start,end:l.end,kind:l.kind.clone(),pt:l.portuguese.clone(),en:l.english.clone(),rect:[360,790,1200,220]});}

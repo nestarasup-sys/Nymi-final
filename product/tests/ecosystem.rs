@@ -69,3 +69,15 @@ fn temporal_hair_cycle_matches_preview_after_snapshot_and_seek(){
     sc.render(&d,5940,&mut a).unwrap();assert_eq!(a,b);sc.render(&d,60,&mut a).unwrap();assert_eq!(a,b);
     assert_eq!(target.recover().unwrap().0,d);
 }
+
+#[test]
+fn portable_full_source_preserved_with_explicit_conversion_gates(){
+    let t=Temp::new();let store=Store::new(t.0.join("library")).unwrap();let(l,c)=setup(&store);let mut w=Workspace::default();
+    let raw=serde_json::to_vec(&serde_json::json!({"format":"NYMI_EDITOR_V6_REACT_V1","title":"V15.2","cast":[{"character":"Ana","x":15,"y":0,"scale":82,"expression":"normal"}],"videos":[{"videoNumber":1,"startSeconds":0,"durationSeconds":2,"presentation":{"loadingGif":true}}],"intro":[{"text":"intro"}],"beats":[{"character":"Ana","startSeconds":1,"poseSlot":1}],"lines":[{"character":"Ana","kind":"speech","text":"Oi","englishText":"Hi","startSeconds":0.5,"durationSeconds":1.5,"x":2}],"durationSeconds":10})).unwrap();
+    let path=t.0.join("full.json");fs::write(&path,&raw).unwrap();let id=import_react(&mut w,&store,&l,&path).unwrap();
+    let script=&w.scripts[&id];assert!(script.portable_warnings.len()>=5);assert_eq!(script.opening.as_ref().unwrap().scene_end_seconds,Some(10.));
+    assert_eq!(export_portable_original(&w,&store,&id).unwrap(),raw);assert_eq!(fs::read(path).unwrap(),raw);
+    let sc=w.create_scene("Cena".into()).unwrap();w.add_actor(&sc,&l,&c).unwrap();assert!(plan(&w,&id,&sc).is_err());
+    let out=t.0.join("native.json");fs::write(&out,export_script(&w,&id).unwrap()).unwrap();let copy=import_native_script(&mut w,&store,&l,&out).unwrap();
+    assert_eq!(w.scripts[&copy].portable_warnings,w.scripts[&id].portable_warnings);assert_eq!(export_portable_original(&w,&store,&copy).unwrap(),raw);assert!(plan(&w,&copy,&sc).is_err());
+}

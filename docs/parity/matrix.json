@@ -478,7 +478,9 @@
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
       "cycle": 5,
       "cycle05_evidence": "Roteiros portable import subset and materialized production plan; full V15.2, intros/beats/videos pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": "Partial V15.2 narrative import with exact raw source export, duration, explicit warnings and production gate for unconverted visual/temporal fields; CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "EXP-001",
@@ -562,7 +564,9 @@
       "gate": "editing, export/import and references",
       "cycle": 5,
       "cycle05_evidence": "Sections, cast IDs, bilingual lines/thoughts and start/duration; full legacy workspace pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": "Partial V15.2 narrative import with exact raw source export, duration, explicit warnings and production gate for unconverted visual/temporal fields; CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "RO-003",
