@@ -7,7 +7,7 @@ Editor desktop profissional de personagens, animação 2D, composição de cenas
 - [Árvore expandida](reference/source/) com 1.725 arquivos e [manifesto](reference/source-manifest.json). Os 14 excluídos da expansão continuam no ZIP público enviado pelo usuário. Não duplicar credenciais, logs ou perfis reais. [Procedência e extração](reference/README.md). Não consultar Native-gacha desatualizado. A referência não é a nova implementação.
 
 ## Estado atual
-Ciclo 02: NMP2 rig hierárquico, affine/pivôs/máscaras/atlas; Rust CPU e wgpu software validados byte a byte, otimização de buffers, mídia sintética decodificada/mix/export com preview do mesmo gráfico; Qt e Rust/egui smoke Linux aprovados. Build Windows legado passou, benchmark histórico ainda bloqueado. Sem GPU física, UI/codec/storage definitivos ou paridade integral. [Relatório ciclo 02](docs/cycle-02.md) e [proposta ciclo 03](docs/cycle-03-proposed.md).
+Ciclo 03 revisado: núcleo Rust de documentos persistentes, importação parcial Editor V6, avaliação por frame, Alpha 01 egui/DX12. Core 8 testes e seek 6000 quadros aprovados; GUI Windows smoke aprovado em revisão anterior, locks e nova revisão em CI. Diagnóstico legado cached-atlas Full HD 6000 quadros concluído, não equivale ao Turbo de produção. GPU física, paridade e exportação de produção pendentes. [Relatório](docs/cycle-03.md) · [Formato](docs/product-format.md) · [Alpha 01](studio/alpha/README.md) · [Próximo ciclo](docs/cycle-04-proposed.md).
 
 ## Executar a demonstração nativa
 ```sh

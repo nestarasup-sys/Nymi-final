@@ -1,0 +1,76 @@
+{
+  "cycle": 3,
+  "target": "Windows x64 / 1920x1080 / Ryzen 5 4600G / RX7600 / 16 GiB",
+  "legacy_cached_atlas": {
+    "run": 46096039181,
+    "job": 140827474696,
+    "artifact": 15242649716,
+    "conclusion": "success",
+    "frames": 6000,
+    "durationSeconds": 200,
+    "width": 1920,
+    "height": 1080,
+    "fps": "30/1",
+    "actors": 4,
+    "visibleTransitions": 76,
+    "workers": 2,
+    "encoder": "libopenh264",
+    "milliseconds": 19966.6059,
+    "renderingMilliseconds": 19709.97,
+    "finalizationMilliseconds": 159.45,
+    "mainProcessRssPeakBytes": 381747200,
+    "minimumChangedPixels": 10489,
+    "scope": "One hosted Windows synthetic silent export with precomputed motion atlases; not production Turbo, total RAM, physical RX7600, or comparable native export benchmark."
+  },
+  "product_core": {
+    "run": 46095949803,
+    "job": 140827188843,
+    "artifact": 15243398844,
+    "commit": "a60f25bd",
+    "testsPassed": 8,
+    "frames": 6000,
+    "seekFrames": [
+      0,
+      5999
+    ],
+    "frameBytes": 8294400,
+    "distinctFrames": true,
+    "conclusion": "success"
+  },
+  "alpha_smoke": {
+    "run": 46095846328,
+    "job": 140826885190,
+    "artifact": 15242478555,
+    "commit": "33e980d5",
+    "conclusion": "success",
+    "savedRevision": 3,
+    "scope": "DX12 hosted GUI smoke; edit/undo/redo/save; not physical RX7600 or latest source"
+  },
+  "qualification": {
+    "run": 46095949770,
+    "conclusion": "success"
+  },
+  "reference_integrity": {
+    "run": 46096223455,
+    "conclusion": "success"
+  },
+  "locks": {
+    "run": 46096070827,
+    "conclusion": "success",
+    "publishedCommit": "ec69d580"
+  },
+  "pendingAtReport": [
+    {
+      "run": 46096223608,
+      "scope": "locked final product and GUI build including ninth oracle test"
+    },
+    {
+      "run": 46096134662,
+      "scope": "original schema/resolver oracle and cached atlas rerun"
+    },
+    {
+      "run": 46096223467,
+      "scope": "final qualification"
+    }
+  ]
+}
