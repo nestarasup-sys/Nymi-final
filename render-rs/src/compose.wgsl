@@ -18,8 +18,11 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>) {
     let tw=params[2]; let th=params[3];
     var dst=unpack(params[4]);
     let tile=(id.y/32u)*((width+31u)/32u)+id.x/32u;
-    for(var i=tiles[tile];i<tiles[tile+1u];i=i+1u) {
-        let b=tiles[i]*6u;
+    var begin=0u;var end=params[5];let tiled=params[6]!=0u;
+    if tiled {begin=tiles[tile];end=tiles[tile+1u];}
+    for(var i=begin;i<end;i=i+1u) {
+        var idx=i;if tiled {idx=tiles[i];}
+        let b=idx*6u;
         let x=bitcast<i32>(sprites[b]);
         let y=bitcast<i32>(sprites[b+1u]);
         let rw=sprites[b+2u]; let rh=sprites[b+3u];

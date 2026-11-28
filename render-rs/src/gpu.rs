@@ -32,7 +32,7 @@ impl Renderer {
         let buffer=|label,size,usage|device.create_buffer(&wgpu::BufferDescriptor{
             label:Some(label),size,usage,mapped_at_creation:false
         });
-        let params=buffer("params",24,wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
+        let params=buffer("params",28,wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
         let sprites=buffer("sprites",256*6*4,wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
         let tile_count=u64::from(p.width.div_ceil(TILE))*u64::from(p.height.div_ceil(TILE));
         let tiles=buffer("tile indices",4*(1+tile_count*257),wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
@@ -52,11 +52,11 @@ impl Renderer {
         });
         Ok(Self{device,queue,pipeline,group,params,sprites,tiles,output,staging,size})
     }
-    pub fn write_frame(&self,p:&Plan,frame:&[Sprite],out:&mut impl Write)->Result<(),Box<dyn Error>> {
-        self.queue.write_buffer(&self.params,0,&words_bytes(&[p.width,p.height,p.tw,p.th,p.background,frame.len() as u32]));
+    pub fn write_frame(&self,p:&Plan,frame:&[Sprite],out:&mut impl Write,tiled:bool)->Result<(),Box<dyn Error>> {
+        self.queue.write_buffer(&self.params,0,&words_bytes(&[p.width,p.height,p.tw,p.th,p.background,frame.len() as u32,u32::from(tiled)]));
         let commands:Vec<u32>=frame.iter().flat_map(|s|s.words()).collect();
         if !commands.is_empty(){self.queue.write_buffer(&self.sprites,0,&words_bytes(&commands));}
-        self.queue.write_buffer(&self.tiles,0,&words_bytes(&tile_lists(p.width,p.height,frame)));
+        if tiled {self.queue.write_buffer(&self.tiles,0,&words_bytes(&tile_lists(p.width,p.height,frame)));}
         let mut enc=self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor{label:Some("frame")});
         {
             let mut pass=enc.begin_compute_pass(&wgpu::ComputePassDescriptor{label:Some("compose"),timestamp_writes:None});

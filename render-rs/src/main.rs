@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use nymi_render_lab::{Plan, MAX_PLAN_BYTES, write_words};
+use nymi_render_lab::{Plan, MAX_PLAN_BYTES, write_words, words_bytes};
 use std::{error::Error, fs::File, io::{self, BufReader, BufWriter, Write}};
 #[cfg(feature="gpu")] mod gpu;
 #[cfg(feature="gpu")] mod rig_gpu;
@@ -17,7 +17,7 @@ fn main() -> Result<(),Box<dyn Error>> {
             #[cfg(feature="gpu")] {
                 if args.len()!=3{return Err("unexpected args".into());}
                 let renderer=pollster::block_on(rig_gpu::Renderer::new(&plan))?;
-                for frame in 0..plan.frames.len(){renderer.write_frame(&plan,frame,&mut output)?;}
+                for frame in 0..plan.frames.len(){renderer.write_frame(&plan,frame,&mut output,args[1]!="--gpu-naive")?;}
             }
             #[cfg(not(feature="gpu"))] return Err("compile with --features gpu".into());
         } else if args[1]=="--rig-frame"{
@@ -42,12 +42,12 @@ fn main() -> Result<(),Box<dyn Error>> {
     let plan=Plan::read(BufReader::new(file))?;
     let mut output=BufWriter::new(io::stdout().lock());
     match args[1].to_str() {
-        Some("--cpu")=>{
+        Some("--cpu")|Some("--cpu-full-buffer")=>{
             let mut pixels=vec![0;(plan.width*plan.height) as usize];
-            for frame in &plan.frames {plan.cpu_frame(frame,&mut pixels);write_words(&mut output,&pixels)?;}
+            for frame in &plan.frames {plan.cpu_frame(frame,&mut pixels);if args[1]=="--cpu-full-buffer"{output.write_all(&words_bytes(&pixels))?;}else{write_words(&mut output,&pixels)?;}}
         }
         #[cfg(feature="gpu")]
-        Some("--gpu")=>{
+        Some("--gpu")|Some("--gpu-naive")=>{
             let renderer=pollster::block_on(gpu::Renderer::new(&plan))?;
             for frame in &plan.frames {renderer.write_frame(&plan,frame,&mut output)?;}
         }
