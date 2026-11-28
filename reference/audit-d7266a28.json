@@ -1,0 +1,51 @@
+{
+  "archive_entries": 1739,
+  "bytes_uncompressed": 49976778,
+  "counts": {
+    "files": 1739,
+    "logs": 8,
+    "media_or_compressed": 11,
+    "non_utf8": 11,
+    "utf8": 1728
+  },
+  "crc": "passed",
+  "files_matching_heuristic": {
+    "email_like": 3,
+    "local_profile": 9,
+    "private_key": 0,
+    "service_token": 0,
+    "url_userinfo": 3
+  },
+  "groups": {
+    "(root)": 16,
+    ".github": 7,
+    "docs": 155,
+    "electron": 208,
+    "native": 2,
+    "resources": 1,
+    "scripts": 100,
+    "src": 742,
+    "tests": 508
+  },
+  "lockfile_license_metadata": {
+    "(MIT OR CC0-1.0)": 1,
+    "(WTFPL OR MIT)": 1,
+    "0BSD": 1,
+    "Apache-2.0": 45,
+    "Apache-2.0 AND LGPL-3.0-or-later": 3,
+    "Apache-2.0 AND LGPL-3.0-or-later AND MIT": 1,
+    "BSD-2-Clause": 5,
+    "BSD-3-Clause": 10,
+    "BlueOak-1.0.0": 9,
+    "CC-BY-4.0": 1,
+    "ISC": 40,
+    "LGPL-3.0-or-later": 10,
+    "MIT": 337,
+    "MPL-2.0": 12,
+    "Python-2.0": 1,
+    "WTFPL": 1,
+    "WTFPL OR ISC": 1
+  },
+  "publication_clearance": false,
+  "sha256": "739dfced3cf9fcba0efeda1c4b081e4516b197ab2260db013d5fdf560fdcac5b"
+}

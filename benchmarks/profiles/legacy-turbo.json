@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "legacy-turbo-production",
+  "sourceRevision": "d7266a28",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "mode": "turbo",
+  "forceTurbo1080": true,
+  "encoderPreference": "cpu",
+  "requiredBenchmarkEncoder": "libopenh264",
+  "maxConcurrentRenderers": 4,
+  "nativeRenderer": false,
+  "video": {
+    "bitrate": "12M",
+    "pixelFormat": "yuv420p",
+    "colorRange": "tv",
+    "colorSpace": "bt709",
+    "profile": "high",
+    "level": "4.1",
+    "gop": 60,
+    "bFrames": 0,
+    "allowSkipFrames": false,
+    "trackTimescale": 30000
+  },
+  "audio": {
+    "sampleRate": 48000,
+    "samplesPerTimelineFrame": 1600
+  },
+  "transport": "nut-unique-frames",
+  "linkedSpeechBatchFrames": 600,
+  "referenceDurationFrames": 6000,
+  "requireActualEncoderAndParallelismInReport": true
+}

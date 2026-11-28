@@ -19,3 +19,8 @@ A documentação é criada incrementalmente. Não declarar desempenho, paridade 
 
 ## Desenvolvimento
 Branches por tarefa, PRs para mudanças estruturais, commits pequenos, testes e atualização do estado. Não publicar perfis reais, mídia privada, logs brutos, tokens ou ativos sem licença verificada. Não alterar ou migrar dados reais in-place. Utilizar fixtures sintéticas.
+
+## Baseline e fundação
+- [Perfil Turbo de produção](docs/baseline-turbo.md) — CPU/libopenh264, 1080p30, até 4 renderizadores; C++ experimental desligado.
+- [Segurança e referência](docs/reference-security.md)
+- [Gates da fase 00](docs/phase-00-gates.md)

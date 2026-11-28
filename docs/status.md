@@ -12,3 +12,6 @@
 Ler README, ADR, audit, roadmap e benchmarks; conferir HEAD/status; identificar tarefas abertas; registrar fatos, hipóteses, comandos, limites e evidências. Não marcar como feito por mera proposta. O responsável técnico decide escolhas de engenharia sem depender de aprovação rotineira, mas não publica segredos ou recursos sem direitos verificados.
 
 Atualização: 23/23 testes selecionados passaram com flag experimental de TypeScript. Harness sintético FFmpeg implementado, executado e versionado; três saídas validadas, não é teste do renderer. Ver docs/benchmarks.md. Próximo gate: ambiente Windows e protótipos GPU comparáveis.
+
+## Continuação fase 00
+Perfil de produção confirmado com usuário e código: Turbo CPU/libopenh264 1080p30, até quatro renderizadores, compositor C++ experimental desligado. Dois ZIPs idênticos; auditor reproduzível e resultados agregados versionados. 20 testes export aprovados, um arquivo bloqueado por dependência zod ausente; 5/5 contrato Turbo e 5/5 auditor. CI para auditor criada, execução remota ainda não verificada. Fase 00 continua aberta: [gates](phase-00-gates.md), [referência e segurança](reference-security.md), [baseline](baseline-turbo.md). Não publicar original nem iniciar reescrita prematuramente.

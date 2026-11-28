@@ -1,0 +1,27 @@
+{
+  "scope": "local tests, no desktop runtime or actual export",
+  "sourceRevision": "d7266a28",
+  "environment": {
+    "os": "Linux",
+    "node": "22.16.0",
+    "libopenh264Available": false
+  },
+  "runs": [
+    {
+      "suite": "legacy export node:test files",
+      "passed": 20,
+      "failed": 1,
+      "blocker": "ERR_MODULE_NOT_FOUND zod in editor-v6-export-video-composition.test.mjs"
+    },
+    {
+      "suite": "turbo contract probes",
+      "passed": 5,
+      "failed": 0
+    },
+    {
+      "suite": "reference archive synthetic audit",
+      "passed": 5,
+      "failed": 0
+    }
+  ]
+}
