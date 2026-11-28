@@ -61,8 +61,15 @@ jobs:
           $env:GACHA_EDITOR_V6_STRESS_EXPERIMENT='silent200cached'
           $env:NYMI_CACHED_ATLAS_DIAGNOSTIC='1'
           $env:GACHA_EDITOR_V6_STRESS_OUTPUT_ROOT="$env:RUNNER_TEMP/stress"
-          node scripts/editor-v6/test-stress-offscreen.cjs --export-stress --width=1920 --height=1080
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/editor-v6/test-stress-offscreen.cjs --export-stress --width=1920 --height=1080 --idle-sample-seconds=1
+          $code=$LASTEXITCODE
+          Get-ChildItem "$env:RUNNER_TEMP/stress" -Filter '*report.json' | ForEach-Object {
+            $r=Get-Content $_.FullName -Raw | ConvertFrom-Json
+            [ordered]@{scope='cached-atlas diagnostic only';state=$r.state;totalFrames=$r.totalFrames;milliseconds=$r.milliseconds;phaseMilliseconds=$r.phaseMilliseconds;attempts=@($r.attempts | ForEach-Object { [ordered]@{parallelism=$_.parallelism;encoder=$_.encoder;state=$_.state} });motionTransitionsRequired=$r.motionTransitionsRequired} | ConvertTo-Json -Depth 6
+          }
+          if ($code -ne 0) { exit $code }
+          $v=Get-Content "$env:RUNNER_TEMP/stress/stress-export-validation.json" -Raw | ConvertFrom-Json
+          $v | Select-Object frames,durationSeconds,width,height,actorCount,fps,runOrder,runs | ConvertTo-Json -Depth 8
       - uses: actions/upload-artifact@v4
         if: always()
         with:
