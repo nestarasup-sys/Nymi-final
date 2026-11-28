@@ -6,10 +6,10 @@ use std::sync::mpsc::{SyncSender,Receiver};
 pub struct EcosystemUi{
     store:Option<WorkspaceStore>,w:Workspace,head:Option<String>,status:String,script:Option<String>,scene:Option<String>,video:Option<String>,sheet:Option<String>,title:String,query:String,section:usize,
     script_draft:Option<Script>,sheet_draft:Option<Sheet>,video_draft:Option<Video>,scene_draft:Option<SceneDoc>,view_sheets:bool,config:bool,script_open:bool,kind:String,
-    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>, media_tools:Option<PathBuf>, media_frame:u32, media_result:Option<Receiver<(PathBuf,String,Result<(u32,Vec<u8>),String>)>>, media_texture:Option<egui::TextureHandle>,
+    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>, media_tools:Option<PathBuf>, media_frame:u32, media_result:Option<Receiver<(PathBuf,String,Result<(u32,Vec<u8>),String>)>>, media_texture:Option<egui::TextureHandle>,backup_result:Option<Receiver<Result<String,String>>>,
 }
 impl EcosystemUi{
-    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,config:false,script_open:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None}}
+    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,config:false,script_open:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None,backup_result:None}}
     pub fn ensure(&mut self,root:&std::path::Path,l:&Library){
         if self.store.as_ref().is_some_and(|s|s.assets.root==root){return;}
         let result=(||->project::Result<_>{let s=WorkspaceStore::open(root.to_owned())?;let(w,h,n)=s.load(l)?;Ok((s,w,h,n))})();
@@ -212,7 +212,26 @@ impl EcosystemUi{
         if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false,hair:None,ffmpeg:None,av_override:project::audiovisual::studio_plan(&s.captions,1).ok()}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
         if self.shown!=self.serial{ctx.request_repaint_after(std::time::Duration::from_millis(16));}
     }
-    fn logs(&mut self,ctx:&egui::Context,l:&Library){egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Logs Dev • diagnóstico local");ui.label(format!("Revisão {} • {} roteiros • {} cenas • {} vídeos",self.w.revision,self.w.scripts.len(),self.w.scenes.len(),self.w.videos.len()));if ui.button("Verificar integridade").clicked(){if let Some(s)=&self.store{self.status=match self.w.validate(&s.assets,l){Ok(())=>"Manifesto e referências válidos".into(),Err(e)=>e.to_string()};}}ui.label("Backup/restauração e relatório completo ainda pendentes.");});}
+    fn logs(&mut self,ctx:&egui::Context,l:&Library){
+        if let Some(r)=self.backup_result.as_ref().and_then(|r|r.try_recv().ok()){self.backup_result=None;self.status=match r{Ok(s)=>s,Err(e)=>e};}
+        if self.backup_result.is_some(){ctx.request_repaint_after(std::time::Duration::from_millis(100));}
+        egui::CentralPanel::default().show(ctx,|ui|{
+            ui.heading("Logs Dev");ui.label(format!("Revisão {} • {} roteiros • {} cenas • {} vídeos",self.w.revision,self.w.scripts.len(),self.w.scenes.len(),self.w.videos.len()));
+            if ui.button("Verificar integridade").clicked(){if let Some(s)=&self.store{self.status=match self.w.validate(&s.assets,l){Ok(())=>"Manifesto e referências válidos".into(),Err(e)=>e.to_string()};}}
+            ui.separator();ui.heading("Backup local");
+            ui.label("Cópia verificada da biblioteca atual. Não inclui projetos externos à raiz. Restauração sempre em pasta nova.");
+            ui.add_enabled_ui(self.backup_result.is_none(),|ui|{
+                if ui.button("Criar backup").clicked()&&self.flush(l){if let Some(s)=&self.store{if let Some(parent)=rfd::FileDialog::new().set_title("Pasta de destino do backup").pick_folder(){let root=s.assets.root.clone();let dest=unique_folder(&parent,"Nymi-Backup");self.backup_job(move||project::backup::create(&root,&dest));}}}
+                if ui.button("Verificar backup").clicked(){if let Some(p)=rfd::FileDialog::new().pick_folder(){self.backup_job(move||project::backup::verify(&p));}}
+                if ui.button("Restaurar em nova pasta").clicked(){if let Some(p)=rfd::FileDialog::new().set_title("Selecione backup").pick_folder(){if let Some(parent)=rfd::FileDialog::new().set_title("Destino novo").pick_folder(){let dest=unique_folder(&parent,"Nymi-Restaurado");self.backup_job(move||project::backup::restore(&p,&dest));}}}
+            });
+            if self.backup_result.is_some(){ui.spinner();ui.label("Verificação SHA-256 em andamento");}
+        });
+    }
+    fn backup_job(&mut self,job:impl FnOnce()->project::Result<project::backup::Manifest>+Send+'static){
+        let(tx,rx)=std::sync::mpsc::channel();self.backup_result=Some(rx);self.status="Operação de backup em andamento".into();
+        std::thread::spawn(move||{let r=job().map(|m|format!("Verificado: {} arquivos • {} bytes",m.files.len(),m.bytes)).map_err(|e|e.to_string());let _=tx.send(r);});
+    }
     pub fn production(&mut self,l:&Library,target:&project::Store)->project::Result<project::Document>{
         if !self.flush(l){return Err(project::bad("Salvamento do workspace falhou"));}
         let script=self.script.as_ref().ok_or_else(||project::bad("Selecione um roteiro"))?;let scene=self.scene.as_ref().ok_or_else(||project::bad("Selecione um Studio"))?;
@@ -226,3 +245,5 @@ fn print_scene(w:&Workspace,id:&str,s:&project::Store,p:&std::path::Path)->proje
     let d=scene.document(w,1)?;let mut r=project::scene::Scene::load(&d,s)?;let mut pixels=vec![0;1920*1080];r.render(&d,0,&mut pixels)?;let p=project::audiovisual::studio_plan(&scene.captions,1)?;project::audiovisual::Overlay::new().draw(&p,0,&mut pixels)?;
     project::write_rgba_png(p,1920,1080,&pixels)
 }
+
+fn unique_folder(parent:&std::path::Path,prefix:&str)->PathBuf{let mut i=1;loop{let p=parent.join(format!("{prefix}-{i:03}"));if !p.exists(){return p;}i+=1;}}
