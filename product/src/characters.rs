@@ -23,7 +23,7 @@ pub struct MotionKey{pub frame:u32,pub transform:Transform}
 pub struct Motion{pub frames:u32,pub channels:BTreeMap<String,Vec<MotionKey>>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Character{pub id:String,pub name:String,pub gender:String,pub model:String,pub pose:Option<u8>,pub revision:u64,
- pub equipped:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,pub archived:bool}
+ pub equipped:BTreeMap<String,String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,pub archived:bool}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Library{pub version:u32,pub revision:u64,pub models:BTreeMap<String,Model>,pub slots:BTreeMap<u8,String>,
 pub components:BTreeMap<String,Component>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
@@ -44,7 +44,7 @@ impl Library{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
         if self.characters.contains_key(&id){return Err(bad("ID collision"));}
-        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false});self.selected=Some(id.clone());Ok(id)
+        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false});self.selected=Some(id.clone());Ok(id)
     }
     pub fn edit(&mut self,id:&str,expected:u64,f:impl FnOnce(&mut Character))->Result<bool>{
         let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
@@ -66,7 +66,7 @@ impl Library{
         for (v,(a,b)) in c.proportions.iter().zip([(50,150),(60,150),(60,140),(60,140),(60,140),(60,140)]){if *v<a||*v>b{return Err(bad("proportions"));}}
         let pose=c.pose.map(|p|m.poses.get(&p).ok_or_else(||bad("pose missing"))).transpose()?;
         let ids=m.bones.iter().map(|b|b.id.as_str()).collect::<BTreeSet<_>>();
-        if c.overrides.keys().any(|k|!ids.contains(k.as_str())){return Err(bad("unknown override"));}
+        if c.image_overrides.iter().any(|(id,h)|!ids.contains(id.as_str())||!valid_hash(h))||c.overrides.keys().any(|k|!ids.contains(k.as_str())){return Err(bad("unknown override"));}
         if let Some(motion)=&c.motion{
             if motion.frames==0||motion.frames>MAX_FRAMES{return Err(bad("motion duration"));}
             for (id,keys) in &motion.channels{if !ids.contains(id.as_str())||keys.is_empty()||keys.len()>10000||keys[0].frame!=0||keys.last().unwrap().frame>=motion.frames||keys.windows(2).any(|k|k[0].frame>=k[1].frame){return Err(bad("motion channel"));}
@@ -85,7 +85,7 @@ impl Library{
             // Root width/height and scale; head-local dimensions are independent.
             if b.parent.is_none(){t.sx*=f64::from(c.proportions[0])*f64::from(c.proportions[4])/10000.;t.sy*=f64::from(c.proportions[0])*f64::from(c.proportions[5])/10000.;}
             if b.name.to_lowercase().contains("head")||b.name.to_lowercase().contains("cabeça"){t.sx*=f64::from(c.proportions[1])*f64::from(c.proportions[2])/10000.;t.sy*=f64::from(c.proportions[1])*f64::from(c.proportions[3])/10000.;}
-            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,b.image.clone(),t,b.hidden||o.is_some_and(|o|o.hidden),o.map_or(255,|o|o.opacity));
+            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,c.image_overrides.get(&b.id).unwrap_or(&b.image).clone(),t,b.hidden||o.is_some_and(|o|o.hidden),o.map_or(255,|o|o.opacity));
         }
         for (category,h) in &c.equipped{
             let a=self.components.get(h).ok_or_else(||bad("component missing"))?;
@@ -101,13 +101,13 @@ impl Library{
             if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
             if let Some(src)=&m.source{store.asset(src)?;}
             for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
-            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
+            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
             self.resolve(&c,0)?;
             for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}c.pose=Some(*slot);self.resolve(&c,0)?;}
         }
         for (slot,h) in &self.slots{if !self.models.get(h).is_some_and(|m|m.slot==*slot){return Err(bad("slot index"));}}
         for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
-        for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
+        for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;for h in c.image_overrides.values(){store.asset(h)?;}if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
         if self.selected.as_ref().is_some_and(|id|!self.characters.get(id).is_some_and(|c|!c.archived)){return Err(bad("selection"));}
         Ok(())
     }
@@ -188,4 +188,19 @@ pub fn recolor(store:&Store,asset:&str,from:[u8;3],to:[u8;3])->Result<String>{
     let r=decode(&store.asset(asset)?)?;let mut bytes=Vec::with_capacity(r.rgba.len()*4);
     for &p in r.rgba.iter(){let mut p=p.to_le_bytes();if p[..3]==from{p[..3].copy_from_slice(&to);}bytes.extend_from_slice(&p);}
     let im=image::RgbaImage::from_raw(r.w,r.h,bytes).ok_or_else(||bad("recolor size"))?;let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;store.put(&b.into_inner())
+}
+
+/// Identity contract for Studio/Editor and future Roteiros cast. A snapshot never edits the source.
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct CharacterLink{pub character_id:String,pub character_revision:u64,pub model_revision:String}
+pub fn scene_snapshot(l:&Library,id:&str,source:&Store,target:&Store,frame:u32)->Result<Document>{
+    let c=l.characters.get(id).ok_or_else(||bad("character missing"))?;
+    if c.archived{return Err(bad("archived character"));}
+    let mut d=l.resolve(c,frame)?;
+    for p in &d.parts{target.put(&source.asset(&p.asset)?)?;}
+    let link=CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()};
+    // Store separate immutable link; no claim of live synchronization.
+    target.publish(&target.root,"character-source.json",&serde_json::to_vec_pretty(&link)?)?;
+    d.duration=300;d.revision=0;d.background=0xfff4eef8;for p in &mut d.parts{p.end=300;}
+    d.validate()?;Ok(d)
 }

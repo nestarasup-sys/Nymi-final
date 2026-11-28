@@ -26,18 +26,18 @@ pub struct CharacterUi{
     store:Option<LibraryStore>,library:Library,head:Option<String>,status:String,query:String,name:String,gender:String,tab:usize,fab:usize,
     model_slot:u8,bone:usize,pose_slot:u8,component_category:String,component_name:String,component_x:f64,component_y:f64,component_w:f64,component_h:f64,
     serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
-    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8,
+    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, palette:[u8;3],
 }
 impl CharacterUi{
     pub fn new(smoke_root:Option<PathBuf>)->Self{
         let(tx,rx)=renderer();let smoke=smoke_root.is_some();
-        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:0,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0};
+        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:0,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,palette:[180,80,150]};
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
     fn open(&mut self,root:PathBuf){
         let result=(||->project::Result<_>{let s=LibraryStore::open(root)?;let(l,h,skipped)=s.load()?;Ok((s,l,h,skipped))})();
-        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
+        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
     }
     fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
     fn commit(&mut self,f:impl FnOnce(&mut Library,&project::Store)->project::Result<()>){
@@ -65,6 +65,11 @@ impl CharacterUi{
             }else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}
         }
         if self.shown!=self.serial{ctx.request_repaint_after(Duration::from_millis(16));}
+    }
+    pub fn snapshot(&self,target:&project::Store)->project::Result<project::Document>{
+        let c=self.selected().ok_or_else(||project::bad("Selecione um personagem no Customizar"))?;
+        let s=self.store.as_ref().ok_or_else(||project::bad("Biblioteca não aberta"))?;
+        scene_snapshot(&self.library,&c.id,&s.assets,target,self.frame)
     }
     pub fn show(&mut self,ctx:&egui::Context,area:usize){
         if self.motion_play&&self.shown==self.serial{let f=(self.motion_start.elapsed().as_secs_f64()*30.)as u32;if f!=self.frame{self.frame=f;self.refresh();}ctx.request_repaint_after(Duration::from_millis(33));}
@@ -134,7 +139,13 @@ impl CharacterUi{
         let mut changed=ui.add(egui::DragValue::new(&mut t.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut t.y).prefix("Y ")).changed();changed|=ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação ")).changed();
         if changed{o.transform=Some(t);}changed|=ui.checkbox(&mut o.hidden,"Ocultar").changed();changed|=ui.add(egui::Slider::new(&mut o.opacity,0..=255).text("Opacidade")).changed();
         if changed{let id=b.id.clone();self.edit(c,|c|{c.overrides.insert(id,o);});}
-        if ui.button("Restaurar parte").clicked(){self.edit(c,|c|{c.overrides.remove(&b.id);});}
+        if ui.button("Restaurar parte").clicked(){self.edit(c,|c|{c.overrides.remove(&b.id);c.image_overrides.remove(&b.id);});}
+        ui.label("Paleta experimental • substitui cinza base #A8A8A8");
+        ui.color_edit_button_srgb(&mut self.palette);
+        if ui.button("Aplicar cor à parte").clicked(){
+            let color=self.palette;let id=b.id.clone();let source=b.image.clone();
+            self.commit(|l,s|{let h=recolor(s,&source,[168,168,168],color)?;if !l.edit(&c.id,c.revision,|c|{c.image_overrides.insert(id,h);})?{return Err(project::bad("revisão obsoleta"));}Ok(())});
+        }
     }
     fn fabricator(&mut self,ctx:&egui::Context){
         egui::TopBottomPanel::top("fabricator-tabs").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}});});
@@ -148,19 +159,19 @@ impl CharacterUi{
         egui::CentralPanel::default().show(ctx,|ui|{
             ui.heading(FAB[self.fab]);
             let Some(h)=self.library.slots.get(&self.model_slot).cloned()else{ui.label("Selecione um slot com modelo.");return};
-            let mut m=self.library.models[&h].clone();self.bone=self.bone.min(m.bones.len().saturating_sub(1));let Some(b)=m.bones.get(self.bone).cloned()else{return};
+            let mut m=self.draft.as_ref().filter(|(key,_)|key==&h).map(|(_,m)|m.clone()).unwrap_or_else(||self.library.models[&h].clone());self.bone=self.bone.min(m.bones.len().saturating_sub(1));let Some(b)=m.bones.get(self.bone).cloned()else{return};
             egui::ComboBox::from_id_salt("fabricator-bone").selected_text(&b.name).show_ui(ui,|ui|for(i,b)in m.bones.iter().enumerate(){ui.selectable_value(&mut self.bone,i,&b.name);});
-            let b=m.bones[self.bone].clone();let mut t=b.transform.clone();
+            let b=m.bones[self.bone].clone();let mut t=if self.fab==1{m.poses.get(&self.pose_slot).and_then(|p|p.transforms.get(&b.id)).cloned().unwrap_or_else(||b.transform.clone())}else{b.transform.clone()};
             match self.fab{
-                0|11=>{ui.text_edit_singleline(&mut m.name);ui.add(egui::DragValue::new(&mut t.x).prefix("X "));ui.add(egui::DragValue::new(&mut t.y).prefix("Y "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação "));m.bones[self.bone].transform=t;if ui.button("Publicar revisão").clicked(){self.commit(|l,_|{l.publish_model(m)?;Ok(())});}}
+                0|11=>{ui.text_edit_singleline(&mut m.name);ui.add(egui::DragValue::new(&mut t.x).prefix("X "));ui.add(egui::DragValue::new(&mut t.y).prefix("Y "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação "));m.bones[self.bone].transform=t;if ui.button("Publicar revisão").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
                 1=>{ui.add(egui::DragValue::new(&mut self.pose_slot).range(1..=12).prefix("Pose "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação da parte "));
-                    if ui.button("Publicar pose").clicked(){let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default()});p.transforms.insert(b.id,t);self.commit(|l,_|{l.publish_model(m)?;Ok(())});}}
+                    let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default()});p.transforms.insert(b.id,t);if ui.button("Publicar pose").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
                 2|3|4|7|8=>{ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
                     egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
                     ui.add(egui::DragValue::new(&mut self.component_x).prefix("X "));ui.add(egui::DragValue::new(&mut self.component_y).prefix("Y "));ui.add(egui::DragValue::new(&mut self.component_w).range(1.0..=4096.0).prefix("Largura "));ui.add(egui::DragValue::new(&mut self.component_h).range(1.0..=4096.0).prefix("Altura "));
                     if ui.button("Importar e publicar componente").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){
                         let(name,category,x,y,w,hh)=(self.component_name.clone(),self.component_category.clone(),self.component_x,self.component_y,self.component_w,self.component_h);
-                        self.commit(|l,s|{let bytes=project::read_bounded(&path,project::MAX_ASSET)?;project::decode(&bytes)?;let image=s.put(&bytes)?;l.publish_component(Component{name,category,model:h,bone:b.id,image,rect:[-w/2.,-hh/2.,w,hh],layer:10,transform:Transform{x,y,..Default::default()}})?;Ok(())});
+                        self.commit(|l,s|{let bytes=project::read_bounded(&path,project::MAX_ASSET)?;project::decode(&bytes)?;let image=s.put(&bytes)?;l.publish_component(Component{name,category,model:h.clone(),bone:b.id,image,rect:[-w/2.,-hh/2.,w,hh],layer:10,transform:Transform{x,y,..Default::default()}})?;Ok(())});
                     }}
                 }
                 5|6|9|10=>{ui.label("Animação local experimental, sem deformação de malha ou presets faciais completos.");

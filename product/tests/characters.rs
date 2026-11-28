@@ -47,3 +47,12 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     assert!(l.edit(&a,0,|c|{c.equipped.insert("roupa".into(),"missing".into());}).is_err());assert_eq!(l.characters[&a].revision,0);
     fs::write(s.assets.root.join("assets").join(asset),b"broken").unwrap();assert!(s.save(&mut l,None).is_err());
 }
+
+#[test]fn scene_snapshot_and_palette_are_independent(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.join("library")).unwrap();let target=Store::new(t.0.join("scene")).unwrap();let mut l=Library::default();
+    let m=demo_model(&s.assets).unwrap();let source=m.bones[0].image.clone();let h=l.publish_model(m).unwrap();let a=l.create("A".into(),h.clone(),"female".into()).unwrap();
+    let color=recolor(&s.assets,&source,[168,168,168],[10,20,30]).unwrap();
+    l.edit(&a,0,|c|{c.image_overrides.insert("body".into(),color.clone());}).unwrap();
+    let d=scene_snapshot(&l,&a,&s.assets,&target,0).unwrap();target.save(&d).unwrap();assert_eq!(d.duration,300);assert_eq!(d.parts[0].asset,color);assert_eq!(l.models[&h].bones[0].image,source);
+    let link:CharacterLink=serde_json::from_slice(&fs::read(target.root.join("character-source.json")).unwrap()).unwrap();assert_eq!(link.character_id,a);assert_eq!(link.character_revision,1);
+}

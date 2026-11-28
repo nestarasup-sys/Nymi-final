@@ -58,6 +58,12 @@ impl App{
         let result=(||->project::Result<()>{let mut i=1;let root=loop{let p=parent.join(format!("Nymi-Projeto-{i:03}"));match std::fs::create_dir(&p){Ok(())=>break p,Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>i+=1,Err(e)=>return Err(e.into())}};
             let s=Store::new(root)?;let d=if let Some(p)=legacy{project::legacy::import(&p,&s)?}else{project::demo(&s)?};s.save(&d)?;self.install(s,d)?;self.status="Novo projeto salvo".into();Ok(())})();if let Err(e)=result{self.status=e.to_string();}
     }
+    fn character_scene(&mut self){
+        if !self.may_leave(){return;}
+        let Some(parent)=rfd::FileDialog::new().set_title("Pasta para cena de teste").pick_folder()else{return};
+        let result=(||->project::Result<()>{let mut i=1;let root=loop{let p=parent.join(format!("Nymi-Scene-{i:03}"));match std::fs::create_dir(&p){Ok(())=>break p,Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>i+=1,Err(e)=>return Err(e.into())}};
+            let s=Store::new(root)?;let d=self.characters.snapshot(&s)?;s.save(&d)?;self.install(s,d)?;self.status="Snapshot do personagem • origem preservada".into();Ok(())})();if let Err(e)=result{self.status=e.to_string();}
+    }
     fn save(&mut self){
         if let(Some(s),Some(e))=(&self.store,&mut self.editor){
             let mut candidate=e.doc.clone();
@@ -106,7 +112,7 @@ impl eframe::App for App{
         self.pump(ctx);
         egui::TopBottomPanel::top("header").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{
             ui.heading("NYMI");ui.label("ALPHA 01");ui.separator();
-            if ui.button("Novo exemplo").clicked(){self.create(None);}
+            if ui.button("Novo exemplo").clicked(){self.create(None);}if ui.button("Cena de personagem (teste)").clicked(){self.character_scene();}
             if ui.button("Abrir projeto").clicked(){if let Some(p)=rfd::FileDialog::new().pick_folder(){self.open(p);}}
             if ui.button("Importar V6 JSON").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.create(Some(p));}}
             if ui.add_enabled(self.editor.is_some(),egui::Button::new("Salvar")).clicked(){self.save();}
