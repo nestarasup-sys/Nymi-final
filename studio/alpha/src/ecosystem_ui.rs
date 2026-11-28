@@ -242,7 +242,7 @@ fn confirm(text:&str)->bool{rfd::MessageDialog::new().set_title("Confirmar").set
 fn write_new(path:&std::path::Path,b:&[u8])->project::Result<()>{use std::io::Write;let mut f=std::fs::OpenOptions::new().create_new(true).write(true).open(path)?;f.write_all(b)?;f.sync_all()?;Ok(())}
 fn print_scene(w:&Workspace,id:&str,s:&project::Store,p:&std::path::Path)->project::Result<()>{
     let scene=w.scenes.get(id).ok_or_else(||project::bad("scene"))?;
-    let d=scene.document(w,1)?;let mut r=project::scene::Scene::load(&d,s)?;let mut pixels=vec![0;1920*1080];r.render(&d,0,&mut pixels)?;let p=project::audiovisual::studio_plan(&scene.captions,1)?;project::audiovisual::Overlay::new().draw(&p,0,&mut pixels)?;
+    let d=scene.document(w,1)?;let mut r=project::scene::Scene::load(&d,s)?;let mut pixels=vec![0;1920*1080];r.render(&d,0,&mut pixels)?;let plan=project::audiovisual::studio_plan(&scene.captions,1)?;project::audiovisual::Overlay::new().draw(&plan,0,&mut pixels)?;
     project::write_rgba_png(p,1920,1080,&pixels)
 }
 
