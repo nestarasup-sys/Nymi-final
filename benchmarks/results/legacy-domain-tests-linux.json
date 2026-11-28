@@ -1,0 +1,27 @@
+{
+  "sourceRevision": "d7266a28",
+  "scope": "22 selected node:test files, no desktop runtime",
+  "node": "22.16.0",
+  "results": {
+    "total": 114,
+    "passed": 111,
+    "failed": 3
+  },
+  "failures": [
+    {
+      "file": "tests/editor-v6-hair-motion.test.mjs",
+      "classification": "dependency unavailable",
+      "detail": "ERR_MODULE_NOT_FOUND zod"
+    },
+    {
+      "file": "tests/shared-character-geometry.test.mjs",
+      "classification": "textual architecture assertion",
+      "detail": "expected direct characterGeometry import"
+    },
+    {
+      "file": "tests/shared-character-geometry.test.mjs",
+      "classification": "textual architecture assertion",
+      "detail": "expected faceRenderGeometry(candidate, rendered, baked.crop) pattern"
+    }
+  ]
+}

@@ -16,6 +16,16 @@
     "src/shared/editorV6SceneModel.ts": "6eb3ad97e60b67687730e201dbb1572b20529768",
     "src/shared/editorV6TimelineSceneEdits.ts": "1299767dbb3f78481ab821ccd42337e14ce02ecf",
     "src/shared/editorV6Timing.ts": "3c36bf13604df45391d95acd02325eb2d5b5a943",
-    "src/shared/editorV6SortedSearch.ts": "73c70215e5ec6617d486a2fad0c8cfe1fe168ae9"
+    "src/shared/editorV6SortedSearch.ts": "73c70215e5ec6617d486a2fad0c8cfe1fe168ae9",
+    "src/shared/bodyShape.ts": "5753c70e1995d3b6651ef822401893a148792b33",
+    "src/shared/characterStageGeometry.ts": "e53760f4fe3023c636a51ccbaef7f65c03849c22",
+    "src/shared/customizer.ts": "6cf84abea64dee162e3370615652908bf8b1f5bb",
+    "src/shared/faceExpressionDefaults.ts": "1ba60e4bcab4d896ed32e3935839c9b82479cd5b",
+    "src/shared/faceLibrarySelection.ts": "9d44ac0986b541d201c82e36d24e1a5aa0d77e6a",
+    "src/shared/faceMouthSelection.ts": "c63a896a818bc7328a72f4a37ce2d5b9ba2e2412",
+    "src/shared/facePupilGeometry.ts": "a1dc3db61e9a0ef124657c2566b2a83a4350a8bb",
+    "src/shared/hairCategories.ts": "e3445fb15a810d7771d78f48346d809279b45b95",
+    "src/shared/hairMotionPresetControls.ts": "353e497cb96da79c6bbd6f66d9211b60314f4470",
+    "src/shared/hairPersistence.ts": "fae5e6cd88b24b95e6538f019cc6a391496ce41b"
   }
 }
