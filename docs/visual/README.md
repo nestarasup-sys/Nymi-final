@@ -33,3 +33,6 @@ Customizar (incluindo roster e abas), Roteiros (fichas/configurações/edição)
 
 ## Ciclo 05
 Catálogo de Roteiros em cartões e três subáreas ancorados em fonte original. Harness de sete capturas nativas adicionado; [CI](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932). Ainda sem comparação de PNGs correspondentes, fixtures/DPI pareados ou aprovação visual. Não solicitar novas capturas do usuário como requisito para começar engenharia; usar referência publicada e harnesses.
+
+## Ciclo 06 — inspeção de runtime
+Capturas automatizadas reais de legado e Alpha 03 baixadas e inspecionadas (Customizar, Studio, Fabricador). Customizar: lista e preview pequeno no nativo vs cartões e preview alto no legado; Studio: elenco e ferramentas invertidos vs original; Fabricador: montagem e slots ausentes. Correções parciais ca71813d/67ce1616. Dimensões e fixtures diferentes; não declarar igualdade pixel a pixel. Capturas da revisão corrigida ainda a comparar. Ver [índice](reference-index.json) e [relatório](../cycle-06.md).

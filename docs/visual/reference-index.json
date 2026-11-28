@@ -104,7 +104,7 @@
       "artifact": 15243962415,
       "reference": "d7266a28",
       "scope": "12 screenshots, synthetic fixture, Fabricador/Customizer/Studio harness, two poses and reopen",
-      "status": "generated_not_compared",
+      "status": "inspected_selected_workspaces_not_equivalent",
       "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46097641877/artifacts/15243962415"
     },
     {
@@ -114,6 +114,23 @@
       "scope": "seven native workspaces; screenshot job introduced d9b2305a; Editor V6 existing smoke separate",
       "status": "ci_pending_not_compared",
       "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932"
+    },
+    {
+      "id": "NATIVE-WIN-C05-COMPARED",
+      "run": 46098974580,
+      "artifact": 15244238177,
+      "revision": "d9b2305a",
+      "scope": "seven native captures; Customizar, Studio, Fabricador individually inspected against legacy; mismatched dimensions and fixtures",
+      "status": "inspected_not_equivalent",
+      "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098974580/artifacts/15244238177"
+    },
+    {
+      "id": "NATIVE-WIN-C06",
+      "run": 46100172721,
+      "revision": "67ce1616",
+      "scope": "new Customizar and Studio layouts",
+      "status": "ci_pending_not_compared",
+      "url": "https://github.com/nestarasup-sys/Nymi-final/actions/runs/46100172721"
     }
   ]
 }

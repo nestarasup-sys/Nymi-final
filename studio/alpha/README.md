@@ -1,7 +1,7 @@
-# Nymi Alpha 03 — Windows x64 (experimental)
+# Nymi Alpha 04 — Windows x64 (experimental)
 
-[Alpha 03 aprovado](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098868736/artifacts/15245015802) (30a98afa). Smoke de editor, personagem e ecossistema aprovado. [CI do código mais recente](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932). [Relatório](../../docs/cycle-05.md).
+[Pacote intermediário aprovado ec73d562](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099883413/artifacts/15244689892). [CI última revisão visual 67ce1616](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46100172721). [Relatório](../../docs/cycle-06.md). [Exportações reais de teste](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099988404/artifacts/15244664863), revisão e7669f1a.
 
-Abrir EXE e usar biblioteca de teste nova, nunca pasta de dados real do legado. Customizar/Fabricador: criar modelo/personagem, alterar proporções, importar subset de grades/pose/roupas. Roteiros: criar projeto e fichas, elenco e falas PT/EN. Studio: criar cena, inserir snapshots de personagens, fundos/objetos. Base de vídeos: importar arquivos locais e editar metadados; prévia experimental requer ffmpeg/ffprobe locais. Editor: plano de produção gera cena estática, operações estruturais limitadas. Logs Dev: diagnóstico básico. Nem todos os controles legados existem; não usar para produção.
+Extrair ZIP, abrir EXE e usar biblioteca descartável, nunca pasta real do legado. Fluxo Customizar/Fabricador, Roteiros, Studio e Editor; Exportar permite selecionar FFmpeg local, faixa 24/30 e codificador CPU OpenH264/AMF experimental. AMF e RX7600 físicos não verificados. Preview e Print de legendas compartilhados; áudio contínuo no editor, recursos temporais e autoria completos ainda pendentes. Logs Dev oferece backup da raiz e restauração em pasta nova. Pacote intermediário não inclui os commits visuais e faciais posteriores. Sem estabilidade de formato entre alphas; não usar para produção.
 
-Sem estabilidade de formato entre alphas, exportação equivalente, GPU física ou paridade visual comprovada. Capturas automáticas são evidência para comparação posterior, não validação visual.
+Qualificação física: tools/windows/qualify-export.ps1, ver relatório. Não confundir seek 6000 frames com exportação 6000 frames.

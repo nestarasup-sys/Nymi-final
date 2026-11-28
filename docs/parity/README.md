@@ -38,3 +38,6 @@ Toda capacidade ativa identificada deve estar validada ou substituída com equiv
 
 ## Ciclo 05
 79 entradas: 63 parciais, 16 não implementadas, 0 validadas integralmente. Evidências e limites por ID em cycle05_evidence e [relatório](../cycle-05.md). Contagem histórica de famílias, não percentual de paridade.
+
+## Ciclo 06
+79 famílias, 64 parciais, 15 não implementadas, nenhuma validada integralmente. Evidência por família em cycle06_evidence; exportação curta e smoke não equivalem a paridade. Ver [relatório](../cycle-06.md).
