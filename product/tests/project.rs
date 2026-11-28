@@ -51,3 +51,17 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     s.save(&imported).unwrap();assert_eq!(fs::read(&manifest).unwrap(),raw);
     assert_eq!(fs::read(legacy.join("assets/objects").join(format!("{id}.png"))).unwrap(),bytes);
 }
+
+#[test]fn legacy_character_persists_but_object_ends(){
+    let t=Temp::new();let s=Store::new(t.0.join("new")).unwrap();let d=demo(&s).unwrap();let bytes=s.asset(&d.parts[1].asset).unwrap();
+    let image_id="22222222-2222-4222-8222-222222222222";let char_id="33333333-3333-4333-8333-333333333333";let obj_id="44444444-4444-4444-8444-444444444444";
+    let element=|id:&str,kind:&str|json!({"id":id,"kind":kind,"assetId":image_id,"text":kind,"x":0,"y":0,"width":20,"height":20,"rotation":0,"zIndex":1});
+    let track=|id:&str,kind:&str,element_id:&str|json!({"id":id,"kind":kind,"name":kind,"hidden":false,"locked":false,"muted":false,"blocks":[{"id":"block-1","elementId":element_id,"startFrame":10,"durationFrames":20}]});
+    let v=json!({"schemaVersion":1,"id":"11111111-1111-4111-8111-111111111111","title":"Temporal","backgroundColor":"#000000","backgroundAssetId":null,
+      "assets":[{"id":image_id,"category":"object","mimeType":"image/png","dataUrl":format!("data:image/png;base64,{}",base64::engine::general_purpose::STANDARD.encode(&bytes))}],
+      "elements":[element(char_id,"character"),element(obj_id,"image")],"timeline":{"fps":30,"durationFrames":100,"tracks":[track("char-track","character",char_id),track("obj-track","object",obj_id)]}});
+    let p=t.0.join("legacy.json");fs::write(&p,serde_json::to_vec(&v).unwrap()).unwrap();let d=legacy::import(&p,&s).unwrap();
+    assert_eq!(d.parts.len(),2);let mut scene=scene::Scene::load(&d,&s).unwrap();
+    for(f,count)in[(9,0),(10,2),(29,2),(30,1),(99,1)]{scene.evaluate(&d,f).unwrap();assert_eq!(scene.plan.frames[0].len(),count);}
+    assert!(!d.unsupported.is_empty());
+}
