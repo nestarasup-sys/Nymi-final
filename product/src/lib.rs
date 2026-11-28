@@ -9,6 +9,7 @@ pub mod characters;
 pub mod hair_motion;
 pub mod ecosystem;
 pub mod wardrobe_grid;
+pub mod media_probe;
 pub const FPS:u32=30;
 pub const SAMPLES_PER_FRAME:u64=1600;
 pub const MAX_FRAMES:u32=1_000_000;
@@ -163,6 +164,7 @@ impl Editor{
     fn fresh_id(&self)->Result<String>{let mut i=self.doc.revision;loop{let id=format!("block-{i}");if !self.doc.parts.iter().any(|p|p.id==id){return Ok(id);}i=i.checked_add(1).ok_or_else(||bad("ID overflow"))?;}}
     pub fn split(&mut self,id:&str,frame:u32)->Result<String>{
         let p=self.editable_leaf(id)?;if frame<=p.start||frame>=p.end{return Err(bad("split outside interior"));}
+        if p.keys.last().is_some_and(|k|k.frame>=frame){return Err(bad("split through interpolated keys requires curve-preserving group command"));}
         let new=self.fresh_id()?;let mut right=p.clone();right.id=new.clone();right.start=frame;right.keys.retain(|k|k.frame>=frame);if right.keys.first().is_none_or(|k|k.frame!=frame){right.keys.insert(0,scene::sample(&p,frame));}
         self.structural(|d|{let left=d.parts.iter_mut().find(|p|p.id==id).unwrap();left.end=frame;left.keys.retain(|k|k.frame<frame);d.parts.push(right);Ok(())})?;Ok(new)
     }

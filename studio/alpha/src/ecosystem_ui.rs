@@ -6,10 +6,10 @@ use std::sync::mpsc::{SyncSender,Receiver};
 pub struct EcosystemUi{
     store:Option<WorkspaceStore>,w:Workspace,head:Option<String>,status:String,script:Option<String>,scene:Option<String>,video:Option<String>,sheet:Option<String>,title:String,query:String,section:usize,
     script_draft:Option<Script>,sheet_draft:Option<Sheet>,video_draft:Option<Video>,scene_draft:Option<SceneDoc>,view_sheets:bool,kind:String,
-    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,
+    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>, media_tools:Option<PathBuf>, media_frame:u32, media_result:Option<Receiver<(PathBuf,String,Result<(u32,Vec<u8>),String>)>>, media_texture:Option<egui::TextureHandle>,
 }
 impl EcosystemUi{
-    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None}}
+    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None}}
     pub fn ensure(&mut self,root:&std::path::Path,l:&Library){
         if self.store.as_ref().is_some_and(|s|s.assets.root==root){return;}
         let result=(||->project::Result<_>{let s=WorkspaceStore::open(root.to_owned())?;let(w,h,n)=s.load(l)?;Ok((s,w,h,n))})();
@@ -96,9 +96,16 @@ impl EcosystemUi{
         });
     }
     fn videos(&mut self,ctx:&egui::Context,l:&Library){
+        if let Some(result)=self.media_result.as_ref().and_then(|r|r.try_recv().ok()){self.media_result=None;let(root,id,result)=result;
+            if self.store.as_ref().is_some_and(|s|s.assets.root==root)&&self.video.as_ref()==Some(&id){
+                match result{Ok((duration,bytes))=>{if let Some(v)=self.video_draft.as_mut(){v.duration_frames=Some(duration);}let im=egui::ColorImage::from_rgba_unmultiplied([640,360],&bytes);self.media_texture=Some(ctx.load_texture("video-preview",im,egui::TextureOptions::LINEAR));self.status="Duração medida e quadro decodificado • salvar metadados".into();},Err(e)=>self.status=e}
+            }
+        }
+        if self.media_result.is_some(){ctx.request_repaint_after(std::time::Duration::from_millis(100));}
+
         egui::TopBottomPanel::top("video-top").show(ctx,|ui|{ui.horizontal(|ui|{
-            ui.heading("Base de vídeos");ui.text_edit_singleline(&mut self.query);
-            if ui.button("Importar vídeo").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("Vídeo",&["mp4","webm","mov","m4v"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=w.import_video(s,&p)?;Ok(())}){self.video=Some(id.clone());self.video_draft=self.w.videos.get(&id).cloned();}}}
+            ui.heading("Base de vídeos");ui.text_edit_singleline(&mut self.query);if ui.button("Selecionar ffprobe.exe").clicked(){self.media_tools=rfd::FileDialog::new().add_filter("Executável",&["exe"]).pick_file();}
+            if ui.button("Importar vídeo").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("Vídeo",&["mp4","webm","mov","m4v"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=w.import_video(s,&p)?;Ok(())}){self.video=Some(id.clone());self.video_draft=self.w.videos.get(&id).cloned();self.media_texture=None;self.media_frame=0;}}}
         });});
         egui::SidePanel::left("video-list").exact_width(300.).show(ctx,|ui|{ui.heading("Categorias");ui.text_edit_singleline(&mut self.title);
             if ui.button("+ Categoria").clicked()&&self.flush(l){let name=self.title.clone();self.commit(l,|w,_|{let id=w.id("category")?;w.categories.insert(id.clone(),Category{id,name,color:"#8661ca".into()});Ok(())});}
@@ -107,15 +114,19 @@ impl EcosystemUi{
             for (id,name) in rows{if ui.selectable_label(self.video.as_ref()==Some(&id),name).clicked()&&self.flush(l){self.video=Some(id.clone());self.video_draft=self.w.videos.get(&id).cloned();}}
         });
         egui::CentralPanel::default().show(ctx,|ui|{
-            let mut delete=None;
+            let mut delete=None;let mut decode=None;
             if let Some(v)=self.video_draft.as_mut(){ui.heading("Detalhes");ui.text_edit_singleline(&mut v.name);ui.label(format!("{} bytes • {}",v.size,v.file_name));
-                ui.label("Duração em quadros (informação manual, não medida)");let mut f=v.duration_frames.unwrap_or(0);if ui.add(egui::DragValue::new(&mut f).range(0..=project::MAX_FRAMES)).changed(){v.duration_frames=if f==0{None}else{Some(f)};}
+                ui.label("Duração em quadros (medida ou preenchida manualmente)");let mut f=v.duration_frames.unwrap_or(0);if ui.add(egui::DragValue::new(&mut f).range(0..=project::MAX_FRAMES)).changed(){v.duration_frames=if f==0{None}else{Some(f)};}
                 let mut n=v.video_number.unwrap_or(0);if ui.add(egui::DragValue::new(&mut n).range(0..=500).prefix("Número ")).changed(){v.video_number=if n==0{None}else{Some(n)};}
                 egui::ComboBox::from_id_salt("category").selected_text(v.category_id.as_ref().and_then(|id|self.w.categories.get(id)).map_or("Sem categoria",|c|c.name.as_str())).show_ui(ui,|ui|{ui.selectable_value(&mut v.category_id,None,"Sem categoria");for c in self.w.categories.values(){ui.selectable_value(&mut v.category_id,Some(c.id.clone()),&c.name);}});
                 egui::ComboBox::from_id_salt("timeline").selected_text(&v.timeline).show_ui(ui,|ui|for x in ["unspecified","past","present","future"]{ui.selectable_value(&mut v.timeline,x.into(),x);});
                 ui.label("Descrição");ui.text_edit_multiline(&mut v.description);ui.label("Contexto adicional");ui.text_edit_multiline(&mut v.additional_context);
+                ui.add(egui::DragValue::new(&mut self.media_frame).range(0..=v.duration_frames.unwrap_or(1).saturating_sub(1)).prefix("Quadro "));if ui.add_enabled(self.media_result.is_none()&&self.media_tools.is_some(),egui::Button::new("Medir e visualizar quadro")).clicked(){decode=Some((v.id.clone(),v.file_name.clone()));}
+                if let Some(t)=&self.media_texture{ui.add(egui::Image::new((t.id(),egui::vec2(480.,270.))));}
                 if ui.button("Remover do catálogo").clicked()&&confirm("Remover referência do catálogo? Arquivo mantido para recuperação."){delete=Some(v.id.clone());}
             }else{ui.label("Selecione um vídeo.");}
+            if let Some((id,file))=decode{if let(Some(s),Some(probe))=(&self.store,&self.media_tools){let root=s.assets.root.clone();let path=root.join("videos").join(file);let probe=probe.clone();let ffmpeg=probe.with_file_name("ffmpeg.exe");let frame=self.media_frame;let(tx,rx)=std::sync::mpsc::channel();self.media_result=Some(rx);
+                std::thread::spawn(move||{let result=(||->project::Result<_>{let duration=project::media_probe::duration_frames(&probe,&path)?;let bytes=project::media_probe::preview(&ffmpeg,&path,frame.min(duration-1))?;Ok((duration,bytes))})().map_err(|e|e.to_string());let _=tx.send((root,id,result));});self.status="Decodificando quadro…".into();}}
             if let Some(id)=delete{if self.flush(l)&&self.commit(l,|w,_|w.remove_video(&id)){self.video=None;self.video_draft=None;}}
         });
     }
