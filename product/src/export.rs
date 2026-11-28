@@ -57,6 +57,7 @@ fn audio_stream(probe:&Path,p:&Path)->Result<bool>{
 }
 fn encode_args(exe:&Path,s:&Store,p:&Plan,o:&Options,count:u32,samples:u64,tmp:&Path,cancel:&AtomicBool)->Result<Vec<OsString>>{
     let mut a=args(&["-v","error","-nostdin","-n","-filter_threads","2","-filter_complex_threads","2","-f","rawvideo","-pixel_format","rgba","-video_size","1920x1080","-framerate"]);a.push(o.fps.to_string().into());a.extend(args(&["-i","pipe:0"]));
+    if p.clips.iter().filter(|c|c.audio&&c.start<o.end&&c.end>o.first).count()>24{return Err(bad("audio input budget; split the export range"));}
     let probe=exe.with_file_name("ffprobe.exe");let mut filters=vec![];let mut labels=vec![];let mut input=1;
     for c in &p.clips{cancelled(cancel)?;let lo=c.start.max(o.first);let hi=c.end.min(o.end);if !c.audio||lo>=hi{continue;}
         let path=av::media_path(s,c)?;if !audio_stream(&probe,&path)?{continue;}
@@ -124,6 +125,6 @@ pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBoo
     }
     drop(decoder);encoder.finish(cancel)?;drop(encoder);cancelled(cancel)?;
     check_output(&exe.with_file_name("ffprobe.exe"),&tmp,count,o.fps,samples)?;cancelled(cancel)?;
-    let(size,sha)=av::digest_file(&tmp)?;File::open(&tmp)?.sync_all()?;fs::hard_link(&tmp,dest)?;
+    let(size,sha)=av::digest_file(&tmp)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;fs::hard_link(&tmp,dest)?;
     Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT})
 }

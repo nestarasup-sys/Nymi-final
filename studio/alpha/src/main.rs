@@ -117,6 +117,8 @@ impl App{
 }
 impl eframe::App for App{
     fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame){
+        let prev=self.export_ui.ffmpeg.clone();self.export_ui.show(ctx,self.editor.as_ref().map(|e|&e.doc),self.store.as_ref());if prev!=self.export_ui.ffmpeg{self.refresh();}
+        if self.export_ui.running()&&ctx.input(|i|i.viewport().close_requested()){self.export_ui.cancel();ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
         self.capture(ctx);if self.ecosystem_smoke&&self.capture_stage>=7{ctx.send_viewport_cmd(egui::ViewportCommand::Close);self.ecosystem_smoke=false;return;}
         if let Some(target)=character_ui::nav(ctx,self.area){if target!=self.area&&!(self.area==7&&self.characters.draft_pending()){if self.area==2&&self.editor.as_ref().is_some_and(|e|e.dirty){self.save();}let ok=self.characters.context().is_none_or(|(_,l)|self.ecosystem.flush(l));if ok&&!self.editor.as_ref().is_some_and(|e|e.dirty){self.playing=false;self.area=target;}}}
         if self.area==7&&ctx.input(|i|i.viewport().close_requested())&&self.characters.draft_pending(){ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
@@ -142,8 +144,7 @@ impl eframe::App for App{
         }
         if self.playing{let elapsed=self.last_tick.elapsed().as_secs_f64();let advance=(elapsed*30.)as u32;if advance>0{self.last_tick+=Duration::from_secs_f64(advance as f64/30.);self.seek(self.frame.saturating_add(advance));}ctx.request_repaint_after(Duration::from_millis(10));}
         self.pump(ctx);
-        let prev=self.export_ui.ffmpeg.clone();self.export_ui.show(ctx,self.editor.as_ref().map(|e|&e.doc),self.store.as_ref());if prev!=self.export_ui.ffmpeg{self.refresh();}
-        if self.export_ui.running()&&ctx.input(|i|i.viewport().close_requested()){self.export_ui.cancel();ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
+
         egui::TopBottomPanel::top("header").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{
             ui.heading("NYMI");ui.label("ALPHA 04");ui.separator();
             if ui.button("Novo exemplo").clicked(){self.create(None);}if ui.button("Exportar Full HD").clicked(){self.export_ui.open=true;}if ui.button("Roteiro → cena (teste)").clicked(){self.production();}if ui.button("Cena de personagem (teste)").clicked(){self.character_scene();}

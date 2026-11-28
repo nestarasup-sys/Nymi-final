@@ -1,0 +1,62 @@
+name: Cycle 06 Full HD export qualification
+on:
+  push:
+    paths: ['product/src/export.rs','product/src/audiovisual.rs','product/src/bin/project-cli.rs','.github/workflows/cycle06-export.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Acquire pinned LGPL FFmpeg
+        shell: pwsh
+        run: |
+          $m=Get-Content reference/source/resources/video-tools.manifest.json -Raw | ConvertFrom-Json
+          $archive=Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest -Uri $m.url -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.sha256) { throw 'FFmpeg hash mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/ffmpeg"
+          $bin=(Get-ChildItem "$env:RUNNER_TEMP/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1).Directory.FullName
+          "NYMI_FFMPEG_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Build locked product
+        shell: pwsh
+        run: |
+          cargo build --locked --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc --bin project-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Export Full HD video, audio and bilingual caption fixture
+        shell: pwsh
+        run: |
+          $ff="$env:NYMI_FFMPEG_BIN/ffmpeg.exe"
+          & $ff -v error -f lavfi -i 'testsrc2=size=640x360:rate=30:duration=2' -f lavfi -i 'sine=frequency=440:sample_rate=48000:duration=2' -c:v libopenh264 -pix_fmt yuv420p -c:a aac -ac 2 -y sample.mp4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli='product/target/x86_64-pc-windows-msvc/release/project-cli.exe'
+          & $cli av-demo av-project sample.mp4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli export av-project $ff out30.mp4 0 60 30 cpu cpu | Set-Content report30.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli export av-project $ff out24.mp4 0 60 24 cpu cpu | Set-Content report24.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli export av-project $ff range.mp4 15 45 30 cpu cpu | Set-Content report-range.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli export-cancel-test av-project $ff cancelled.mp4
+          if ($LASTEXITCODE -ne 0 -or (Test-Path cancelled.mp4)) { throw 'cancel failed' }
+          if (@(Get-ChildItem -Directory -Filter '.nymi-export-*').Count -ne 0) { throw 'staging leaked' }
+          python tools/verify_cycle06_export.py $cli $ff av-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: full-hd-export-evidence
+          path: |
+            report*.json
+            out30.mp4
+            out24.mp4
+            range.mp4
+            av-validation.json
