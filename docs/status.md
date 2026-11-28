@@ -10,3 +10,5 @@
  
 ## Regra de continuidade
 Ler README, ADR, audit, roadmap e benchmarks; conferir HEAD/status; identificar tarefas abertas; registrar fatos, hipóteses, comandos, limites e evidências. Não marcar como feito por mera proposta. O responsável técnico decide escolhas de engenharia sem depender de aprovação rotineira, mas não publica segredos ou recursos sem direitos verificados.
+
+Atualização: 23/23 testes selecionados passaram com flag experimental de TypeScript. Harness sintético FFmpeg implementado, executado e versionado; três saídas validadas, não é teste do renderer. Ver docs/benchmarks.md. Próximo gate: ambiente Windows e protótipos GPU comparáveis.

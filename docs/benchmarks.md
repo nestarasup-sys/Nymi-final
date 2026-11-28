@@ -18,3 +18,8 @@ Linux, Node 22.16.0 (inferior ao mínimo declarado), FFmpeg e g++ presentes; sem
 - Gate: 6000 quadros, duração, áudio/PTS, emendas, ordem, poses, dimensões, alpha e cor; goldens exatos quando mesmo caminho, tolerância aprovada e inspeção visual focalizada quando renderer diferente; SSIM isolado não prova fidelidade. PCM idêntico quando mesma cadeia; tolerâncias de áudio justificadas. Sem assets/efeitos omitidos. Stress, cancelamento e falha de processo; original intacto.
 - Meta histórica 90 s / 200 s e melhoria material sobre baseline, sem promessa. Meta de UI p95 16,7 ms em 60 Hz; orçamento de memória após baseline. Não promover diferenças dentro do ruído ou regressão visual.
 - Registrar código/commit, comandos, hardware, versões, saída e hashes, falhas e motivo de rejeição. Somente métricas sintéticas e redigidas públicas.
+
+## Atualização da sessão — execução efetiva
+Reexecutados os mesmos 8 arquivos com `node --experimental-strip-types --test` (flag necessária para Node 22.16): 23/23 testes passaram, zero falhas. O erro anterior era ERR_UNKNOWN_FILE_EXTENSION para .ts, não defeito funcional comprovado. A versão de Node ainda está abaixo da requerida; a suite completa não foi executada.
+
+Laboratório inicial: `python benchmarks/media_smoke.py` gerou três vídeos sintéticos de 2 s em 1080p30, H.264/AAC estéreo 48 kHz, 60 quadros cada, validou duração e formato e removeu os temporários. Mediana encoding+validação 1,0445 s, FFmpeg 7.1.5 Linux. [Dados](../benchmarks/results/media-smoke-linux.json). É teste de infraestrutura CPU, não benchmark do Nymi, nem comparação Rust/C++, nem previsão de export real. Nenhum projeto ou ativo do usuário foi usado.
