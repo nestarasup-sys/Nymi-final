@@ -1,0 +1,49 @@
+use nymi_project::{*,characters::*};
+use std::{fs,path::PathBuf,sync::atomic::{AtomicU64,Ordering}};
+static N:AtomicU64=AtomicU64::new(0);
+struct Temp(PathBuf);
+impl Temp{fn new()->Self{let p=std::env::temp_dir().join(format!("nymi-characters-{}-{}",std::process::id(),N.fetch_add(1,Ordering::Relaxed)));fs::create_dir(&p).unwrap();Self(p)}}
+impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
+#[test]fn independent_roster_and_recovery(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();
+    let model=l.publish_model(demo_model(&s.assets).unwrap()).unwrap();
+    let a=l.create("Ana".into(),model.clone(),"female".into()).unwrap();let b=l.create("Bia".into(),model.clone(),"female".into()).unwrap();
+    assert!(l.edit(&a,0,|c|c.proportions[1]=130).unwrap());assert_eq!(l.characters[&b].proportions,[100;6]);
+    assert!(!l.edit(&a,0,|c|c.name="old bake".into()).unwrap());
+    let head=s.save(&mut l,None).unwrap();assert_eq!(s.load().unwrap().0,l);
+    let mut other=l.clone();l.archive(&a).unwrap();let head2=s.save(&mut l,Some(&head)).unwrap();
+    assert!(s.save(&mut other,Some(&head)).is_err());assert!(l.characters[&a].archived);
+    fs::write(t.0.join("library-generations").join(head2),b"truncated").unwrap();let(recovered,_,skip)=s.load().unwrap();assert_eq!(skip,1);assert!(!recovered.characters[&a].archived);
+}
+#[test]fn model_revisions_and_equipment_isolated(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();
+    let mut m=demo_model(&s.assets).unwrap();let original=l.publish_model(m.clone()).unwrap();
+    let a=l.create("A".into(),original.clone(),"female".into()).unwrap();let b=l.create("B".into(),original.clone(),"male".into()).unwrap();
+    let component=l.publish_component(Component{name:"Franja".into(),category:"frontHair".into(),model:original.clone(),bone:"head".into(),image:solid(&s.assets,[120,55,90,255]).unwrap(),rect:[-140.,-120.,280.,60.],layer:10,transform:Transform::default()}).unwrap();
+    l.edit(&a,0,|c|{c.equipped.insert("frontHair".into(),component);c.pose=Some(1);}).unwrap();
+    let da=l.resolve(&l.characters[&a],0).unwrap();let db=l.resolve(&l.characters[&b],0).unwrap();assert_eq!(da.parts.len(),db.parts.len()+1);
+    assert_ne!(da.parts.iter().find(|p|p.id=="arm").unwrap().keys[0],db.parts.iter().find(|p|p.id=="arm").unwrap().keys[0]);
+    m.name="New model".into();let new=l.publish_model(m).unwrap();assert_ne!(original,new);assert_eq!(l.characters[&a].model,original);
+    l.validate(&s.assets).unwrap();
+}
+#[test]fn motion_and_preview_use_same_resolver(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();let m=demo_model(&s.assets).unwrap();let base=m.bones.iter().find(|b|b.id=="arm").unwrap().transform.clone();
+    let h=l.publish_model(m).unwrap();let a=l.create("A".into(),h,"female".into()).unwrap();let mut raised=base.clone();raised.rotation=-90.;
+    l.edit(&a,0,|c|c.motion=Some(Motion{frames:60,channels:std::collections::BTreeMap::from([("arm".into(),vec![MotionKey{frame:0,transform:base},MotionKey{frame:30,transform:raised}])])})).unwrap();
+    let d0=l.resolve(&l.characters[&a],0).unwrap();let d1=l.resolve(&l.characters[&a],15).unwrap();let d2=l.resolve(&l.characters[&a],60).unwrap();
+    assert_eq!(d0,d2);assert_eq!(d1.parts.iter().find(|p|p.id=="arm").unwrap().keys[0].rotation,-45.);
+    let mut pixels=vec![0;1920*1080];let mut scene=scene::Scene::load(&d0,&s.assets).unwrap();scene.render(&d0,0,&mut pixels).unwrap();let first=pixels.clone();scene.render(&d1,0,&mut pixels).unwrap();assert_ne!(first,pixels);
+}
+#[test]fn legacy_inline_model_and_palette(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let im=solid(&s.assets,[168,168,168,127]).unwrap();let out=recolor(&s.assets,&im,[168,168,168],[10,20,30]).unwrap();
+    assert_eq!(decode(&s.assets.asset(&out).unwrap()).unwrap().rgba[0].to_le_bytes(),[10,20,30,127]);
+    use base64::Engine;
+    let data=base64::engine::general_purpose::STANDARD.encode(s.assets.asset(&im).unwrap());
+    let raw=serde_json::to_vec(&serde_json::json!({"schemaVersion":1,"slot":1,"name":"Legacy","width":100,"height":100,"parts":[{"id":"body","name":"Corpo","x":20,"y":20,"width":60,"height":60,"rotation":0,"dataUrl":format!("data:image/png;base64,{data}")}],"joints":[],"layerOrder":["body"]})).unwrap();
+    let p=t.0.join("legacy.json");fs::write(&p,&raw).unwrap();let m=import_model(&p,&s.assets).unwrap();assert_eq!(m.bones[0].transform.x,960.);assert_eq!(m.bones[0].transform.y,540.);assert_eq!(s.assets.asset(m.source.as_ref().unwrap()).unwrap(),raw);assert_eq!(fs::read(p).unwrap(),raw);
+}
+#[test]fn invalid_reference_and_corrupt_assets_rejected(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();let m=demo_model(&s.assets).unwrap();let asset=m.bones[0].image.clone();let h=l.publish_model(m).unwrap();let a=l.create("A".into(),h,"female".into()).unwrap();
+    assert!(l.edit(&a,0,|c|{c.equipped.insert("roupa".into(),"missing".into());}).is_err());assert_eq!(l.characters[&a].revision,0);
+    fs::write(s.assets.root.join("assets").join(asset),b"broken").unwrap();assert!(s.save(&mut l,None).is_err());
+}
