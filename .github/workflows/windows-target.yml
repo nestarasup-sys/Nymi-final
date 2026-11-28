@@ -1,7 +1,7 @@
 name: Nymi Windows x64 qualification
 on:
   push:
-    paths: ['core/**','render-rs/**','studio/**','contracts/**','fixtures/**','media/**','tools/**','config/**','.github/workflows/windows-target.yml']
+    paths: ['core/**','render-rs/**','studio/**','contracts/**','fixtures/**','media/**','tools/**','config/**','docs/parity/**','.github/workflows/windows-target.yml']
   pull_request:
   workflow_dispatch:
 permissions:

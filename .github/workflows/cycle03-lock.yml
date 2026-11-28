@@ -1,0 +1,26 @@
+name: Pin Cycle 03 dependency locks
+on:
+  push:
+    paths: ['.github/workflows/cycle03-lock.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate locks on Windows
+        run: |
+          cargo generate-lockfile --manifest-path product/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo generate-lockfile --manifest-path studio/alpha/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f product/Cargo.lock studio/alpha/Cargo.lock
+          git commit -m 'build: pin Cycle 03 Windows dependencies'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git push origin HEAD:refs/heads/ci/cycle03-lock
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
