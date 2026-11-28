@@ -1,0 +1,39 @@
+name: Cycle 03 Windows product
+on:
+  push:
+    paths: ['product/**','studio/alpha/**','render-rs/**','.github/workflows/cycle03-product.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  product:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test and compile Rust document and renderer
+        run: |
+          cargo test --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Create persistent 6000-frame project and seek
+        shell: pwsh
+        run: |
+          $cli = 'product/target/x86_64-pc-windows-msvc/release/project-cli.exe'
+          & $cli demo demo-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $cli check demo-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "import subprocess,hashlib; p=r'$cli'; a=subprocess.check_output([p,'frame','demo-project','0']); b=subprocess.check_output([p,'frame','demo-project','5999']); assert len(a)==len(b)==1920*1080*4 and a!=b; print(hashlib.sha256(a).hexdigest(),hashlib.sha256(b).hexdigest())"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: product-core-windows
+          path: |
+            product/target/x86_64-pc-windows-msvc/release/project-cli.exe
+            product/Cargo.lock
+            demo-project/

@@ -85,7 +85,7 @@ impl Store{
         paths.sort();paths.reverse();let mut skipped=0;
         for p in paths{let parsed=(||->Result<Document>{
             let b=read_bounded(&p,MAX_JSON)?;let d:Document=serde_json::from_slice(&b)?;d.validate()?;
-            if p.file_name().and_then(|x|x.to_str())!=Some(&format!("{:020}-{}.json",d.revision,hash(&b))){return Err(bad("generation integrity"));}
+            if p.file_name().and_then(|x|x.to_str())!=Some(format!("{:020}-{}.json",d.revision,hash(&b)).as_str()){return Err(bad("generation integrity"));}
             for part in &d.parts{self.asset(&part.asset)?;if let Some(m)=&part.mask{self.asset(m)?;}}if let Some(h)=&d.legacy_source{self.asset(h)?;}Ok(d)
         })();match parsed{Ok(d)=>return Ok((d,skipped)),Err(_)=>skipped+=1}}
         Err(bad("no valid project generation"))
