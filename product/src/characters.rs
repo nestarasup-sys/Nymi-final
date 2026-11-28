@@ -15,6 +15,10 @@ pub struct Model{pub name:String,pub slot:u8,pub bones:Vec<Bone>,pub poses:BTree
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Component{pub name:String,pub category:String,pub model:String,pub bone:String,pub image:String,pub rect:[f64;4],pub layer:i32,pub transform:Transform}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct WardrobePiece{pub id:String,pub name:String,pub category:String,pub bone:String,pub image:String,pub center:[f64;2],pub ratios:[f64;2],pub rotation:f64}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Wardrobe{pub name:String,pub model:String,pub pieces:Vec<WardrobePiece>,pub source:String}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Override{pub transform:Option<Transform>,pub opacity:u8,pub hidden:bool}
 impl Default for Override{fn default()->Self{Self{transform:None,opacity:255,hidden:false}}}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
@@ -23,11 +27,11 @@ pub struct MotionKey{pub frame:u32,pub transform:Transform}
 pub struct Motion{pub frames:u32,pub channels:BTreeMap<String,Vec<MotionKey>>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Character{pub id:String,pub name:String,pub gender:String,pub model:String,pub pose:Option<u8>,pub revision:u64,
- pub equipped:BTreeMap<String,String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,pub archived:bool}
+ pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,pub archived:bool}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Library{pub version:u32,pub revision:u64,pub models:BTreeMap<String,Model>,pub slots:BTreeMap<u8,String>,
-pub components:BTreeMap<String,Component>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
-impl Default for Library{fn default()->Self{Self{version:1,revision:0,models:BTreeMap::new(),slots:BTreeMap::new(),components:BTreeMap::new(),characters:BTreeMap::new(),selected:None,next_id:1}}}
+pub components:BTreeMap<String,Component>,#[serde(default)] pub wardrobe:BTreeMap<String,Wardrobe>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
+impl Default for Library{fn default()->Self{Self{version:1,revision:0,models:BTreeMap::new(),slots:BTreeMap::new(),components:BTreeMap::new(),wardrobe:BTreeMap::new(),characters:BTreeMap::new(),selected:None,next_id:1}}}
 fn digest_value<T:Serialize>(v:&T)->Result<String>{Ok(hash(&serde_json::to_vec(v)?))}
 fn name_ok(s:&str)->bool{!s.trim().is_empty()&&s.len()<=320}
 const CATEGORIES:&[&str]=&["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"];
@@ -40,11 +44,12 @@ impl Library{
         if !CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone)){return Err(bad("component category/model/anchor"));}
         let h=digest_value(&c)?;self.components.insert(h.clone(),c);Ok(h)
     }
+    pub fn publish_wardrobe(&mut self,w:Wardrobe)->Result<String>{if !self.models.contains_key(&w.model)||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64{return Err(bad("wardrobe shape"));}let h=digest_value(&w)?;self.wardrobe.insert(h.clone(),w);Ok(h)}
     pub fn create(&mut self,name:String,model:String,gender:String)->Result<String>{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
         if self.characters.contains_key(&id){return Err(bad("ID collision"));}
-        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false});self.selected=Some(id.clone());Ok(id)
+        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false});self.selected=Some(id.clone());Ok(id)
     }
     pub fn edit(&mut self,id:&str,expected:u64,f:impl FnOnce(&mut Character))->Result<bool>{
         let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
@@ -93,21 +98,35 @@ impl Library{
             if &a.category!=category||a.model!=c.model||!ids.contains(a.bone.as_str()){return Err(bad("incompatible component"));}
             add(format!("equipment-{category}"),a.name.clone(),Some(a.bone.clone()),a.layer,a.rect,a.image.clone(),a.transform.clone(),false,255);
         }
+        if let Some(h)=&c.wardrobe{
+            let w=self.wardrobe.get(h).ok_or_else(||bad("wardrobe missing"))?;if w.model!=c.model{return Err(bad("wardrobe revision mismatch"));}
+            for (i,p) in w.pieces.iter().enumerate(){
+                let b=bones.iter().find(|b|b.id==p.bone).ok_or_else(||bad("wardrobe anchor unavailable in pose"))?;
+                let [x,y,bw,bh]=b.rect;let width=bw*p.ratios[0];let height=bh*p.ratios[1];
+                let t=Transform{x:x+bw*(0.5+p.center[0]),y:y+bh*(0.5+p.center[1]),rotation:p.rotation,..Default::default()};
+                add(format!("garment-{i:03}"),p.name.clone(),Some(b.id.clone()),b.layer.saturating_add(1),[-width/2.,-height/2.,width,height],p.image.clone(),t,false,255);
+            }
+        }
         let doc=Document{version:1,id:c.id.clone(),title:c.name.clone(),revision:c.revision,duration:1,background:0,tracks,parts,legacy_source:None,legacy_assets:BTreeMap::new(),unsupported:m.warnings.clone()};
         doc.validate()?;Ok(doc)
     }
     pub fn validate(&self,store:&Store)->Result<()>{
-        if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.next_id==0{return Err(bad("library limits"));}
+        if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.wardrobe.len()>2000||self.next_id==0{return Err(bad("library limits"));}
         for (h,m) in &self.models{
             if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
             if let Some(src)=&m.source{store.asset(src)?;}for h in m.source_assets.values(){store.asset(h)?;}
             for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
-            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
+            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
             self.resolve(&c,0)?;
             for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}if let Some(src)=&p.source{store.asset(src)?;}if let Some(bones)=&p.bones{if bones.len()>128||bones.iter().any(|b|!m.bones.iter().any(|base|base.id==b.id)){return Err(bad("pose parts"));}for b in bones{store.asset(&b.image)?;}}c.pose=Some(*slot);self.resolve(&c,0)?;}
         }
         for (slot,h) in &self.slots{if !self.models.get(h).is_some_and(|m|m.slot==*slot){return Err(bad("slot index"));}}
         for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
+        for(h,w)in &self.wardrobe{
+            if digest_value(w)?!=*h||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64||!self.models.contains_key(&w.model){return Err(bad("wardrobe integrity"));}
+            store.asset(&w.source)?;let mut ids=BTreeSet::new();
+            for p in &w.pieces{if !valid_id(&p.id)||!ids.insert(&p.id)||!name_ok(&p.name)||!self.models[&w.model].bones.iter().any(|b|b.id==p.bone)||p.center.iter().chain(p.ratios.iter()).chain(std::iter::once(&p.rotation)).any(|v|!v.is_finite()||v.abs()>8192.)||p.ratios.iter().any(|v|*v<=0.||*v>16.){return Err(bad("wardrobe binding"));}store.asset(&p.image)?;}
+        }
         for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;for h in c.image_overrides.values(){store.asset(h)?;}if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
         if self.selected.as_ref().is_some_and(|id|!self.characters.get(id).is_some_and(|c|!c.archived)){return Err(bad("selection"));}
         Ok(())
@@ -249,4 +268,21 @@ pub fn import_pose(path:&Path,store:&Store,model:&mut Model)->Result<u8>{
     model.poses.insert(slot,Pose{name:imported.name,transforms:BTreeMap::new(),bones:Some(imported.bones),source:imported.source});
     model.warnings.push("Pose importada como snapshot de partes; continuidade de roupas e juntas ainda requer oracle".into());
     Ok(slot)
+}
+
+pub fn import_wardrobe(path:&Path,store:&Store,model_hash:&str,model:&Model)->Result<Wardrobe>{
+    let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
+    if v["schemaVersion"]!=1||v["modelSlot"].as_u64()!=Some(u64::from(model.slot)){return Err(bad("wardrobe schema/model slot"));}
+    let name=v["name"].as_str().ok_or_else(||bad("wardrobe name"))?.to_owned();let a=v["components"].as_array().ok_or_else(||bad("wardrobe pieces"))?;
+    if a.is_empty()||a.len()>64{return Err(bad("wardrobe count"));}
+    let mut pieces=vec![];
+    for p in a{
+        let string=|k:&str|p[k].as_str().map(str::to_owned).ok_or_else(||bad("wardrobe metadata"));
+        let id=string("id")?;let bone=string("attachedPartId")?;if !valid_id(&id)||!model.bones.iter().any(|b|b.id==bone){return Err(bad("wardrobe IDs"));}
+        let b=&p["binding"];if b["version"]!=1||b["boneId"].as_str()!=Some(bone.as_str()){return Err(bad("explicit legacy binding required"));}
+        let number=|k:&str|b[k].as_f64().filter(|v|v.is_finite()).ok_or_else(||bad("wardrobe ratio"));
+        let png=sidecar(path,&PathBuf::from("parts").join(format!("{id}.png")))?;decode(&png)?;
+        pieces.push(WardrobePiece{id,name:string("name")?,category:string("category")?,bone,image:store.put(&png)?,center:[number("localCenterX")?,number("localCenterY")?],ratios:[number("widthRatio")?,number("heightRatio")?],rotation:number("relativeRotation")?});
+    }
+    Ok(Wardrobe{name,model:model_hash.into(),pieces,source:store.put(&raw)?})
 }

@@ -74,3 +74,16 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     fs::write(old.join("pose.json"),serde_json::to_vec(&pose).unwrap()).unwrap();import_pose(&old.join("pose.json"),&s.assets,&mut m).unwrap();let mut l=Library::default();let h=l.publish_model(m).unwrap();let a=l.create("A".into(),h,"female".into()).unwrap();l.edit(&a,0,|c|c.pose=Some(2)).unwrap();assert_eq!(l.resolve(&l.characters[&a],0).unwrap().parts[0].keys[0].rotation,15.);assert_eq!(fs::read(old.join("project.json")).unwrap(),raw);
     l.validate(&s.assets).unwrap();
 }
+
+#[test]fn wardrobe_binding_follows_pose_dimensions(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.join("new")).unwrap();let mut m=demo_model(&s.assets).unwrap();let mut pose=m.bones.clone();pose[0].rect[2]=100.;pose[0].rect[3]=200.;
+    m.poses.insert(2,Pose{name:"Pose estreita".into(),transforms:Default::default(),bones:Some(pose),source:None});
+    let mut l=Library::default();let model=l.publish_model(m.clone()).unwrap();let dir=t.0.join("wardrobe");fs::create_dir_all(dir.join("parts")).unwrap();
+    let png=s.assets.asset(&solid(&s.assets,[30,40,50,255]).unwrap()).unwrap();fs::write(dir.join("parts/coat.png"),&png).unwrap();
+    let v=serde_json::json!({"schemaVersion":1,"modelSlot":1,"name":"Coat","components":[{"id":"coat","name":"Casaco","category":"camisa","attachedPartId":"body","binding":{"version":1,"boneId":"body","localCenterX":0.2,"localCenterY":0.1,"widthRatio":0.5,"heightRatio":0.6,"relativeRotation":10}}]});
+    fs::write(dir.join("wardrobe.json"),serde_json::to_vec(&v).unwrap()).unwrap();
+    let w=l.publish_wardrobe(import_wardrobe(&dir.join("wardrobe.json"),&s.assets,&model,&m).unwrap()).unwrap();let a=l.create("A".into(),model,"female".into()).unwrap();
+    l.edit(&a,0,|c|c.wardrobe=Some(w)).unwrap();let d=l.resolve(&l.characters[&a],0).unwrap();assert_eq!(d.parts.last().unwrap().rect[2],100.);
+    l.edit(&a,1,|c|c.pose=Some(2)).unwrap();let d=l.resolve(&l.characters[&a],0).unwrap();assert_eq!(d.parts.last().unwrap().rect[2],50.);assert_eq!(d.parts.last().unwrap().keys[0].rotation,10.);
+    l.validate(&s.assets).unwrap();
+}

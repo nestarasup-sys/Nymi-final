@@ -103,7 +103,11 @@ impl CharacterUi{
                         }
                         self.bone_controls(ui,&c,&m);}
                         2=>{ui.label("Cabelo · Olhos · Rosto · Extras · Ajustar");self.equipment(ui,&c,&["backHair","rearHair","ponytail","frontHair","ahoge","olhos","rosto","extras"]);}
-                        3=>{ui.label("Roupas — componente experimental");self.equipment(ui,&c,&["roupa"]);}
+                        3=>{ui.label("Conjuntos importados • encaixe por proporção");
+                            if ui.selectable_label(c.wardrobe.is_none(),"Sem conjunto").clicked(){self.edit(&c,|c|c.wardrobe=None);}
+                            let choices=self.library.wardrobe.iter().filter(|(_,w)|w.model==c.model).map(|(h,w)|(h.clone(),w.name.clone())).collect::<Vec<_>>();
+                            for (h,name) in choices{if ui.selectable_label(c.wardrobe.as_ref()==Some(&h),name).clicked(){self.edit(&c,|c|c.wardrobe=Some(h));}}
+                            self.equipment(ui,&c,&["roupa"]);}
                         4=>{self.bone_controls(ui,&c,&m);}
                         _=>{ui.label(&c.id);ui.text_edit_singleline(&mut self.name);if ui.button("Salvar nome").clicked(){let n=self.name.clone();self.edit(&c,|c|c.name=n);}
                             if ui.button("Arquivar personagem").clicked()&&rfd::MessageDialog::new().set_title("Arquivar").set_description("Remover da coleção ativa? O histórico e as referências serão preservados.").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes{self.commit(|l,_|l.archive(&c.id));}}
@@ -167,7 +171,9 @@ impl CharacterUi{
                 1=>{if ui.button("Importar pose.json").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut candidate=m.clone();self.commit(|l,s|{import_pose(&path,s,&mut candidate)?;l.publish_model(candidate)?;Ok(())});self.draft=None;}}
                     ui.add(egui::DragValue::new(&mut self.pose_slot).range(1..=12).prefix("Pose "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação da parte "));
                     let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default(),bones:None,source:None});p.transforms.insert(b.id,t);if ui.button("Publicar pose").clicked(){let candidate=m.clone();self.commit(|l,_|{l.publish_model(candidate)?;Ok(())});self.draft=None;}else{self.draft=Some((h.clone(),m.clone()));}}
-                2|3|4|7|8=>{ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
+                2|3|4|7|8=>{
+                    if self.fab==2&&ui.button("Importar wardrobe.json (conjunto)").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let key=h.clone();let model=self.library.models[&h].clone();self.commit(|l,s|{l.publish_wardrobe(import_wardrobe(&path,s,&key,&model)?)?;Ok(())});}}
+                    ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
                     egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
                     ui.add(egui::DragValue::new(&mut self.component_x).prefix("X "));ui.add(egui::DragValue::new(&mut self.component_y).prefix("Y "));ui.add(egui::DragValue::new(&mut self.component_w).range(1.0..=4096.0).prefix("Largura "));ui.add(egui::DragValue::new(&mut self.component_h).range(1.0..=4096.0).prefix("Altura "));
                     if ui.button("Importar e publicar componente").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){
