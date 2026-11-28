@@ -83,3 +83,28 @@ fn cancel_running_probe(){
         assert!(err.to_string().contains("cancelled"));
     });
 }
+
+#[test]
+fn recovery_rejects_same_size_corrupt_media_and_falls_back(){
+    let t=Tmp::new();let s=Store::new(t.0.join("project")).unwrap();let d=demo(&s).unwrap();s.save(&d).unwrap();
+    let input=t.0.join("source.mp4");fs::write(&input,b"synthetic bytes").unwrap();
+    let clip=copy_media(&input,&s,0,30,0,[0,0,640,360],false).unwrap();
+    let mut changed=d.clone();changed.revision+=1;Plan{clips:vec![clip.clone()],..Default::default()}.attach(&mut changed,&s).unwrap();s.save(&changed).unwrap();
+    assert_eq!(s.recover().unwrap().0,changed);
+    fs::write(media_path(&s,&clip).unwrap(),b"corrupted bytes").unwrap();
+    let (recovered,skipped)=s.recover().unwrap();assert_eq!(recovered,d);assert_eq!(skipped,1);
+    assert_eq!(fs::read(input).unwrap(),b"synthetic bytes");
+}
+#[test]
+fn backup_rejects_active_project_publication(){
+    let t=Tmp::new();let source=t.0.join("project");let s=Store::new(source.clone()).unwrap();s.save(&demo(&s).unwrap()).unwrap();
+    fs::write(source.join(".publish.lock"),b"").unwrap();let dest=t.0.join("backup");
+    assert!(backup::create(&source,&dest).is_err());assert!(!dest.exists());
+    fs::remove_file(source.join(".publish.lock")).unwrap();backup::create(&source,&dest).unwrap();backup::verify(&dest).unwrap();
+}
+#[test]
+fn digest_cancellation_checks_before_read(){
+    let t=Tmp::new();let file=t.0.join("data");fs::write(&file,b"fixture").unwrap();
+    assert!(digest_file_cancelable(&file,&AtomicBool::new(true)).unwrap_err().to_string().contains("cancelled"));
+    assert_eq!(digest_file(&file).unwrap().0,7);
+}

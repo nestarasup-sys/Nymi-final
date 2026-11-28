@@ -5,6 +5,10 @@ fn main()->Result<()>{
     if a.len()<3{return Err(bad("usage: project-cli demo|check|import|frame project-folder [legacy.json|frame-number]"));}
     let root=PathBuf::from(&a[2]);let mode=a[1].to_str().ok_or_else(||bad("mode"))?;
     if mode=="media-check"{let probe=PathBuf::from(a.get(3).ok_or_else(||bad("ffprobe executable"))?);let frame=a.get(4).and_then(|x|x.to_str()).unwrap_or("0").parse::<u32>()?;let duration=media_probe::duration_frames(&probe,&root)?;let data=media_probe::preview(&probe.with_file_name("ffmpeg.exe"),&root,frame)?;println!("{}",serde_json::json!({"durationFrames":duration,"frame":frame,"bytes":data.len(),"hash":hash(&data)}));return Ok(());}
+    if matches!(mode,"backup-create"|"backup-verify"|"backup-restore"){
+        let manifest=match mode{"backup-create"=>backup::create(&root,&PathBuf::from(a.get(3).ok_or_else(||bad("new backup destination"))?))?,"backup-verify"=>backup::verify(&root)?,_=>backup::restore(&root,&PathBuf::from(a.get(3).ok_or_else(||bad("new restore destination"))?))?};
+        println!("{}",serde_json::to_string_pretty(&manifest)?);return Ok(());
+    }
     if matches!(mode,"demo"|"import"|"av-demo")&&root.exists(){return Err(bad("choose a new project folder"));}
     let s=Store::new(root)?;
     match mode{

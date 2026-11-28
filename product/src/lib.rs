@@ -123,7 +123,7 @@ impl Store{
         for p in paths{let parsed=(||->Result<Document>{
             let b=read_bounded(&p,MAX_JSON)?;let d:Document=serde_json::from_slice(&b)?;d.validate()?;
             if p.file_name().and_then(|x|x.to_str())!=Some(format!("{:020}-{}.json",d.revision,hash(&b)).as_str()){return Err(bad("generation integrity"));}
-            for part in &d.parts{self.asset(&part.asset)?;if let Some(m)=&part.mask{self.asset(m)?;}}if let Some(h)=&d.legacy_source{self.asset(h)?;}for h in d.legacy_assets.values(){self.asset(h)?;}let av=audiovisual::Plan::from_doc(&d,self)?;for c in &av.clips{audiovisual::media_path(self,c)?;}Ok(d)
+            for part in &d.parts{self.asset(&part.asset)?;if let Some(m)=&part.mask{self.asset(m)?;}}if let Some(h)=&d.legacy_source{self.asset(h)?;}for h in d.legacy_assets.values(){self.asset(h)?;}audiovisual::Plan::from_doc(&d,self)?.verify_media(self)?;Ok(d)
         })();match parsed{Ok(d)=>return Ok((d,skipped)),Err(_)=>skipped+=1}}
         Err(bad("no valid project generation"))
     }

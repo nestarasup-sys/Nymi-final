@@ -27,23 +27,23 @@ pub struct CharacterUi{
     store:Option<LibraryStore>,library:Library,head:Option<String>,status:String,query:String,name:String,gender:String,tab:usize,fab:usize,
     model_slot:u8,bone:usize,pose_slot:u8,component_category:String,component_name:String,component_x:f64,component_y:f64,component_w:f64,component_h:f64,
     serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
-    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, palette:[u8;3], hair_draft:Option<(String,u64,project::hair_motion::Settings)>, hair_texture:Option<(String,egui::TextureHandle)>, hair_frame:u32, duplicate_slot:u8, create_open:bool, zoom:f32, thumb_tx:SyncSender<RenderRequest>,thumb_rx:Receiver<RenderResult>,thumb_pending:Option<(String,u64,u64)>,thumb_serial:u64,thumbs:std::collections::BTreeMap<String,(u64,Option<egui::TextureHandle>)>,
+    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, wardrobe_draft:Option<(String,Wardrobe)>, wardrobe_piece:usize, wardrobe_cut:u32, wardrobe_target:String, palette:[u8;3], hair_draft:Option<(String,u64,project::hair_motion::Settings)>, hair_texture:Option<(String,egui::TextureHandle)>, hair_frame:u32, duplicate_slot:u8, create_open:bool, zoom:f32, thumb_tx:SyncSender<RenderRequest>,thumb_rx:Receiver<RenderResult>,thumb_pending:Option<(String,u64,u64)>,thumb_serial:u64,thumbs:std::collections::BTreeMap<String,(u64,Option<egui::TextureHandle>)>,
 }
 impl CharacterUi{
     pub fn new(smoke_root:Option<PathBuf>)->Self{
         let(tx,rx)=renderer();let(thumb_tx,thumb_rx)=renderer();let smoke=smoke_root.is_some();
-        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:usize::MAX,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,palette:[180,80,150],hair_draft:None,hair_texture:None,hair_frame:60,duplicate_slot:2,create_open:false,zoom:1.,thumb_tx,thumb_rx,thumb_pending:None,thumb_serial:0,thumbs:std::collections::BTreeMap::new()};
+        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:usize::MAX,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,wardrobe_draft:None,wardrobe_piece:0,wardrobe_cut:1,wardrobe_target:String::new(),palette:[180,80,150],hair_draft:None,hair_texture:None,hair_frame:60,duplicate_slot:2,create_open:false,zoom:1.,thumb_tx,thumb_rx,thumb_pending:None,thumb_serial:0,thumbs:std::collections::BTreeMap::new()};
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
     pub fn setup_ecosystem_smoke(&mut self){self.smoke=false;self.demo();self.create();assert!(self.selected().is_some());}
-    pub fn draft_pending(&self)->bool{self.draft.as_ref().is_some_and(|(id,m)|self.library.models.get(id)!=Some(m))}
-    pub fn discard_draft(&mut self){self.draft=None;}
+    pub fn draft_pending(&self)->bool{self.draft.as_ref().is_some_and(|(id,m)|self.library.models.get(id)!=Some(m))||self.wardrobe_draft.as_ref().is_some_and(|(id,w)|self.library.wardrobe.get(id)!=Some(w))}
+    pub fn discard_draft(&mut self){self.draft=None;self.wardrobe_draft=None;}
     pub fn context(&self)->Option<(&std::path::Path,&Library)>{self.store.as_ref().map(|s|(s.assets.root.as_path(),&self.library))}
     fn open(&mut self,root:PathBuf){
         if self.draft_pending(){self.status="Publique ou descarte o rascunho do modelo antes de trocar biblioteca".into();return;}
         let result=(||->project::Result<_>{let s=LibraryStore::open(root)?;let(l,h,skipped)=s.load()?;Ok((s,l,h,skipped))})();
-        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.thumbs.clear();self.thumb_pending=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
+        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.wardrobe_draft=None;self.thumbs.clear();self.thumb_pending=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
     }
     fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
     fn commit(&mut self,f:impl FnOnce(&mut Library,&project::Store)->project::Result<()>){
@@ -242,6 +242,45 @@ impl CharacterUi{
             if row<hair::ROWS&&col<hair::COLS{let a=i as u32;let b=a+(hair::COLS+1)as u32;mesh.indices.extend_from_slice(&[a,b,a+1,a+1,b,b+1]);}
         }}ui.painter().add(egui::Shape::mesh(mesh));ui.label("Composição completa e exportação com malha ainda não integradas.");
     }
+    fn wardrobe_editor(&mut self,ui:&mut egui::Ui,model:&str){
+        ui.separator();ui.heading("Ajustar conjunto");
+        if let Some((_,w))=&self.wardrobe_draft{if w.model!=model{ui.label("Volte ao modelo do rascunho ou descarte-o.");return;}}
+        let options=self.library.wardrobe.iter().filter(|(_,w)|w.model==model).map(|(h,w)|(h.clone(),w.name.clone())).collect::<Vec<_>>();
+        if self.wardrobe_draft.is_none(){
+            for (h,name) in options{if ui.button(format!("Editar {name} • {}",&h[..8])).clicked(){self.wardrobe_draft=Some((h.clone(),self.library.wardrobe[&h].clone()));self.wardrobe_piece=0;self.wardrobe_target.clear();}}
+        }
+        let Some((source,mut w))=self.wardrobe_draft.clone()else{return};
+        let bones=self.library.models[model].bones.clone();
+        ui.text_edit_singleline(&mut w.name);
+        self.wardrobe_piece=self.wardrobe_piece.min(w.pieces.len().saturating_sub(1));
+        egui::ComboBox::from_id_salt("wardrobe-piece").selected_text(w.pieces.get(self.wardrobe_piece).map_or("Peça",|p|p.name.as_str())).show_ui(ui,|ui|{for(i,p)in w.pieces.iter().enumerate(){ui.selectable_value(&mut self.wardrobe_piece,i,&p.name);}});
+        if let Some(piece)=w.pieces.get_mut(self.wardrobe_piece){
+            ui.text_edit_singleline(&mut piece.name);
+            egui::ComboBox::from_id_salt("wardrobe-anchor").selected_text(&piece.bone).show_ui(ui,|ui|{for b in &bones{ui.selectable_value(&mut piece.bone,b.id.clone(),&b.name);}});
+            ui.horizontal(|ui|{ui.add(egui::DragValue::new(&mut piece.center[0]).speed(0.01).prefix("X "));ui.add(egui::DragValue::new(&mut piece.center[1]).speed(0.01).prefix("Y "));});
+            ui.horizontal(|ui|{ui.add(egui::DragValue::new(&mut piece.ratios[0]).speed(0.01).range(0.01..=16.).prefix("Largura "));ui.add(egui::DragValue::new(&mut piece.ratios[1]).speed(0.01).range(0.01..=16.).prefix("Altura "));});
+            ui.add(egui::DragValue::new(&mut piece.rotation).prefix("Rotação "));
+            let id=piece.id.clone();
+            egui::ComboBox::from_id_salt("wardrobe-target").selected_text(if self.wardrobe_target.is_empty(){"Âncora da cópia"}else{self.wardrobe_target.as_str()}).show_ui(ui,|ui|{for b in &bones{ui.selectable_value(&mut self.wardrobe_target,b.id.clone(),&b.name);}});
+            let new_id=(1..=65).map(|i|format!("piece-edit-{i}")).find(|id|!w.pieces.iter().any(|p|&p.id==id));
+            if let Some(new_id)=new_id{
+                if ui.button("Copiar para outra parte").clicked(){if let Err(e)=copy_wardrobe_piece(&mut w,&id,&self.wardrobe_target,&new_id){self.status=e.to_string();}else{self.wardrobe_draft=Some((source,w));return;}}
+                ui.add(egui::DragValue::new(&mut self.wardrobe_cut).range(1..=4095).prefix("Corte em pixels, Y "));
+                if ui.button("Cortar horizontalmente").clicked(){if let Some(s)=&self.store{if let Err(e)=cut_wardrobe_piece(&mut w,&s.assets,&id,&new_id,self.wardrobe_cut){self.status=e.to_string();}}}
+            }
+            ui.horizontal(|ui|{
+                if ui.button("Subir").clicked()&&self.wardrobe_piece>0{w.pieces.swap(self.wardrobe_piece,self.wardrobe_piece-1);self.wardrobe_piece-=1;}
+                if ui.button("Descer").clicked()&&self.wardrobe_piece+1<w.pieces.len(){w.pieces.swap(self.wardrobe_piece,self.wardrobe_piece+1);self.wardrobe_piece+=1;}
+            });
+        }
+        ui.label("Cópia e corte manuais; ordem dentro da mesma camada. Cola e ponte automática ainda não implementadas.");
+        if ui.button("Descartar ajustes do conjunto").clicked(){self.wardrobe_draft=None;return;}
+        if ui.button("Publicar nova revisão do conjunto").clicked(){
+            let candidate=w.clone();self.commit(|l,_|{l.revise_wardrobe(&source,candidate)?;Ok(())});
+            if self.library.wardrobe.values().any(|v|v==&w){self.wardrobe_draft=None;return;}
+        }
+        self.wardrobe_draft=Some((source,w));
+    }
     fn fabricator(&mut self,ctx:&egui::Context){
         egui::SidePanel::left("fabricator-model").exact_width(238.).show(ctx,|ui|{
             ui.heading("Fabricador Dev");if self.draft_pending(){ui.label("Rascunho não publicado");if ui.button("Descartar rascunho").clicked(){self.discard_draft();}}for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}ui.separator();
@@ -266,6 +305,7 @@ impl CharacterUi{
                 2|3|4|7|8=>{
                     if self.fab==2{ui.horizontal(|ui|{for cols in [3,4]{if ui.button(format!("Grade tronco {cols}×3")).clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){let model=h.clone();self.commit(|l,s|{project::wardrobe_grid::import_torso_grid(&path,s,l,&model,cols)?;Ok(())});}}}});}
                     if self.fab==2&&ui.button("Importar wardrobe.json (conjunto)").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let key=h.clone();let model=self.library.models[&h].clone();self.commit(|l,s|{l.publish_wardrobe(import_wardrobe(&path,s,&key,&model)?)?;Ok(())});}}
+                    if self.fab==2{self.wardrobe_editor(ui,&h);}
                     ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
                     egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
                     ui.add(egui::DragValue::new(&mut self.component_x).prefix("X "));ui.add(egui::DragValue::new(&mut self.component_y).prefix("Y "));ui.add(egui::DragValue::new(&mut self.component_w).range(1.0..=4096.0).prefix("Largura "));ui.add(egui::DragValue::new(&mut self.component_h).range(1.0..=4096.0).prefix("Altura "));

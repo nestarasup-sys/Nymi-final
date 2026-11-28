@@ -140,3 +140,23 @@ fn invalid_wardrobe_is_rejected_before_catalog_mutation(){
     let mut bad=valid.clone();bad.pieces[0].image="../escape".into();assert!(l.publish_wardrobe(bad).is_err());
     assert_eq!(l,before);l.publish_wardrobe(valid).unwrap();l.validate(&s.assets).unwrap();
 }
+
+#[test]
+fn wardrobe_cut_copy_revision_keeps_pinned_character(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();
+    let model=l.publish_model(demo_model(&s.assets).unwrap()).unwrap();let image=solid(&s.assets,[120,40,90,255]).unwrap();
+    let p=WardrobePiece{id:"piece".into(),name:"Roupa".into(),category:"roupa".into(),bone:"head".into(),image:image.clone(),center:[0.,0.],ratios:[1.,1.],rotation:0.};
+    let w=Wardrobe{name:"Conjunto".into(),model:model.clone(),pieces:vec![p],source:image};
+    let original=l.publish_wardrobe(w.clone()).unwrap();let a=l.create("Ana".into(),model,"female".into()).unwrap();l.edit(&a,0,|c|c.wardrobe=Some(original.clone())).unwrap();
+    let before=l.resolve(&l.characters[&a],0).unwrap();let mut draft=w.clone();
+    assert!(cut_wardrobe_piece(&mut draft,&s.assets,"piece","lower",0).is_err());assert_eq!(draft,w);
+    cut_wardrobe_piece(&mut draft,&s.assets,"piece","lower",4).unwrap();
+    assert_eq!(draft.pieces[0].center,[0.,-0.25]);assert_eq!(draft.pieces[1].center,[0.,0.25]);
+    assert_eq!(draft.pieces[0].ratios,[1.,0.5]);assert_eq!(draft.pieces[1].ratios,[1.,0.5]);
+    assert_eq!(decode(&s.assets.asset(&draft.pieces[0].image).unwrap()).unwrap().h,4);
+    copy_wardrobe_piece(&mut draft,"lower","arm","copy").unwrap();
+    let revised=l.revise_wardrobe(&original,draft.clone()).unwrap();assert_ne!(original,revised);
+    assert_eq!(l.wardrobe[&original],w);assert_eq!(l.resolve(&l.characters[&a],0).unwrap(),before);
+    l.edit(&a,1,|c|c.wardrobe=Some(revised)).unwrap();assert_eq!(l.resolve(&l.characters[&a],0).unwrap().parts.len(),before.parts.len()+2);
+    s.save(&mut l,None).unwrap();assert_eq!(s.load().unwrap().0,l);
+}

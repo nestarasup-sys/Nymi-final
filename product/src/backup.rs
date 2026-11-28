@@ -12,6 +12,7 @@ fn safe_meta(p:&Path)->Result<fs::Metadata>{let m=fs::symlink_metadata(p)?;if m.
 fn path_ok(p:&str)->bool{let mut parts=p.split('/');let Some(root)=parts.next()else{return false};if !ROOTS.contains(&root){return false;}let parts=parts.collect::<Vec<_>>();parts.len()==1&&parts.iter().all(|x|!x.is_empty()&&x.len()<=200&&!x.starts_with('.')&&!x.ends_with('.')&&!x.ends_with(' ')&&x.bytes().all(|c|c.is_ascii_alphanumeric()||matches!(c,b'-'|b'_'|b'.')))}
 fn list(root:&Path)->Result<Vec<Entry>>{
     if !safe_meta(root)?.is_dir(){return Err(bad("backup root"));}
+    match fs::symlink_metadata(root.join(".publish.lock")){Ok(_)=>return Err(bad("project publication in progress")),Err(e)if e.kind()==io::ErrorKind::NotFound=>{},Err(e)=>return Err(e.into())}
     let mut out=vec![];for r in ROOTS{let folder=root.join(r);if !folder.exists(){continue;}if !safe_meta(&folder)?.is_dir(){return Err(bad("backup root folder"));}
         for item in fs::read_dir(&folder)?{let item=item?;let name=item.file_name().into_string().map_err(|_|bad("backup file name"))?;
             if name.starts_with('.') {if name==".publish.lock"{return Err(bad("publication in progress"));}continue;}
@@ -35,7 +36,7 @@ fn new_dir(dest:&Path)->Result<PathBuf>{
 }
 struct Cleanup{p:PathBuf,keep:bool}impl Drop for Cleanup{fn drop(&mut self){if !self.keep{let _=fs::remove_dir_all(&self.p);}}}
 pub fn create(source:&Path,dest:&Path)->Result<Manifest>{
-    let source=source.canonicalize()?;let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new(".")).canonicalize()?;
+    safe_meta(source)?;let source=source.canonicalize()?;let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new(".")).canonicalize()?;
     if parent.starts_with(&source){return Err(bad("backup must be outside source"));}
     let files=list(&source)?;let m=manifest(files)?;let d=new_dir(dest)?;let mut guard=Cleanup{p:d.clone(),keep:false};let payload=d.join("payload");fs::create_dir(&payload)?;
     for e in &m.files{copy_checked(&source,&payload,e)?;}
@@ -44,7 +45,7 @@ pub fn create(source:&Path,dest:&Path)->Result<Manifest>{
     let mut f=OpenOptions::new().create_new(true).write(true).open(d.join("manifest.json"))?;f.write_all(&serde_json::to_vec_pretty(&m)?)?;f.sync_all()?;drop(f);verify(&d)?;guard.keep=true;Ok(m)
 }
 pub fn restore(backup:&Path,dest:&Path)->Result<Manifest>{
-    let backup=backup.canonicalize()?;let m=verify(&backup)?;let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new(".")).canonicalize()?;
+    safe_meta(backup)?;let backup=backup.canonicalize()?;let m=verify(&backup)?;let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new(".")).canonicalize()?;
     if parent.starts_with(&backup){return Err(bad("restore must be outside backup"));}
     let d=new_dir(dest)?;let mut guard=Cleanup{p:d.clone(),keep:false};for e in &m.files{copy_checked(&backup.join("payload"),&d,e)?;}
     if list(&d)?!=m.files{return Err(bad("restored content mismatch"));}guard.keep=true;Ok(m)

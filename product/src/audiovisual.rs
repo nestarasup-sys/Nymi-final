@@ -1,5 +1,6 @@
 //! Shared Full HD overlays and bounded media references, independent of the UI.
 use crate::*;
+use std::sync::atomic::{AtomicBool,Ordering};
 use ab_glyph::{Font,FontArc,PxScale,ScaleFont,point};
 pub const INDEX:&str="nymi-av-v1";
 pub const WIDTH:u32=1920;
@@ -38,16 +39,18 @@ impl Plan{
     }
     pub fn from_doc(d:&Document,s:&Store)->Result<Self>{let p=if let Some(h)=d.legacy_assets.get(INDEX){serde_json::from_slice(&s.asset(h)?)?}else{Self::default()};p.validate_document(d)?;Ok(p)}
     pub fn attach(&self,d:&mut Document,s:&Store)->Result<()>{self.validate_document(d)?;d.legacy_assets.insert(INDEX.into(),s.put(&serde_json::to_vec(self)?)?);Ok(())}
-    pub fn verify_media(&self,s:&Store)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file(&path)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
+    pub fn verify_media(&self,s:&Store)->Result<()>{self.verify_media_cancelable(s,&AtomicBool::new(false))}
+    pub fn verify_media_cancelable(&self,s:&Store,cancel:&AtomicBool)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if cancel.load(Ordering::Relaxed){return Err(bad("media verification cancelled"));}if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file_cancelable(&path,cancel)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
 }
 pub fn media_path(s:&Store,c:&Clip)->Result<PathBuf>{
     if !valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v"){return Err(bad("media path"));}
     let p=s.root.join("av-media").join(format!("{}.{}",c.digest,c.extension));let m=fs::symlink_metadata(&p)?;if !m.is_file()||m.file_type().is_symlink()||m.len()!=c.size{return Err(bad("media unavailable"));}Ok(p)
 }
-pub fn digest_file(p:&Path)->Result<(u64,String)>{
+pub fn digest_file(p:&Path)->Result<(u64,String)>{digest_file_cancelable(p,&AtomicBool::new(false))}
+pub fn digest_file_cancelable(p:&Path,cancel:&AtomicBool)->Result<(u64,String)>{
     let m=fs::symlink_metadata(p)?;if !m.is_file()||m.file_type().is_symlink(){return Err(bad("regular media file required"));}
     let mut f=File::open(p)?;let mut h=Sha256::new();let mut b=vec![0;1024*1024];let mut total=0u64;
-    loop{let n=f.read(&mut b)?;if n==0{break;}total=total.checked_add(n as u64).ok_or_else(||bad("media size"))?;if total>16*1024*1024*1024{return Err(bad("media size"));}h.update(&b[..n]);}
+    loop{if cancel.load(Ordering::Relaxed){return Err(bad("media digest cancelled"));}let n=f.read(&mut b)?;if n==0{break;}total=total.checked_add(n as u64).ok_or_else(||bad("media size"))?;if total>16*1024*1024*1024{return Err(bad("media size"));}h.update(&b[..n]);}
     if total!=m.len(){return Err(bad("media changed"));}Ok((total,format!("{:x}",h.finalize())))
 }
 pub fn copy_media(path:&Path,target:&Store,start:u32,end:u32,source_start:u32,rect:[u32;4],audio:bool)->Result<Clip>{

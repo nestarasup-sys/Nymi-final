@@ -107,7 +107,7 @@ fn check_output(probe:&Path,path:&Path,count:u32,fps:u32,samples:u64,cancel:&Ato
 pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBool,mut progress:impl FnMut(u32,u32))->Result<Report>{
     d.validate()?;if !d.unsupported.is_empty(){return Err(bad(&format!("unsupported document: {}",d.unsupported.join("; "))));}
     if o.end>d.duration||dest.extension().and_then(|s|s.to_str()).map(str::to_ascii_lowercase).as_deref()!=Some("mp4")||dest.exists(){return Err(bad("new MP4 destination and valid range required"));}
-    let count=av::output_count(o.first,o.end,o.fps)?;let samples=av::audio_samples(count,o.fps)?;let plan=Plan::from_doc(d,s)?;plan.verify_media(s)?;cancelled(cancel)?;
+    let count=av::output_count(o.first,o.end,o.fps)?;let samples=av::audio_samples(count,o.fps)?;let plan=Plan::from_doc(d,s)?;plan.verify_media_cancelable(s,cancel)?;cancelled(cancel)?;
     let parent=dest.parent().filter(|p|!p.as_os_str().is_empty()).unwrap_or(Path::new("."));let mut i=0;
     let stage=loop{let p=parent.join(format!(".nymi-export-{}-{i}",std::process::id()));match fs::create_dir(&p){Ok(())=>break p,Err(e)if e.kind()==io::ErrorKind::AlreadyExists=>i+=1,Err(e)=>return Err(e.into())}};
     struct Cleanup(PathBuf);impl Drop for Cleanup{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}let _clean=Cleanup(stage.clone());let tmp=stage.join("candidate.mp4");
@@ -139,6 +139,6 @@ pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBoo
     }
     drop(decoder);encoder.finish(cancel)?;drop(encoder);cancelled(cancel)?;
     check_output(&exe.with_file_name("ffprobe.exe"),&tmp,count,o.fps,samples,cancel)?;cancelled(cancel)?;
-    let(size,sha)=av::digest_file(&tmp)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;cancelled(cancel)?;fs::hard_link(&tmp,dest)?;
+    let(size,sha)=av::digest_file_cancelable(&tmp,cancel)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;cancelled(cancel)?;fs::hard_link(&tmp,dest)?;
     Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,reused_frames,base_renders,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT})
 }
