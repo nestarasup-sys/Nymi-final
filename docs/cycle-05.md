@@ -26,3 +26,10 @@ Autorizado pelo usuário. Alvo Windows 11 x64, Ryzen 5 4600G, RX7600, 16 GiB, SS
 
 ## Estado e gate
 79 famílias mapeadas: 63 parciais, 16 não implementadas, zero validadas integralmente. Não equivale a percentual de produto. Prova sintética não certifica paridade. Runner Windows não é Ryzen/RX7600 físicos. A UI egui continua experimental. Não migrar arquivos reais in-place. Próximos cinco passos [Ciclo 06](cycle-06-proposed.md), aguardam aprovação.
+
+## Atualização de evidência
+- [30a98afa](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098868736): product e alpha aprovados, 29 testes, smoke integrado de personagem/roteiro/ficha/Studio/reabertura/plano de 90 frames, além dos smokes anteriores. [Alpha 03](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098868736/artifacts/15245015802), 5.583.978 bytes. SHA-256 do ZIP informado pelo upload: 058b22e637096954719ac287d3881d31b595223e10143ca3e4876ff59ec1f6b9.
+- [Mídia f7038ff9](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080935): aprovada com FFmpeg legado fixado e hash verificado, clipe H.264 sintético 640×360/30 FPS, 60 frames/2 s; frames 0 e 30, 921600 bytes RGBA cada, hashes distintos. [Resultado](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080935/artifacts/15245010748). Não é reprodução contínua, áudio ou exportação Full HD de produção.
+- [46098974580](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098974580): alpha=in_progress, product=success.
+- [46099080932](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932): product=in_progress, alpha=in_progress.
+- [46099080933](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080933): windows=in_progress.

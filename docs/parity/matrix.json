@@ -723,7 +723,7 @@
       "status": "partial",
       "gate": "real project, 6000 frames, 4 legacy renderers recorded, no forced reuse",
       "cycle": 6,
-      "cycle05_evidence": "Bounded local FFmpeg/ffprobe worker for still previews; latest real decode CI pending; no playback/audio/export claim.",
+      "cycle05_evidence": "FFmpeg/ffprobe local bounded worker; 60-frame H264 sample, frames 0 and 30 verified at f7038ff9 (run 46099080935); continuous playback/audio/export pending.",
       "cycle05_report": "docs/cycle-05.md"
     },
     {

@@ -24,3 +24,10 @@ Autor exige fidelidade máxima às interfaces originais e preservação de todas
 
 ## Ciclo 05 — rodada autorizada e publicada
 [Relatório](cycle-05.md) · [formato](ecosystem-format.md) · [Alpha 03](../studio/alpha/README.md). Revisão 04 ee14616c aprovada. 468b593a: 29 testes e smoke editor/personagem aprovados; novas revisões integradas e mídia em CI. Matriz 79: 63 parciais / 16 não implementadas / 0 integrais. Gates de fidelidade, animação/áudio/export, hardware físico e migração ainda abertos. [Próximos cinco passos](cycle-06-proposed.md), aguardando aprovação.
+
+## Atualização de evidência
+- [30a98afa](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098868736): product e alpha aprovados, 29 testes, smoke integrado de personagem/roteiro/ficha/Studio/reabertura/plano de 90 frames, além dos smokes anteriores. [Alpha 03](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098868736/artifacts/15245015802), 5.583.978 bytes. SHA-256 do ZIP informado pelo upload: 058b22e637096954719ac287d3881d31b595223e10143ca3e4876ff59ec1f6b9.
+- [Mídia f7038ff9](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080935): aprovada com FFmpeg legado fixado e hash verificado, clipe H.264 sintético 640×360/30 FPS, 60 frames/2 s; frames 0 e 30, 921600 bytes RGBA cada, hashes distintos. [Resultado](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080935/artifacts/15245010748). Não é reprodução contínua, áudio ou exportação Full HD de produção.
+- [46098974580](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46098974580): alpha=in_progress, product=success.
+- [46099080932](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080932): product=in_progress, alpha=in_progress.
+- [46099080933](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46099080933): windows=in_progress.
