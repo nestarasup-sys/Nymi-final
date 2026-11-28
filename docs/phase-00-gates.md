@@ -14,3 +14,6 @@
 | Fase 00 concluída | NÃO | manter status aberto até evidências dos gates restantes |
 
 Próximo trabalho: revisar grupos de código e ativos por arquivo; inventário de formatos e fixtures; reconstrução controlada do ambiente Windows; testes completos e baseline. Não avançar para escolha definitiva de stack sem baseline.
+
+## Progresso adicional
+13 arquivos de código original publicados com hashes Git normalizados, importação integral e backup privado continuam abertos. Núcleo CPU de referência novo executável e testado em paralelo à auditoria. Gates de fase 00 não impedem experimentação e desenvolvimento não destrutivos. ADR 0002 registra a liberdade de substituição do legado.

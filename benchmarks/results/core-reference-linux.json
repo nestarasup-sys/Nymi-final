@@ -1,0 +1,23 @@
+{
+  "scope": "timeline cursor maintenance only; no sprite drawing, encoding or iteration over active items included in timed region",
+  "platform": "Linux",
+  "compiler": "GCC 14.2.0",
+  "build": "Release",
+  "frames": 6000,
+  "clips": 10000,
+  "activeCountSum": 1000000,
+  "samplesMs": [
+    2.65562,
+    0.991084,
+    1.02047,
+    0.865217,
+    0.849695
+  ],
+  "medianMs": 0.991084,
+  "tests": {
+    "release": "1 CTest executable passed",
+    "sanitizers": "1 CTest executable passed with AddressSanitizer and UndefinedBehaviorSanitizer",
+    "randomizedSeekComparisons": 2000
+  },
+  "demoPpmSha256": "57b612ff62f327a21fd8d38ad4693f8f1bd84355388adcdaec64fa84f838f265"
+}

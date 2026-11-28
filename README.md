@@ -24,3 +24,8 @@ Branches por tarefa, PRs para mudanças estruturais, commits pequenos, testes e 
 - [Perfil Turbo de produção](docs/baseline-turbo.md) — CPU/libopenh264, 1080p30, até 4 renderizadores; C++ experimental desligado.
 - [Segurança e referência](docs/reference-security.md)
 - [Gates da fase 00](docs/phase-00-gates.md)
+
+## Implementação nova
+- [Core nativo executável](core/README.md) — referência CPU C++20, não stack definitiva.
+- [Código original parcial](reference/legacy/README.md) — isolado, hashes verificados, não buildable.
+- [ADR 0002](docs/adr/0002-reference-core.md) — implementação paralela à auditoria; legado não restringe escolhas futuras.
