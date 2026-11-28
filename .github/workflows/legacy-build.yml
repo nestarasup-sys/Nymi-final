@@ -51,11 +51,11 @@ jobs:
           $encoders=(& "$bin/ffmpeg.exe" -hide_banner -encoders 2>&1 | Out-String)
           if ($encoders -notmatch 'libopenh264' -or $encoders -match 'libx264') { throw 'wrong FFmpeg encoder profile' }
           "EDITOR_V6_TEST_VIDEO_TOOLS_DIR=$bin" >> $env:GITHUB_ENV
-      - name: Synthetic 30-second silent stress probe (not historical 200s)
+      - name: Synthetic 120-second silent stress probe (not historical 200s)
         shell: pwsh
         run: |
           Set-Location "$env:RUNNER_TEMP/legacy"
-          $env:GACHA_EDITOR_V6_STRESS_EXPERIMENT='silent30'
+          $env:GACHA_EDITOR_V6_STRESS_EXPERIMENT='silent120'
           $env:GACHA_EDITOR_V6_STRESS_OUTPUT_ROOT="$env:RUNNER_TEMP/stress"
           node scripts/editor-v6/test-stress-offscreen.cjs --export-stress --width=1920 --height=1080
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
