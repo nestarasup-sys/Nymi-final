@@ -73,7 +73,18 @@ impl Store{
     }
     pub fn put(&self,b:&[u8])->Result<String>{if b.len() as u64>MAX_ASSET{return Err(bad("asset limit"));}let h=hash(b);self.publish(&self.root.join("assets"),&h,b)?;Ok(h)}
     pub fn asset(&self,h:&str)->Result<Vec<u8>>{if !valid_hash(h){return Err(bad("invalid hash path"));}let b=read_bounded(&self.root.join("assets").join(h),MAX_ASSET)?;if hash(&b)!=h{return Err(bad("asset integrity"));}Ok(b)}
-    pub fn save(&self,d:&Document)->Result<PathBuf>{
+    pub fn head(&self)->Result<Option<String>>{
+        let mut latest=None;
+        for e in fs::read_dir(self.root.join("revisions"))?{
+            let name=e?.file_name().to_string_lossy().into_owned();
+            if name.len()!=90||name.get(..20).and_then(|s|s.parse::<u64>().ok()).is_none()||name.get(20..21)!=Some("-")||!name.ends_with(".json")||!name.get(21..85).is_some_and(valid_hash){continue;}
+            if latest.as_ref().is_none_or(|n:&String|n<&name){latest=Some(name);}
+        }
+        Ok(latest)
+    }
+    pub fn save(&self,d:&Document)->Result<PathBuf>{let head=self.head()?;self.save_against(d,head.as_deref())}
+    /// Caller supplies the generation observed when the project was opened/saved.
+    pub fn save_against(&self,d:&Document,expected_head:Option<&str>)->Result<PathBuf>{
         d.validate()?;
         // Exclusive short publication lock; stale lock after crash must be explicitly resolved.
         let lock=self.root.join(".publish.lock");
@@ -81,6 +92,7 @@ impl Store{
         struct Guard(PathBuf);impl Drop for Guard{fn drop(&mut self){let _=fs::remove_file(&self.0);}}
         // Windows must close the handle before removing the lock.
         drop(_file);let _guard=Guard(lock);
+        if self.head()?.as_deref()!=expected_head{return Err(bad("project changed in another session; reload before saving"));}
         let dir=self.root.join("revisions");
         let b=serde_json::to_vec(d)?;
         let name=format!("{:020}-{}.json",d.revision,hash(&b));
@@ -128,6 +140,20 @@ impl Editor{
     }
     pub fn undo(&mut self)->Result<bool>{self.restore(false)}
     pub fn redo(&mut self)->Result<bool>{self.restore(true)}
+    pub fn set_key(&mut self,id:&str,key:Key)->Result<()>{
+        self.edit(id,|p|match p.keys.binary_search_by_key(&key.frame,|k|k.frame){Ok(i)=>p.keys[i]=key,Err(i)=>p.keys.insert(i,key)})
+    }
+    pub fn move_part(&mut self,id:&str,start:u32)->Result<()>{
+        let p=self.doc.parts.iter().find(|p|p.id==id).ok_or_else(||bad("part ID"))?;
+        let duration=p.end-p.start;let end=start.checked_add(duration).ok_or_else(||bad("part interval"))?;
+        if end>self.doc.duration{return Err(bad("part outside timeline"));}
+        self.edit(id,|p|{for k in &mut p.keys{k.frame=start+(k.frame-p.start);}p.start=start;p.end=end;})
+    }
+    pub fn trim_end(&mut self,id:&str,end:u32)->Result<()>{
+        let p=self.doc.parts.iter().find(|p|p.id==id).ok_or_else(||bad("part ID"))?;
+        if end<=p.start||end>self.doc.duration{return Err(bad("invalid trim interval"));}
+        self.edit(id,|p|{p.end=end;p.keys.retain(|k|k.frame<end);})
+    }
     pub fn apply_bake(&mut self,expected:u64,id:&str,asset:String)->Result<bool>{
         if self.doc.revision!=expected{return Ok(false);}self.edit(id,|p|p.asset=asset)?;Ok(true)
     }

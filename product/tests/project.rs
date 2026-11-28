@@ -65,3 +65,13 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     for(f,count)in[(9,0),(10,2),(29,2),(30,1),(99,1)]{scene.evaluate(&d,f).unwrap();assert_eq!(scene.plan.frames[0].len(),count);}
     assert!(!d.unsupported.is_empty());
 }
+
+#[test]fn optimistic_save_and_timeline_edits(){
+    let t=Temp::new();let s=Store::new(t.0.join("project")).unwrap();let mut d=demo(&s).unwrap();
+    d.parts[1].end=100;d.parts[1].keys.truncate(1);s.save(&d).unwrap();let head=s.head().unwrap().unwrap();
+    let mut e=Editor::new(d.clone()).unwrap();let mut key=scene::sample(&e.doc.parts[1],50);key.x=123.;e.set_key("part-1",key).unwrap();
+    e.move_part("part-1",10).unwrap();assert_eq!(e.doc.parts[1].keys[1].frame,60);
+    e.trim_end("part-1",50).unwrap();assert_eq!(e.doc.parts[1].keys.len(),1);assert!(e.undo().unwrap());assert_eq!(e.doc.parts[1].keys.len(),2);
+    s.save_against(&e.doc,Some(&head)).unwrap();
+    let mut stale=e.doc.clone();stale.revision+=100;assert!(s.save_against(&stale,Some(&head)).is_err());
+}

@@ -4,7 +4,8 @@ use nymi_render_lab::{rig::{RigPlan,Command},premul};
 type Mat=[f64;6];
 const ID:Mat=[1.,0.,0.,1.,0.,0.];
 fn mul(p:Mat,q:Mat)->Mat{let[a,b,c,d,x,y]=p;let[e,f,g,h,u,v]=q;[a*e+b*g,a*f+b*h,c*e+d*g,c*f+d*h,a*u+b*v+x,c*u+d*v+y]}
-fn sample(p:&Part,f:u32)->Key{
+pub fn sample(p:&Part,f:u32)->Key{
+    let f=f.clamp(p.start,p.end-1);
     let i=p.keys.partition_point(|k|k.frame<=f).saturating_sub(1);let a=&p.keys[i];let Some(b)=p.keys.get(i+1)else{return a.clone()};
     let t=f.saturating_sub(a.frame) as f64/(b.frame-a.frame) as f64;let t=t*t*(3.-2.*t);
     let l=|a:f64,b:f64|a+(b-a)*t;

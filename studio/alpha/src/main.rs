@@ -31,19 +31,19 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
     });(tx,results)
 }
 struct App{
-    store:Option<Store>,editor:Option<Editor>,frame:u32,selected:Option<String>,texture:Option<egui::TextureHandle>,
+    store:Option<Store>,head:Option<String>,editor:Option<Editor>,frame:u32,selected:Option<String>,texture:Option<egui::TextureHandle>,
     serial:u64,submitted:u64,shown:u64,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
-    gpu:bool,zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,f64,f64)>,
+    gpu:bool,zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,project::Key)>,
 }
 impl App{
     fn new(path:Option<PathBuf>,smoke:bool)->Self{
-        let(tx,rx)=renderer();let mut a=Self{store:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
+        let(tx,rx)=renderer();let mut a=Self{store:None,head:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
         if let Some(p)=path{a.open(p);}a
     }
     fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
     fn install(&mut self,s:Store,d:Document)->project::Result<()>{
         self.selected=d.parts.iter().find(|p|p.layer>0).or_else(||d.parts.first()).map(|p|p.id.clone());
-        self.editor=Some(Editor::new(d)?);self.store=Some(s);self.frame=0;self.texture=None;self.playing=false;self.drag=None;self.refresh();Ok(())
+        self.head=s.head()?;self.editor=Some(Editor::new(d)?);self.store=Some(s);self.frame=0;self.texture=None;self.playing=false;self.drag=None;self.refresh();Ok(())
     }
     fn may_leave(&self)->bool{!self.editor.as_ref().is_some_and(|e|e.dirty)||rfd::MessageDialog::new().set_title("Alterações não salvas").set_description("Descartar alterações e abrir outro projeto?").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes}
     fn open(&mut self,p:PathBuf){
@@ -57,10 +57,20 @@ impl App{
             let s=Store::new(root)?;let d=if let Some(p)=legacy{project::legacy::import(&p,&s)?}else{project::demo(&s)?};s.save(&d)?;self.install(s,d)?;self.status="Novo projeto salvo".into();Ok(())})();if let Err(e)=result{self.status=e.to_string();}
     }
     fn save(&mut self){
-        if let(Some(s),Some(e))=(&self.store,&mut self.editor){match s.save(&e.doc){Ok(_)=>{e.dirty=false;self.status="Geração salva • original preservado".into()},Err(err)=>self.status=err.to_string()}}
+        if let(Some(s),Some(e))=(&self.store,&mut self.editor){
+            let mut candidate=e.doc.clone();
+            if let Some(rev)=self.head.as_ref().and_then(|h|h.get(..20)).and_then(|n|n.parse::<u64>().ok()){
+                // Recovered an older generation: publish a new revision, never overwrite the corrupt one.
+                if candidate.revision<rev{let Some(next)=rev.checked_add(1)else{self.status="Limite de revisão".into();return;};candidate.revision=next;}
+            }
+            match s.save_against(&candidate,self.head.as_deref()){Ok(p)=>{e.doc.revision=candidate.revision;self.head=p.file_name().and_then(|x|x.to_str()).map(str::to_owned);e.dirty=false;self.status="Geração salva • original preservado".into()},Err(err)=>self.status=err.to_string()}
+        }
     }
     fn history(&mut self,redo:bool){if let Some(e)=self.editor.as_mut(){match if redo{e.redo()}else{e.undo()}{Ok(true)=>self.refresh(),Ok(false)=>{},Err(err)=>self.status=err.to_string()}}}
     fn edit(&mut self,id:&str,f:impl FnOnce(&mut project::Part)){if let Some(e)=self.editor.as_mut(){match e.edit(id,f){Ok(())=>self.refresh(),Err(err)=>self.status=err.to_string()}}}
+    fn set_key(&mut self,id:&str,key:project::Key){if let Some(e)=self.editor.as_mut(){match e.set_key(id,key){Ok(())=>self.refresh(),Err(err)=>self.status=err.to_string()}}}
+    fn move_part(&mut self,id:&str,start:u32){if let Some(e)=self.editor.as_mut(){match e.move_part(id,start){Ok(())=>self.refresh(),Err(err)=>self.status=err.to_string()}}}
+    fn trim_end(&mut self,id:&str,end:u32){if let Some(e)=self.editor.as_mut(){match e.trim_end(id,end){Ok(())=>self.refresh(),Err(err)=>self.status=err.to_string()}}}
     fn seek(&mut self,f:u32){if let Some(e)=&self.editor{let f=f.min(e.doc.duration-1);if f!=self.frame{self.frame=f;self.refresh();}}}
     fn pump(&mut self,ctx:&egui::Context){
         while let Ok(result)=self.rx.try_recv(){if result.serial==self.serial{
@@ -114,10 +124,15 @@ impl eframe::App for App{
         egui::SidePanel::right("properties").default_width(230.).resizable(true).show(ctx,|ui|{
             ui.heading("Inspetor");
             let part=self.editor.as_ref().and_then(|e|e.doc.parts.iter().find(|p|Some(&p.id)==self.selected.as_ref())).cloned();
-            if let Some(p)=part{let id=p.id.clone();ui.label(&p.name);let mut opacity=p.opacity;let mut x=p.keys[0].x;let mut y=p.keys[0].y;let mut r=p.keys[0].rotation;
-                ui.label("Transformação do primeiro keyframe");
-                let changed=ui.add(egui::DragValue::new(&mut x).prefix("X ").speed(1.)).changed()|ui.add(egui::DragValue::new(&mut y).prefix("Y ").speed(1.)).changed()|ui.add(egui::DragValue::new(&mut r).prefix("Rotação ").speed(0.5)).changed()|ui.add(egui::Slider::new(&mut opacity,0..=255).text("Opacidade")).changed();
-                if changed{self.edit(&id,|p|{p.keys[0].x=x;p.keys[0].y=y;p.keys[0].rotation=r;p.opacity=opacity;});}
+            if let Some(p)=part{let id=p.id.clone();ui.label(&p.name);let mut opacity=p.opacity;let mut key=project::scene::sample(&p,self.frame);
+                ui.label(format!("Keyframe {}",key.frame));
+                let changed=ui.add(egui::DragValue::new(&mut key.x).prefix("X ").speed(1.)).changed()|ui.add(egui::DragValue::new(&mut key.y).prefix("Y ").speed(1.)).changed()|ui.add(egui::DragValue::new(&mut key.rotation).prefix("Rotação ").speed(0.5)).changed();
+                if changed||ui.button("Registrar keyframe").clicked(){self.set_key(&id,key);}
+                if ui.add(egui::Slider::new(&mut opacity,0..=255).text("Opacidade")).changed(){self.edit(&id,|p|p.opacity=opacity);}
+                ui.separator();ui.label("Intervalo (quadros)");
+                let mut start=p.start;let mut end=p.end;
+                if ui.add(egui::DragValue::new(&mut start).prefix("Mover início ")).changed(){self.move_part(&id,start);}
+                if ui.add(egui::DragValue::new(&mut end).prefix("Final ")).changed(){self.trim_end(&id,end);}
             }
             ui.separator();ui.add(egui::Slider::new(&mut self.zoom,0.25..=2.).text("Zoom"));
         });
@@ -148,8 +163,8 @@ impl eframe::App for App{
             if self.texture.is_none(){ui.centered_and_justified(|ui|{ui.label("Prévia da cena Full HD");});return;}
             let size=ui.available_size();let scale=(size.x/1920.).min(size.y/1080.).max(0.01)*self.zoom;
             let texture=self.texture.as_ref().unwrap();let response=ui.add(egui::Image::new((texture.id(),egui::vec2(1920.*scale,1080.*scale))).sense(egui::Sense::click_and_drag()));
-            if response.drag_started(){if let Some(p)=self.editor.as_ref().and_then(|e|e.doc.parts.iter().find(|p|Some(&p.id)==self.selected.as_ref())){self.drag=Some((p.id.clone(),p.keys[0].x,p.keys[0].y));}}
-            if response.drag_stopped(){if let Some((id,x,y))=self.drag.take(){let delta=response.drag_delta()/scale;let snap=self.snap;self.edit(&id,|p|{let a=x+delta.x as f64;let b=y+delta.y as f64;p.keys[0].x=if snap{(a/10.).round()*10.}else{a};p.keys[0].y=if snap{(b/10.).round()*10.}else{b};});}}
+            if response.drag_started(){if let Some(p)=self.editor.as_ref().and_then(|e|e.doc.parts.iter().find(|p|Some(&p.id)==self.selected.as_ref())){self.drag=Some((p.id.clone(),project::scene::sample(p,self.frame)));}}
+            if response.drag_stopped(){if let Some((id,mut key))=self.drag.take(){let delta=response.drag_delta()/scale;let snap=self.snap;let a=key.x+delta.x as f64;let b=key.y+delta.y as f64;key.x=if snap{(a/10.).round()*10.}else{a};key.y=if snap{(b/10.).round()*10.}else{b};self.set_key(&id,key);}}
         });
         if self.smoke&&self.shown==self.serial&&self.texture.is_some(){
             if self.smoke_stage==0{let id=self.selected.clone().unwrap();self.seek(30);self.edit(&id,|p|p.opacity=128);self.history(false);self.history(true);self.save();assert!(!self.editor.as_ref().unwrap().dirty);self.smoke_stage=1;}
