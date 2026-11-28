@@ -1,4 +1,4 @@
-name: Windows product and character ecosystem
+name: Windows Nymi ecosystem
 on:
   push:
     paths: ['product/**','fixtures/editor-v6-subset*.json','studio/alpha/**','platform-win/**','render-rs/**','.github/workflows/cycle03-product.yml']
@@ -70,15 +70,25 @@ jobs:
           if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'Character GUI smoke timeout' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path character-smoke/character-smoke.ok)) { throw 'Character GUI smoke failed' }
           Get-Content character-smoke/character-smoke.ok
+      - name: Integrated narrative and Studio GUI smoke
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory ecosystem-smoke | Out-Null
+          $exe = Resolve-Path 'studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList @('ecosystem-smoke','--ecosystem-smoke') -PassThru
+          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'Ecosystem GUI smoke timeout' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path ecosystem-smoke/production-smoke/ecosystem-smoke.ok)) { throw 'Ecosystem GUI smoke failed' }
+          Get-Content ecosystem-smoke/production-smoke/ecosystem-smoke.ok
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: success()
         with:
-          name: nymi-alpha02-windows
+          name: nymi-alpha03-windows
           path: |
             studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe
             studio/alpha/Cargo.lock
             product/Cargo.lock
             smoke-project/
             character-smoke/
+            ecosystem-smoke/
             studio/alpha/README.md
             docs/product-identity.md

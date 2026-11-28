@@ -35,6 +35,7 @@ impl CharacterUi{
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
+    pub fn setup_ecosystem_smoke(&mut self){self.smoke=false;self.demo();self.create();assert!(self.selected().is_some());}
     pub fn draft_pending(&self)->bool{self.draft.as_ref().is_some_and(|(id,m)|self.library.models.get(id)!=Some(m))}
     pub fn discard_draft(&mut self){self.draft=None;}
     pub fn context(&self)->Option<(&std::path::Path,&Library)>{self.store.as_ref().map(|s|(s.assets.root.as_path(),&self.library))}

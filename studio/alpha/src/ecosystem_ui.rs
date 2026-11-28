@@ -15,6 +15,27 @@ impl EcosystemUi{
         let result=(||->project::Result<_>{let s=WorkspaceStore::open(root.to_owned())?;let(w,h,n)=s.load(l)?;Ok((s,w,h,n))})();
         match result{Ok((s,w,h,n))=>{self.store=Some(s);self.w=w;self.head=h;self.status=format!("Workspace aberto • {n} gerações ignoradas");self.script=None;self.scene=None;self.video=None;self.sheet=None;self.script_draft=None;self.scene_draft=None;self.sheet_draft=None;self.video_draft=None;self.refresh();},Err(e)=>{self.store=None;self.status=e.to_string();}}
     }
+    pub fn smoke_setup(&mut self,l:&Library)->project::Result<()>{
+        let c=l.selected.clone().ok_or_else(||project::bad("smoke cast"))?;
+        let mut script=String::new();let mut scene=String::new();
+        if !self.commit(l,|w,s|{
+            script=w.create_script("Roteiro sintético".into(),vec![c.clone()])?;
+            scene=w.create_scene("Studio sintético".into())?;
+            w.add_actor_baked(&scene,l,&c,s)?;
+            let section=Section{id:"opening".into(),title:"Abertura".into(),timeline:"unspecified".into(),blocks:vec![Line{id:"line-1".into(),character_id:c.clone(),kind:"fala".into(),expression:"idle".into(),text_portuguese:"Olá".into(),text_english:"Hello".into(),start_at:Some(1.),duration_seconds:Some(2.)}],..Default::default()};
+            w.scripts.get_mut(&script).unwrap().opening=Some(section);
+            w.sheets.insert(c.clone(),Sheet{character_id:c.clone(),character_name:"Personagem sintético".into(),personality:"Calma".into(),..Default::default()});Ok(())
+        }){return Err(project::bad(&self.status));}
+        self.script=Some(script.clone());self.scene=Some(scene.clone());self.script_draft=self.w.scripts.get(&script).cloned();self.scene_draft=self.w.scenes.get(&scene).cloned();self.refresh();Ok(())
+    }
+    pub fn smoke_done(&mut self,l:&Library)->project::Result<bool>{
+        if self.shown!=self.serial||self.texture.is_none(){return Ok(false);}
+        let s=self.store.as_ref().ok_or_else(||project::bad("workspace smoke"))?;
+        let(w,_,_)=s.load(l)?;if w!=self.w{return Err(project::bad("workspace roundtrip"));}
+        let target=project::Store::new(s.assets.root.join("production-smoke"))?;
+        let d=self.production(l,&target)?;if d.duration!=90||target.recover()?.0!=d{return Err(project::bad("production smoke"));}
+        std::fs::write(target.root.join("ecosystem-smoke.ok"),"roteiro, ficha, studio, render, reabertura e plano de 90 quadros")?;Ok(true)
+    }
     pub fn dirty(&self)->bool{
         self.script_draft.as_ref().is_some_and(|x|self.w.scripts.get(&x.id)!=Some(x))||
         self.sheet_draft.as_ref().is_some_and(|x|self.w.sheets.get(&x.character_id)!=Some(x))||
