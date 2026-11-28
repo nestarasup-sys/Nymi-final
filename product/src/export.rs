@@ -10,7 +10,7 @@ pub enum Backend{Cpu,Dx12}
 #[derive(Clone,Debug,Serialize,Deserialize)]
 pub struct Options{pub first:u32,pub end:u32,pub fps:u32,pub codec:Codec,pub backend:Backend}
 #[derive(Clone,Debug,Serialize,Deserialize)]
-pub struct Report{pub version:u32,pub options:Options,pub revision:u64,pub frames:u32,pub audio_samples:u64,pub wall_ms:u64,pub render_ms:u64,pub write_ms:u64,pub output_bytes:u64,pub output_sha256:String,pub codec:String,pub width:u32,pub height:u32}
+pub struct Report{pub version:u32,pub options:Options,pub revision:u64,pub frames:u32,pub audio_samples:u64,pub wall_ms:u64,pub render_ms:u64,pub write_ms:u64,pub reused_frames:u32,pub base_renders:u32,pub output_bytes:u64,pub output_sha256:String,pub codec:String,pub width:u32,pub height:u32}
 fn cancelled(c:&AtomicBool)->Result<()>{if c.load(Ordering::Relaxed){Err(bad("export cancelled"))}else{Ok(())}}
 fn cmd(exe:&Path)->Command{let mut c=Command::new(exe);#[cfg(windows)]{use std::os::windows::process::CommandExt;c.creation_flags(0x08000000);}c}
 fn kill(c:&mut Child){let _=c.kill();let _=c.wait();}
@@ -74,16 +74,16 @@ fn encode_args(exe:&Path,s:&Store,p:&Plan,o:&Options,count:u32,samples:u64,tmp:&
     a.extend(args(&["-pix_fmt","yuv420p","-color_range","tv","-colorspace","bt709","-color_primaries","bt709","-color_trc","bt709","-c:a","aac","-b:a","192k","-ar","48000","-ac","2","-frames:v"]));a.push(count.to_string().into());
     a.extend(args(&["-video_track_timescale","30000","-movflags","+faststart","-f","mp4"]));a.push(path_arg(tmp));Ok(a)
 }
-struct Encoder{child:Child,tx:Option<SyncSender<Vec<u8>>>,writer:Option<JoinHandle<io::Result<()>>>,log:Option<JoinHandle<Vec<u8>>>}
+struct Encoder{child:Child,tx:Option<SyncSender<Arc<Vec<u8>>>>,writer:Option<JoinHandle<io::Result<()>>>,log:Option<JoinHandle<Vec<u8>>>}
 impl Encoder{
     fn new(exe:&Path,a:Vec<OsString>)->Result<Self>{
         let mut child=cmd(exe).args(a).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped()).spawn()?;
-        let mut stdin=child.stdin.take().unwrap();let mut stderr=child.stderr.take().unwrap();let(tx,rx)=mpsc::sync_channel::<Vec<u8>>(1);
+        let mut stdin=child.stdin.take().unwrap();let mut stderr=child.stderr.take().unwrap();let(tx,rx)=mpsc::sync_channel::<Arc<Vec<u8>>>(1);
         let writer=thread::spawn(move||{while let Ok(b)=rx.recv(){stdin.write_all(&b)?;}stdin.flush()});
         let log=thread::spawn(move||{let mut tail=vec![];let mut b=[0;4096];while let Ok(n)=stderr.read(&mut b){if n==0{break;}tail.extend_from_slice(&b[..n]);if tail.len()>32768{tail.drain(..tail.len()-32768);}}tail});
         Ok(Self{child,tx:Some(tx),writer:Some(writer),log:Some(log)})
     }
-    fn send(&mut self,mut b:Vec<u8>,cancel:&AtomicBool)->Result<()>{
+    fn send(&mut self,mut b:Arc<Vec<u8>>,cancel:&AtomicBool)->Result<()>{
         if b.len()!=FRAME_BYTES{return Err(bad("encoder frame bytes"));}let start=Instant::now();loop{cancelled(cancel)?;if start.elapsed()>WAIT{return Err(bad("encoder backpressure timeout"));}
             match self.tx.as_ref().unwrap().try_send(b){Ok(())=>return Ok(()),Err(TrySendError::Full(v))=>{b=v;thread::sleep(Duration::from_millis(5));},Err(TrySendError::Disconnected(_))=>return Err(bad("encoder stdin closed"))}
         }
@@ -114,17 +114,30 @@ pub fn run(d:&Document,s:&Store,exe:&Path,dest:&Path,o:Options,cancel:&AtomicBoo
     let start=Instant::now();let mut scene=scene::Scene::load(d,s)?;let mut pixels=vec![0u32;(WIDTH*HEIGHT)as usize];let mut overlay=Overlay::new();
     #[cfg(feature="gpu")]let gpu=if o.backend==Backend::Dx12{scene.evaluate(d,o.first)?;Some(pollster::block_on(nymi_render_lab::rig_gpu::Renderer::new(&scene.plan)).map_err(|e|bad(&e.to_string()))?)}else{None};
     #[cfg(not(feature="gpu"))]if o.backend==Backend::Dx12{return Err(bad("DX12 feature unavailable"));}
-    let a=encode_args(exe,s,&plan,&o,count,samples,&tmp,cancel)?;let mut encoder=Encoder::new(exe,a)?;let mut decoder:Option<(usize,Decoder)>=None;let mut render_ms=0u64;let mut write_ms=0u64;
+    let a=encode_args(exe,s,&plan,&o,count,samples,&tmp,cancel)?;let mut encoder=Encoder::new(exe,a)?;let mut decoder:Option<(usize,Decoder)>=None;let mut render_ms=0u64;let mut write_ms=0u64;let mut reused_frames=0;let mut base_renders=0;
+    let mut base=vec![0u32;(WIDTH*HEIGHT)as usize];let mut previous:Option<(u32,Vec<nymi_render_lab::rig::Command>)>=None;let mut final_cache:Option<(Vec<usize>,Arc<Vec<u8>>)>=None;
     for i in 0..count{cancelled(cancel)?;let f=av::source_frame(o.first,i,o.fps)?;let before=Instant::now();
-        #[cfg(feature="gpu")]if let Some(gpu)=&gpu{scene.evaluate(d,f)?;let mut b=Vec::with_capacity(FRAME_BYTES);gpu.write_frame(&scene.plan,0,&mut b).map_err(|e|bad(&e.to_string()))?;for(p,v)in pixels.iter_mut().zip(b.chunks_exact(4)){*p=u32::from_le_bytes(v.try_into().unwrap());}}else{scene.render(d,f,&mut pixels)?;}
-        #[cfg(not(feature="gpu"))]scene.render(d,f,&mut pixels)?;
+        scene.evaluate(d,f)?;
+        let changed=previous.as_ref().is_none_or(|(bg,cmds)|*bg!=scene.plan.background||cmds!=&scene.plan.frames[0]);
+        if changed{
+            #[cfg(feature="gpu")]if let Some(gpu)=&gpu{let mut b=Vec::with_capacity(FRAME_BYTES);gpu.write_frame(&scene.plan,0,&mut b).map_err(|e|bad(&e.to_string()))?;for(p,v)in base.iter_mut().zip(b.chunks_exact(4)){*p=u32::from_le_bytes(v.try_into().unwrap());}}else{scene.plan.render(0,&mut base)?;}
+            #[cfg(not(feature="gpu"))]scene.plan.render(0,&mut base)?;
+            previous=Some((scene.plan.background,scene.plan.frames[0].clone()));final_cache=None;base_renders+=1;
+        }
         let active=plan.clips.iter().enumerate().find(|(_,c)|c.start<=f&&f<c.end);
-        if let Some((j,c))=active{if decoder.as_ref().is_none_or(|(k,_)|*k!=j){decoder=None;decoder=Some((j,Decoder::new(exe,s,c,f)?));}let b=decoder.as_mut().unwrap().1.frame(f,cancel)?;av::blit_video(c.rect,&b,&mut pixels)?;}else{decoder=None;}
-        overlay.draw(&plan,f,&mut pixels)?;let b=nymi_render_lab::words_bytes(&pixels);render_ms+=before.elapsed().as_millis()as u64;
+        let active_text=plan.captions.iter().enumerate().filter(|(_,c)|c.start<=f&&f<c.end).map(|(i,_)|i).collect::<Vec<_>>();
+        let b=if active.is_none()&&final_cache.as_ref().is_some_and(|(text,_)|text==&active_text){reused_frames+=1;final_cache.as_ref().unwrap().1.clone()}
+        else{
+            pixels.copy_from_slice(&base);
+            if let Some((j,c))=active{if decoder.as_ref().is_none_or(|(k,_)|*k!=j){decoder=None;decoder=Some((j,Decoder::new(exe,s,c,f)?));}let b=decoder.as_mut().unwrap().1.frame(f,cancel)?;av::blit_video(c.rect,&b,&mut pixels)?;}else{decoder=None;}
+            overlay.draw(&plan,f,&mut pixels)?;let bytes=Arc::new(nymi_render_lab::words_bytes(&pixels));
+            if active.is_none(){final_cache=Some((active_text,bytes.clone()));}else{final_cache=None;}bytes
+        };
+        render_ms+=before.elapsed().as_millis()as u64;
         let before=Instant::now();encoder.send(b,cancel)?;write_ms+=before.elapsed().as_millis()as u64;progress(i+1,count);
     }
     drop(decoder);encoder.finish(cancel)?;drop(encoder);cancelled(cancel)?;
     check_output(&exe.with_file_name("ffprobe.exe"),&tmp,count,o.fps,samples)?;cancelled(cancel)?;
     let(size,sha)=av::digest_file(&tmp)?;OpenOptions::new().write(true).open(&tmp)?.sync_all()?;fs::hard_link(&tmp,dest)?;
-    Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT})
+    Ok(Report{version:1,options:o,revision:d.revision,frames:count,audio_samples:samples,wall_ms:start.elapsed().as_millis()as u64,render_ms,write_ms,reused_frames,base_renders,output_bytes:size,output_sha256:sha,codec:"h264/aac".into(),width:WIDTH,height:HEIGHT})
 }

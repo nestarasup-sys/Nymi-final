@@ -4,7 +4,7 @@ use std::io::{self,Read};
 const NONE:u32=u32::MAX;
 fn bad(s:&str)->io::Error{io::Error::new(io::ErrorKind::InvalidData,s)}
 fn word(r:&mut impl Read)->io::Result<u32>{let mut b=[0;4];r.read_exact(&mut b)?;Ok(u32::from_le_bytes(b))}
-#[derive(Clone,Debug)]
+#[derive(Clone,Debug,PartialEq,Eq)]
 pub struct Command{
     pub bounds:[u32;4], pub inverse:[i32;6], pub rect:[u32;4],
     pub texture:u32,pub mask:u32,pub opacity:u32,
