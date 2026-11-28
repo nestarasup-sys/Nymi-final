@@ -7,6 +7,7 @@ pub mod legacy;
 pub mod scene;
 pub mod characters;
 pub mod hair_motion;
+pub mod ecosystem;
 pub const FPS:u32=30;
 pub const SAMPLES_PER_FRAME:u64=1600;
 pub const MAX_FRAMES:u32=1_000_000;
