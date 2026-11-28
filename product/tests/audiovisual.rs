@@ -1,5 +1,5 @@
 use nymi_project::{*,audiovisual::*};
-use std::{fs,path::PathBuf,sync::atomic::{AtomicBool,AtomicU64,Ordering}};
+use std::{collections::BTreeMap,fs,path::PathBuf,sync::atomic::{AtomicBool,AtomicU64,Ordering}};
 static NEXT:AtomicU64=AtomicU64::new(0);
 struct Tmp(PathBuf);impl Tmp{fn new()->Self{let p=std::env::temp_dir().join(format!("nymi-av-{}-{}",std::process::id(),NEXT.fetch_add(1,Ordering::Relaxed)));fs::create_dir(&p).unwrap();Self(p)}}impl Drop for Tmp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
 #[test]fn frame_sample_contract(){
@@ -33,4 +33,23 @@ struct Tmp(PathBuf);impl Tmp{fn new()->Self{let p=std::env::temp_dir().join(form
     let t=Tmp::new();let source=t.0.join("source");let s=Store::new(source.clone()).unwrap();let d=demo(&s).unwrap();s.save(&d).unwrap();let b=t.0.join("backup");
     let m=backup::create(&source,&b).unwrap();assert_eq!(backup::verify(&b).unwrap(),m);let restore=t.0.join("restore");backup::restore(&b,&restore).unwrap();assert_eq!(Store::new(restore.clone()).unwrap().recover().unwrap().0,d);assert!(backup::restore(&b,&restore).is_err());
     let p=b.join("payload").join(&m.files[0].path);fs::write(p,b"damaged").unwrap();assert!(backup::verify(&b).is_err());let bad=t.0.join("failed");assert!(backup::restore(&b,&bad).is_err());assert!(!bad.exists());
+}
+
+#[test]fn motion_and_face_snapshot_survive_library_changes(){
+    use nymi_project::characters::*;
+    use nymi_project::ecosystem as eco;
+    let t=Tmp::new();let source=Store::new(t.0.join("source")).unwrap();let target=Store::new(t.0.join("target")).unwrap();let mut l=Library::default();
+    let model=l.publish_model(demo_model(&source).unwrap()).unwrap();let c=l.create("Ana".into(),model.clone(),"female".into()).unwrap();
+    let red=solid(&source,[255,0,0,255]).unwrap();let green=solid(&source,[0,255,0,255]).unwrap();
+    let mut ids=vec![];for img in [red,green]{ids.push(l.publish_component(Component{name:"Boca".into(),category:"mouth".into(),model:model.clone(),bone:"head".into(),image:img,rect:[-30.,0.,60.,30.],layer:20,transform:Transform::default()}).unwrap());}
+    let idle=l.publish_face(FacePreset{name:"Idle".into(),model:model.clone(),components:BTreeMap::from([("mouth".into(),ids[0].clone())])}).unwrap();
+    let talk=l.publish_face(FacePreset{name:"Talk".into(),model,components:BTreeMap::from([("mouth".into(),ids[1].clone())])}).unwrap();
+    l.edit(&c,0,|x|{x.face_mode=Some("idle".into());x.face_presets=BTreeMap::from([("idle".into(),idle),("talk".into(),talk)]);
+        x.motion=Some(Motion{frames:30,channels:BTreeMap::from([("arm".into(),vec![MotionKey{frame:0,transform:Transform{x:110.,y:-90.,..Default::default()}},MotionKey{frame:15,transform:Transform{x:110.,y:-90.,rotation:40.,..Default::default()}}])])});}).unwrap();
+    let mut w=eco::Workspace::default();let scene=w.create_scene("Cena".into()).unwrap();w.add_actor(&scene,&l,&c).unwrap();
+    let id=w.create_script("Roteiro".into(),vec![c.clone()]).unwrap();w.scripts.get_mut(&id).unwrap().opening=Some(eco::Section{id:"opening".into(),timeline:"unspecified".into(),scene_end_seconds:Some(2.),blocks:vec![eco::Line{id:"line".into(),character_id:c.clone(),kind:"fala".into(),expression:"talk".into(),text_portuguese:"Olá".into(),text_english:"Hi".into(),start_at:Some(0.5),duration_seconds:Some(0.5)}],..Default::default()});
+    l.edit(&c,1,|c|{c.motion=None;c.face_presets.clear();c.face_mode=None;}).unwrap();
+    let p=eco::plan(&w,&id,&scene).unwrap();let d=eco::materialize(&w,&p,&source,&target).unwrap();assert!(d.unsupported.is_empty());let arm=d.parts.iter().find(|p|p.id.ends_with("-arm")).unwrap();
+    assert_eq!(scene::sample(arm,0).rotation,0.);assert_eq!(scene::sample(arm,15).rotation,40.);assert_eq!(scene::sample(arm,30).rotation,0.);
+    let av=Plan::from_doc(&d,&target).unwrap();assert_eq!(av.face_cues.len(),1);assert_eq!(av.face_cues[0].start,15);let mut sc=scene::Scene::load(&d,&target).unwrap();let mut a=vec![0;1920*1080];let mut b=a.clone();sc.render(&d,0,&mut a).unwrap();sc.render(&d,15,&mut b).unwrap();assert_ne!(a,b);assert!(b.iter().any(|p|*p==u32::from_le_bytes([0,255,0,255])));assert!(a.iter().any(|p|*p==u32::from_le_bytes([255,0,0,255])));
 }

@@ -20,7 +20,7 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
             let start=Instant::now();
             let result=(||->project::Result<Vec<u8>>{
                 let images=if let Some((s,f))=&job.hair{project::hair_motion::prepare(&mut job.doc,&job.store,s,*f)?}else{std::collections::BTreeMap::new()};
-                let hashes=job.doc.parts.iter().flat_map(|p|std::iter::once(p.asset.clone()).chain(p.mask.clone())).collect::<Vec<_>>();
+                let hashes=job.doc.parts.iter().flat_map(|p|std::iter::once(p.asset.clone()).chain(p.mask.clone())).chain(job.doc.legacy_assets.get(project::audiovisual::INDEX).cloned()).collect::<Vec<_>>();
                 if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load_rasters(&job.doc,&job.store,&images)?));gpu_cache=None;}
                 let scene=&mut cache.as_mut().unwrap().2;
                 let av_hash=job.doc.legacy_assets.get(project::audiovisual::INDEX).cloned();

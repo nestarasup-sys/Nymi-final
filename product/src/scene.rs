@@ -22,15 +22,15 @@ fn cmd(m:Mat,r:[f64;4],atlas:[u32;4],tex:u32,mask:u32,opacity:u8,w:u32,h:u32)->R
     Ok(Command{bounds:[edge(xs,w,false),edge(ys,h,false),edge(xs,w,true),edge(ys,h,true)],inverse:inv,rect:atlas,texture:tex,mask,opacity:u32::from(opacity)})
 }
 /// Uniform atlas pages allocated once per loaded scene. Explicit bounded lab packing, not production atlas.
-pub struct Scene{pub plan:RigPlan,assets:BTreeMap<String,(u32,[u32;4])>}
+pub struct Scene{pub plan:RigPlan,assets:BTreeMap<String,(u32,[u32;4])>,face_cues:Vec<crate::audiovisual::FaceCue>}
 impl Scene{
     pub fn load(d:&Document,store:&Store)->Result<Self>{Self::load_rasters(d,store,&BTreeMap::new())}
     pub fn load_rasters(d:&Document,store:&Store,overrides:&BTreeMap<String,Raster>)->Result<Self>{
-        d.validate()?;let mut imgs=BTreeMap::new();let mut total=0u64;
-        for h in d.parts.iter().flat_map(|p|std::iter::once(&p.asset).chain(p.mask.iter())){
+        d.validate()?;let av=crate::audiovisual::Plan::from_doc(d,store)?;let mut imgs=BTreeMap::new();let mut total=0u64;
+        for h in d.parts.iter().chain(av.face_cues.iter().map(|c|&c.replacement)).flat_map(|p|std::iter::once(&p.asset).chain(p.mask.iter())){
             if !imgs.contains_key(h){let r=if let Some(r)=overrides.get(h){r.clone()}else{decode(&store.asset(h)?)?};total+=u64::from(r.w)*u64::from(r.h);if total>8_388_608{return Err(bad("decoded asset budget"));}imgs.insert(h.clone(),r);}
         }
-        let masked=d.parts.iter().any(|p|p.mask.is_some());
+        let masked=d.parts.iter().chain(av.face_cues.iter().map(|c|&c.replacement)).any(|p|p.mask.is_some());
         let (aw,ah,mut pixels,assets)=if masked{
             // Masks share the original rectangle in another page; keep that contract.
             let aw=imgs.values().map(|r|r.w).max().unwrap_or(1);let ah=imgs.values().map(|r|r.h).max().unwrap_or(1);
@@ -60,7 +60,7 @@ impl Scene{
             (w,h,pixels,assets)
         };
         if pixels.is_empty(){pixels.push(0);}
-        Ok(Self{plan:RigPlan{width:1920,height:1080,background:premul(d.background),atlas_width:aw,atlas_height:ah,pixels,frames:vec![vec![]]},assets})
+        Ok(Self{plan:RigPlan{width:1920,height:1080,background:premul(d.background),atlas_width:aw,atlas_height:ah,pixels,frames:vec![vec![]]},assets,face_cues:av.face_cues})
     }
     pub fn evaluate(&mut self,d:&Document,f:u32)->Result<()>{
         if f>=d.duration{return Err(bad("frame outside project"));}
@@ -76,7 +76,13 @@ impl Scene{
             };cache.insert(p.id.clone(),m);Ok(m)
         }
         let mut cache=BTreeMap::new();let mut draw=vec![];
-        for p in &d.parts{if let Some(m)=world(p,f,&nodes,&tracks,&mut cache,0)?{
+        let active=self.face_cues.iter().filter(|c|c.start<=f&&f<c.end).map(|c|(c.replacement.id.as_str(),&c.replacement)).collect::<BTreeMap<_,_>>();
+        for base in &d.parts{if let Some(mut m)=world(base,f,&nodes,&tracks,&mut cache,0)?{
+            let p=if let Some(v)=active.get(base.id.as_str()){
+                let parent=v.parent.as_deref().and_then(|id|nodes.get(id)).ok_or_else(||bad("face cue parent"))?;
+                let Some(parent_m)=world(parent,f,&nodes,&tracks,&mut cache,0)? else{continue};
+                m=mul(parent_m,matrix(v.keys[0].clone()));*v
+            }else{base};
             let(tex,r)=*self.assets.get(&p.asset).ok_or_else(||bad("asset cache stale"))?;
             let mask=if let Some(h)=&p.mask{let(i,mr)=*self.assets.get(h).ok_or_else(||bad("mask cache stale"))?;if mr!=r{return Err(bad("mask dimensions"));}i}else{u32::MAX};
             draw.push((p.layer,&p.id,cmd(m,p.rect,r,tex,mask,p.opacity,1920,1080)?));

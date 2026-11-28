@@ -39,6 +39,7 @@ impl Default for Library{fn default()->Self{Self{version:1,revision:0,models:BTr
 fn digest_value<T:Serialize>(v:&T)->Result<String>{Ok(hash(&serde_json::to_vec(v)?))}
 fn name_ok(s:&str)->bool{!s.trim().is_empty()&&s.len()<=320}
 const FACE:&[&str]=&["olhos","rosto","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"];
+pub fn is_face_part(id:&str)->bool{id.strip_prefix("equipment-").is_some_and(|c|FACE.contains(&c))}
 const CATEGORIES:&[&str]=&["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"];
 impl Library{
     pub fn publish_model(&mut self,m:Model)->Result<String>{

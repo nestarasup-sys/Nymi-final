@@ -10,21 +10,35 @@ pub struct Caption{pub start:u32,pub end:u32,pub kind:String,pub pt:String,pub e
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Clip{pub start:u32,pub end:u32,pub source_start:u32,pub digest:String,pub size:u64,pub extension:String,pub rect:[u32;4],pub audio:bool}
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FaceCue{pub start:u32,pub end:u32,pub replacement:Part}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize,Default)]
 #[serde(deny_unknown_fields)]
-pub struct Plan{pub captions:Vec<Caption>,pub clips:Vec<Clip>,pub english:bool}
+pub struct Plan{pub captions:Vec<Caption>,pub clips:Vec<Clip>,pub english:bool,#[serde(default)]pub face_cues:Vec<FaceCue>}
 fn rect(r:[u32;4])->bool{r[2]>0&&r[3]>0&&r[0].checked_add(r[2]).is_some_and(|x|x<=WIDTH)&&r[1].checked_add(r[3]).is_some_and(|y|y<=HEIGHT)}
 impl Plan{
     pub fn validate(&self,duration:u32)->Result<()>{
-        if self.captions.len()>10000||self.clips.len()>500{return Err(bad("AV item limits"));}
+        if self.captions.len()>10000||self.clips.len()>500||self.face_cues.len()>20000{return Err(bad("AV item limits"));}
         for c in &self.captions{if c.start>=c.end||c.end>duration||!rect(c.rect)||!matches!(c.kind.as_str(),"fala"|"pensamento"|"narrador")||c.pt.len()>10000||c.en.len()>10000{return Err(bad("caption range/geometry"));}}
         let mut intervals=vec![];
         for c in &self.clips{if c.start>=c.end||c.end>duration||c.source_start.checked_add(c.end-c.start).is_none_or(|f|f>MAX_FRAMES)||!valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v")||c.size==0||c.size>16*1024*1024*1024||!rect(c.rect){return Err(bad("media clip range/geometry"));}intervals.push((c.start,c.end));}
-        intervals.sort();if intervals.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping video clips not implemented"));}Ok(())
+        intervals.sort();if intervals.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping video clips not implemented"));}
+        let mut times:BTreeMap<&str,Vec<(u32,u32)>>=BTreeMap::new();
+        for c in &self.face_cues{let p=&c.replacement;if c.start>=c.end||c.end>duration||!valid_id(&p.id)||!valid_hash(&p.asset)||p.mask.as_ref().is_some_and(|h|!valid_hash(h))||p.parent.is_none()||p.keys.len()!=1||p.keys[0].frame!=0||p.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||p.rect[2]<=0.||p.rect[3]<=0.{return Err(bad("face cue geometry/range"));}
+            let k=&p.keys[0];if [k.x,k.y,k.rotation,k.sx,k.sy].iter().any(|x|!x.is_finite()||x.abs()>8192.)||k.sx.abs()<0.01||k.sy.abs()<0.01||k.sx.abs()>16.||k.sy.abs()>16.{return Err(bad("face cue transform"));}
+            times.entry(&p.id).or_default().push((c.start,c.end));}
+        for t in times.values_mut(){t.sort();if t.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping face cues"));}}Ok(())
     }
-    pub fn from_doc(d:&Document,s:&Store)->Result<Self>{let p=if let Some(h)=d.legacy_assets.get(INDEX){serde_json::from_slice(&s.asset(h)?)?}else{Self::default()};p.validate(d.duration)?;Ok(p)}
-    pub fn attach(&self,d:&mut Document,s:&Store)->Result<()>{self.validate(d.duration)?;d.legacy_assets.insert(INDEX.into(),s.put(&serde_json::to_vec(self)?)?);Ok(())}
-    pub fn verify_media(&self,s:&Store)->Result<()> {let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file(&path)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
+    pub fn validate_document(&self,d:&Document)->Result<()>{
+        self.validate(d.duration)?;let parts=d.parts.iter().map(|p|(p.id.as_str(),p)).collect::<BTreeMap<_,_>>();
+        for cue in &self.face_cues{let p=&cue.replacement;let base=parts.get(p.id.as_str()).ok_or_else(||bad("face cue target missing"))?;
+            if base.parent!=p.parent||base.track!=p.track||d.parts.iter().any(|x|x.parent.as_deref()==Some(p.id.as_str()))||cue.start<base.start||cue.end>base.end{return Err(bad("face cue requires compatible leaf and interval"));}}
+        Ok(())
+    }
+    pub fn from_doc(d:&Document,s:&Store)->Result<Self>{let p=if let Some(h)=d.legacy_assets.get(INDEX){serde_json::from_slice(&s.asset(h)?)?}else{Self::default()};p.validate_document(d)?;Ok(p)}
+    pub fn attach(&self,d:&mut Document,s:&Store)->Result<()>{self.validate_document(d)?;d.legacy_assets.insert(INDEX.into(),s.put(&serde_json::to_vec(self)?)?);Ok(())}
+    pub fn verify_media(&self,s:&Store)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file(&path)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
 }
 pub fn media_path(s:&Store,c:&Clip)->Result<PathBuf>{
     if !valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v"){return Err(bad("media path"));}
