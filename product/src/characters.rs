@@ -27,7 +27,7 @@ pub struct MotionKey{pub frame:u32,pub transform:Transform}
 pub struct Motion{pub frames:u32,pub channels:BTreeMap<String,Vec<MotionKey>>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Character{pub id:String,pub name:String,pub gender:String,pub model:String,pub pose:Option<u8>,pub revision:u64,
- pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,pub archived:bool}
+ pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,#[serde(default)] pub hair_settings:Option<crate::hair_motion::Settings>,pub archived:bool}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Library{pub version:u32,pub revision:u64,pub models:BTreeMap<String,Model>,pub slots:BTreeMap<u8,String>,
 pub components:BTreeMap<String,Component>,#[serde(default)] pub wardrobe:BTreeMap<String,Wardrobe>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
@@ -49,7 +49,7 @@ impl Library{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
         if self.characters.contains_key(&id){return Err(bad("ID collision"));}
-        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false});self.selected=Some(id.clone());Ok(id)
+        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,hair_settings:None,archived:false});self.selected=Some(id.clone());Ok(id)
     }
     pub fn edit(&mut self,id:&str,expected:u64,f:impl FnOnce(&mut Character))->Result<bool>{
         let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
@@ -69,6 +69,7 @@ impl Library{
         let m=self.models.get(&c.model).ok_or_else(||bad("missing model revision"))?;
         if !name_ok(&c.name)||!valid_id(&c.id)||!matches!(c.gender.as_str(),"female"|"male"){return Err(bad("character metadata"));}
         for (v,(a,b)) in c.proportions.iter().zip([(50,150),(60,150),(60,140),(60,140),(60,140),(60,140)]){if *v<a||*v>b{return Err(bad("proportions"));}}
+        if let Some(s)=&c.hair_settings{s.validate()?;}
         let pose=c.pose.map(|p|m.poses.get(&p).ok_or_else(||bad("pose missing"))).transpose()?;
         let bones=pose.and_then(|p|p.bones.as_ref()).unwrap_or(&m.bones);
         let ids=bones.iter().map(|b|b.id.as_str()).collect::<BTreeSet<_>>();
@@ -116,7 +117,7 @@ impl Library{
             if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
             if let Some(src)=&m.source{store.asset(src)?;}for h in m.source_assets.values(){store.asset(h)?;}
             for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
-            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,archived:false};
+            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,hair_settings:None,archived:false};
             self.resolve(&c,0)?;
             for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}if let Some(src)=&p.source{store.asset(src)?;}if let Some(bones)=&p.bones{if bones.len()>128||bones.iter().any(|b|!m.bones.iter().any(|base|base.id==b.id)){return Err(bad("pose parts"));}for b in bones{store.asset(&b.image)?;}}c.pose=Some(*slot);self.resolve(&c,0)?;}
         }
