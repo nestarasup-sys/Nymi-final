@@ -1,0 +1,8 @@
+# Diagnóstico legado — ciclo 02
+
+CI Windows Node 22.22.0, npm ci --ignore-scripts: 584/586, zero dependências ausentes. [Run](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46093553594). As falhas foram identificadas, não alteramos a referência.
+
+1. tests/body-joint-bridge-layering.test.mjs: "composição do personagem desenha a ponte antes das partes de pele". O teste busca `for (const { part } of parts)` e `for (const id of order)`; characterLayerRenderer.ts passou a usar loadCharacterPartImages e laços indexados. A chamada drawEnabledBodyJointBridges continua antes dos desenhos de pele, tanto em renderArtwork quanto em renderArtworkWithHair, depois de back hair neste último. Classificação: asserção estrutural obsoleta, não prova regressão de pixels. Novo motor deve testar ordem efetiva/golden, não copiar regex.
+2. tests/editor-v6-data-sources.test.mjs: "refresh assíncrono não substitui elementos e blocos alterados enquanto o bake estava pendente". O teste muda width de elemento/bloco enquanto o snapshot está sendo preparado, e exige proteção contra substituir edições mais recentes. Classificação: possível risco funcional de atualização concorrente; investigar implementação e adicionar teste de revisão/compare-and-swap à nova arquitetura. Não maquiar teste.
+
+O benchmark histórico de 200 s usa pacote de importação autorizado em out/editor-v6-stress/backups, ausente do ZIP de fonte. Não inventar baseline equivalente. A CI tenta build isolado, ferramenta FFmpeg pinada e stress sintético silencioso de 30 s; não é o projeto histórico nem garante quatro renderizadores.

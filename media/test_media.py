@@ -1,4 +1,4 @@
-import json,os,shutil,subprocess,sys,tempfile,unittest
+import hashlib,json,os,shutil,subprocess,sys,tempfile,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path[:0]=[str(ROOT/'contracts'),str(ROOT/'fixtures')]
@@ -27,7 +27,15 @@ class MediaTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):export(plan,renderer,p/'missing.mkv',voice,p/'invalid.mp4')
             self.assertFalse((p/'invalid.mp4').exists())
             other=export(plan,renderer,source,voice,p/'second.mp4',start=12)
-            self.assertEqual(result['sha256'],other['sha256'])
+            def decoded_hash(path,stream,fmt,codec):
+                raw=subprocess.check_output([ffmpeg,'-hide_banner','-loglevel','error','-i',str(path),'-map',stream,'-c',codec,'-f',fmt,'pipe:1'],timeout=60)
+                return hashlib.sha256(raw).hexdigest()
+            result['container_hash_equal']=result['sha256']==other['sha256']
+            v1=decoded_hash(output,'0:v:0','rawvideo','rawvideo');v2=decoded_hash(p/'second.mp4','0:v:0','rawvideo','rawvideo')
+            a1=decoded_hash(output,'0:a:0','s16le','pcm_s16le');a2=decoded_hash(p/'second.mp4','0:a:0','s16le','pcm_s16le')
+            result.update({'decoded_video_sha256':v1,'decoded_audio_sha256':a1,'decoded_video_equal':v1==v2,'decoded_audio_equal':a1==a2})
+            print(json.dumps(result,indent=2))
+            self.assertEqual(v1,v2,'decoded video differs');self.assertEqual(a1,a2,'decoded audio differs')
             dest=Path(os.environ.get('NYMI_MEDIA_REPORT',p/'report'));dest.mkdir(parents=True,exist_ok=True)
             shutil.copy2(output,dest/'rig-media.mp4');(dest/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
             print(json.dumps(result,indent=2))

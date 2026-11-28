@@ -33,7 +33,7 @@ def export(plan,renderer,source,voice,output,backend='cpu',encoder='libx264',sta
                       '-f','rawvideo','-pix_fmt','rgba','-s',f'{w}x{h}','-r','30','-i','pipe:0',
                       '-i',str(Path(source).resolve()),'-i',str(Path(voice).resolve()),'-filter_complex',filters,
                       '-map','[video]','-map','[audio]','-c:v',encoder,'-pix_fmt','yuv420p',
-                      '-c:a','aac','-b:a','192k','-video_track_timescale','30000','-progress','pipe:2']
+                      '-c:a','aac','-b:a','192k','-threads:a','1','-fflags','+bitexact','-flags:v','+bitexact','-flags:a','+bitexact','-video_track_timescale','30000','-progress','pipe:2']
                 args+=['-preset','veryfast','-crf','18','-threads:v','2'] if encoder=='libx264' else ['-b:v','12M']
                 enc=subprocess.Popen(args+[str(candidate)],stdin=r.stdout,stdout=subprocess.DEVNULL,stderr=progress)
                 r.stdout.close()
