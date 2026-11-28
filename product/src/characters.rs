@@ -85,7 +85,7 @@ impl Library{
             // Root width/height and scale; head-local dimensions are independent.
             if b.parent.is_none(){t.sx*=f64::from(c.proportions[0])*f64::from(c.proportions[4])/10000.;t.sy*=f64::from(c.proportions[0])*f64::from(c.proportions[5])/10000.;}
             if b.name.to_lowercase().contains("head")||b.name.to_lowercase().contains("cabeça"){t.sx*=f64::from(c.proportions[1])*f64::from(c.proportions[2])/10000.;t.sy*=f64::from(c.proportions[1])*f64::from(c.proportions[3])/10000.;}
-            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,c.image_overrides.get(&b.id).unwrap_or(&b.image).clone(),t,b.hidden||o.is_some_and(|o|o.hidden),o.map_or(255,|o|o.opacity));
+            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,c.image_overrides.get(&b.id).unwrap_or(&b.image).clone(),t,false,if b.hidden||o.is_some_and(|o|o.hidden){0}else{o.map_or(255,|o|o.opacity)});
         }
         for (category,h) in &c.equipped{
             let a=self.components.get(h).ok_or_else(||bad("component missing"))?;
@@ -161,8 +161,29 @@ pub fn import_model(path:&Path,store:&Store)->Result<Model>{
         let layer=order.iter().position(|s|*s==id).unwrap_or(order.len()+i) as i32;
         bones.push(Bone{id,name,parent:None,layer,rect:[-w*scale/2.,-h*scale/2.,w*scale,h*scale],image,transform:Transform{x:960.+(x+w/2.-width/2.)*scale,y:540.+(y+h/2.-height/2.)*scale,rotation:r,..Default::default()},hidden});
     }
-    let mut warnings=vec!["Importação parcial: geometria estática normalizada para preview; campos originais preservados".into()];
-    if v["joints"].as_array().is_some_and(|a|!a.is_empty()){warnings.push("Juntas/âncoras legadas ainda não convertidas para hierarquia".into());}
+    // Convert source canvas pivots to local parent transforms while retaining the assembled pose.
+    let mut parents=BTreeMap::<String,String>::new();let mut anchors=BTreeMap::<String,(f64,f64)>::new();
+    if let Some(joints)=v["joints"].as_array(){for j in joints{
+        let parent=j["parentPartId"].as_str().ok_or_else(||bad("joint parent"))?;
+        let child=j["childPartId"].as_str().ok_or_else(||bad("joint child"))?;
+        if !bones.iter().any(|b|b.id==parent)||!bones.iter().any(|b|b.id==child)||parent==child||parents.insert(child.into(),parent.into()).is_some(){return Err(bad("ambiguous joint hierarchy"));}
+        for(id,k)in[(parent,"parentAnchor"),(child,"childAnchor")]{
+            let p=&j[k];anchors.entry(id.into()).or_insert((number(p,"x")?,number(p,"y")?));
+        }
+    }}
+    for p in parts{if p["jointAnchor"].is_object(){let id=p["id"].as_str().unwrap();anchors.insert(id.into(),(number(&p["jointAnchor"],"x")?,number(&p["jointAnchor"],"y")?));}}
+    for b in &mut bones{if let Some((x,y))=anchors.get(&b.id){
+        let(px,py)=(960.+(*x-width/2.)*scale,540.+(*y-height/2.)*scale);
+        let(s,c)=(-b.transform.rotation).to_radians().sin_cos();let(dx,dy)=(b.transform.x-px,b.transform.y-py);
+        b.rect[0]+=c*dx-s*dy;b.rect[1]+=s*dx+c*dy;b.transform.x=px;b.transform.y=py;
+    }}
+    let world=bones.iter().map(|b|(b.id.clone(),b.transform.clone())).collect::<BTreeMap<_,_>>();
+    for b in &mut bones{if let Some(parent)=parents.get(&b.id){
+        let p=&world[parent];let(s,c)=(-p.rotation).to_radians().sin_cos();let(dx,dy)=(b.transform.x-p.x,b.transform.y-p.y);
+        b.transform.x=c*dx-s*dy;b.transform.y=s*dx+c*dy;b.transform.rotation-=p.rotation;b.parent=Some(parent.clone());
+    }}
+    let mut warnings=vec!["Importação parcial: geometria normalizada para preview; campos originais preservados".into()];
+    if !parents.is_empty(){warnings.push("Hierarquia de juntas convertida; regras de encaixe fixo, ponte de pele e deformação ainda não validadas".into());}
     if v["maleTorso"].is_object(){warnings.push("Torso masculino ainda não resolvido".into());}
     Ok(Model{name,slot,bones,poses:BTreeMap::new(),source:Some(store.put(&raw)?),warnings})
 }

@@ -29,10 +29,35 @@ impl Scene{
         for h in d.parts.iter().flat_map(|p|std::iter::once(&p.asset).chain(p.mask.iter())){
             if !imgs.contains_key(h){let r=decode(&store.asset(h)?)?;total+=u64::from(r.w)*u64::from(r.h);if total>8_388_608{return Err(bad("decoded asset budget"));}imgs.insert(h.clone(),r);}
         }
-        let aw=imgs.values().map(|r|r.w).max().unwrap_or(1);let ah=imgs.values().map(|r|r.h).max().unwrap_or(1);
-        if u64::from(aw)*u64::from(ah)*imgs.len() as u64>8_388_608{return Err(bad("atlas budget: production packing pending"));}
-        let mut pixels=vec![];let mut assets=BTreeMap::new();
-        for(h,r)in imgs{let page=assets.len() as u32;assets.insert(h,(page,[0,0,r.w,r.h]));for y in 0..ah{for x in 0..aw{pixels.push(if x<r.w&&y<r.h{premul(r.rgba[(y*r.w+x)as usize])}else{0});}}}
+        let masked=d.parts.iter().any(|p|p.mask.is_some());
+        let (aw,ah,mut pixels,assets)=if masked{
+            // Masks share the original rectangle in another page; keep that contract.
+            let aw=imgs.values().map(|r|r.w).max().unwrap_or(1);let ah=imgs.values().map(|r|r.h).max().unwrap_or(1);
+            if u64::from(aw)*u64::from(ah)*imgs.len() as u64>8_388_608{return Err(bad("masked atlas budget"));}
+            let mut pixels=vec![];let mut assets=BTreeMap::new();
+            for(h,r)in imgs{let page=assets.len() as u32;assets.insert(h,(page,[0,0,r.w,r.h]));for y in 0..ah{for x in 0..aw{pixels.push(if x<r.w&&y<r.h{premul(r.rgba[(y*r.w+x)as usize])}else{0});}}}
+            (aw,ah,pixels,assets)
+        }else{
+            // Deterministic shelf packing; choose the smallest valid padded area.
+            let mut order=imgs.iter().collect::<Vec<_>>();
+            order.sort_by(|a,b|b.1.h.cmp(&a.1.h).then_with(||b.1.w.cmp(&a.1.w)).then_with(||a.0.cmp(b.0)));
+            let mut best:Option<(u32,u32,BTreeMap<String,(u32,[u32;4])>)>=None;
+            for w in [256u32,512,1024,2048,4096]{
+                let(mut x,mut y,mut row)=(0u32,0u32,0u32);let mut pos=BTreeMap::new();let mut ok=true;
+                for(h,r)in &order{
+                    if r.w>w{ok=false;break;}
+                    if x+r.w>w{y+=row;x=0;row=0;}
+                    if y+r.h>4096{ok=false;break;}
+                    pos.insert((*h).clone(),(0,[x,y,r.w,r.h]));x+=r.w;row=row.max(r.h);
+                }
+                let hh=(y+row).max(1);let area=u64::from(w)*u64::from(hh);
+                if ok&&area<=8_388_608&&best.as_ref().is_none_or(|(a,b,_)|area<u64::from(*a)*u64::from(*b)){best=Some((w,hh,pos));}
+            }
+            let(w,h,assets)=best.ok_or_else(||bad("packed atlas budget"))?;
+            let mut pixels=vec![0;(w*h)as usize];
+            for(key,r)in &imgs{let(_,rect)=assets[key];for y in 0..r.h{for x in 0..r.w{pixels[((rect[1]+y)*w+rect[0]+x)as usize]=premul(r.rgba[(y*r.w+x)as usize]);}}}
+            (w,h,pixels,assets)
+        };
         if pixels.is_empty(){pixels.push(0);}
         Ok(Self{plan:RigPlan{width:1920,height:1080,background:premul(d.background),atlas_width:aw,atlas_height:ah,pixels,frames:vec![vec![]]},assets})
     }

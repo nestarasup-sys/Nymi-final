@@ -56,3 +56,9 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     let d=scene_snapshot(&l,&a,&s.assets,&target,0).unwrap();target.save(&d).unwrap();assert_eq!(d.duration,300);assert_eq!(d.parts[0].asset,color);assert_eq!(l.models[&h].bones[0].image,source);
     let link:CharacterLink=serde_json::from_slice(&fs::read(target.root.join("character-source.json")).unwrap()).unwrap();assert_eq!(link.character_id,a);assert_eq!(link.character_revision,1);
 }
+
+#[test]fn packed_atlas_avoids_uniform_padding(){
+    let t=Temp::new();let s=Store::new(t.0.clone()).unwrap();let mut d=demo(&s).unwrap();
+    let im=image::RgbaImage::from_pixel(2048,1024,image::Rgba([20u8,30,40,255]));let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png).unwrap();d.parts[0].asset=s.put(&b.into_inner()).unwrap();
+    let mut scene=scene::Scene::load(&d,&s).unwrap();assert!(scene.plan.pixels.len()<3_000_000);let mut pixels=vec![0;1920*1080];scene.render(&d,0,&mut pixels).unwrap();assert_eq!(pixels[0].to_le_bytes(),[20,30,40,255]);
+}
