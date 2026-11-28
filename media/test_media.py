@@ -1,0 +1,34 @@
+import json,os,shutil,subprocess,sys,tempfile,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(ROOT/'contracts'),str(ROOT/'fixtures')]
+from generate_rig import demo
+from rig_plan import compile_rig
+from rig_export import export,media_tools
+
+class MediaTests(unittest.TestCase):
+    def test_real_decoded_media(self):
+        renderer=os.environ.get('NYMI_RENDERER')
+        if not renderer:self.skipTest('NYMI_RENDERER not configured')
+        ffmpeg,_=media_tools()
+        with tempfile.TemporaryDirectory() as temp:
+            p=Path(temp);doc=demo();doc['background']=0
+            plan=p/'rig.nmp';compile_rig(doc,plan)
+            source=p/'source.mkv';voice=p/'voice.wav'
+            subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=320x240:rate=24:duration=3','-f','lavfi','-i','sine=frequency=440:sample_rate=44100:duration=3','-c:v','ffv1','-c:a','pcm_s16le',str(source)],check=True,timeout=60)
+            subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-f','lavfi','-i','sine=frequency=880:sample_rate=48000:duration=2','-c:a','pcm_s16le',str(voice)],check=True,timeout=60)
+            output=p/'video.mp4';result=export(plan,renderer,source,voice,output,start=12)
+            self.assertEqual(result['frames'],60);self.assertEqual(result['pts_step'],1000)
+            with self.assertRaises(FileExistsError):export(plan,renderer,source,voice,output)
+            cancel=p/'cancel';cancel.touch()
+            with self.assertRaises(RuntimeError):export(plan,renderer,source,voice,p/'cancelled.mp4',cancel=cancel)
+            self.assertFalse((p/'cancelled.mp4').exists())
+            cancel.unlink()
+            with self.assertRaises(RuntimeError):export(plan,renderer,p/'missing.mkv',voice,p/'invalid.mp4')
+            self.assertFalse((p/'invalid.mp4').exists())
+            other=export(plan,renderer,source,voice,p/'second.mp4',start=12)
+            self.assertEqual(result['sha256'],other['sha256'])
+            dest=Path(os.environ.get('NYMI_MEDIA_REPORT',p/'report'));dest.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(output,dest/'rig-media.mp4');(dest/'result.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
+            print(json.dumps(result,indent=2))
+if __name__=='__main__':unittest.main()

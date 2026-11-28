@@ -1,0 +1,27 @@
+name: Cycle 02 media
+on:
+  push:
+    paths: ['media/**', 'render-rs/**', 'contracts/rig_plan.py', '.github/workflows/cycle02-media.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: cargo build --locked --release --manifest-path render-rs/Cargo.toml
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Decode, compose, mix and validate
+        run: |
+          export NYMI_RENDERER="$PWD/render-rs/target/release/nymi-render-lab"
+          export NYMI_MEDIA_REPORT="$PWD/media-report"
+          python -m unittest discover -s media -p 'test_media.py' -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rig-media-demo
+          path: media-report/
