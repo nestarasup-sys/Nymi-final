@@ -87,6 +87,7 @@ impl CharacterUi{
                 ui.text_edit_singleline(&mut self.name);
                 ui.horizontal(|ui|{ui.selectable_value(&mut self.gender,"female".into(),"Feminino");ui.selectable_value(&mut self.gender,"male".into(),"Masculino");});
                 if ui.button("+ Novo personagem").clicked(){self.create();}
+                if ui.button("Importar personagens (subset)").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{import_roster(&p,s,l)?;Ok(())});}}
                 ui.separator();
                 let archived=self.library.characters.values().filter(|c|c.archived).cloned().collect::<Vec<_>>();if !archived.is_empty(){ui.collapsing("Arquivados",|ui|for c in archived{if ui.button(format!("Restaurar {}",c.name)).clicked(){self.commit(|l,_|l.restore(&c.id));}});}
                 let list=self.library.characters.values().filter(|c|!c.archived&&c.name.to_lowercase().contains(&self.query.to_lowercase())).cloned().collect::<Vec<_>>();
@@ -102,7 +103,7 @@ impl CharacterUi{
                 let Some(m)=self.library.models.get(&c.model).cloned()else{return};
                 egui::ScrollArea::vertical().show(ui,|ui|{
                     match self.tab{
-                        0=>{ui.label(format!("Modelo: {} • revisão fixada",m.name));ui.label("Pose");if ui.selectable_label(c.pose.is_none(),"Base").clicked(){self.edit(&c,|c|c.pose=None);}
+                        0=>{ui.label(format!("Modelo: {} • revisão fixada",m.name));if c.legacy_source.is_some(){ui.label("Importação parcial: aparência original preservada no manifesto, ainda não convertida.");}ui.label("Pose");if ui.selectable_label(c.pose.is_none(),"Base").clicked(){self.edit(&c,|c|c.pose=None);}
                             for (slot,p) in &m.poses{if ui.selectable_label(c.pose==Some(*slot),format!("{slot:02} • {}",p.name)).clicked(){self.edit(&c,|c|c.pose=Some(*slot));}}
                             if let Some(latest)=self.library.slots.get(&m.slot).filter(|h|*h!=&c.model).cloned(){if ui.button("Atualizar revisão do modelo").clicked(){self.commit(|l,_|{if !l.change_model(&c.id,c.revision,latest)?{return Err(project::bad("revisão obsoleta"));}Ok(())});}}
                         }

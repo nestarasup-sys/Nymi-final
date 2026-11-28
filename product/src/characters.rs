@@ -11,7 +11,9 @@ pub struct Bone{pub id:String,pub name:String,pub parent:Option<String>,pub laye
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Pose{pub name:String,pub transforms:BTreeMap<String,Transform>,#[serde(default)] pub bones:Option<Vec<Bone>>,#[serde(default)] pub source:Option<String>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
-pub struct Model{pub name:String,pub slot:u8,pub bones:Vec<Bone>,pub poses:BTreeMap<u8,Pose>,pub source:Option<String>,#[serde(default)] pub source_assets:BTreeMap<String,String>,pub warnings:Vec<String>}
+pub struct MaleTorso{pub bone:String,pub image:String,pub ratio:[f64;2],pub offset:[f64;2],pub rotation:f64}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct Model{pub name:String,pub slot:u8,pub bones:Vec<Bone>,pub poses:BTreeMap<u8,Pose>,pub source:Option<String>,#[serde(default)] pub source_assets:BTreeMap<String,String>,#[serde(default,skip_serializing_if="Option::is_none")] pub male_torso:Option<MaleTorso>,pub warnings:Vec<String>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Component{pub name:String,pub category:String,pub model:String,pub bone:String,pub image:String,pub rect:[f64;4],pub layer:i32,pub transform:Transform}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
@@ -29,7 +31,7 @@ pub struct MotionKey{pub frame:u32,pub transform:Transform}
 pub struct Motion{pub frames:u32,pub channels:BTreeMap<String,Vec<MotionKey>>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Character{pub id:String,pub name:String,pub gender:String,pub model:String,pub pose:Option<u8>,pub revision:u64,
- pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,#[serde(default)] pub face_presets:BTreeMap<String,String>,#[serde(default)] pub face_mode:Option<String>,#[serde(default)] pub hair_settings:Option<crate::hair_motion::Settings>,pub archived:bool}
+ pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,#[serde(default)] pub face_presets:BTreeMap<String,String>,#[serde(default)] pub face_mode:Option<String>,#[serde(default)] pub hair_settings:Option<crate::hair_motion::Settings>,#[serde(default,skip_serializing_if="Option::is_none")] pub legacy_source:Option<String>,pub archived:bool}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Library{pub version:u32,pub revision:u64,pub models:BTreeMap<String,Model>,pub slots:BTreeMap<u8,String>,
 pub components:BTreeMap<String,Component>,#[serde(default)] pub wardrobe:BTreeMap<String,Wardrobe>,#[serde(default)] pub face_presets:BTreeMap<String,FacePreset>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
@@ -56,7 +58,7 @@ impl Library{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
         if self.characters.contains_key(&id){return Err(bad("ID collision"));}
-        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,archived:false});self.selected=Some(id.clone());Ok(id)
+        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,legacy_source:None,archived:false});self.selected=Some(id.clone());Ok(id)
     }
     pub fn edit(&mut self,id:&str,expected:u64,f:impl FnOnce(&mut Character))->Result<bool>{
         let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
@@ -112,13 +114,14 @@ impl Library{
             parts.push(Part{id,name,parent,track,layer,start:0,end:1,rect,asset:image,mask:None,opacity,keys:vec![t.key(0)]});
         };
         for b in bones{
-            let mut t=pose.and_then(|p|p.transforms.get(&b.id)).unwrap_or(&b.transform).clone();
+            let mut rect=b.rect;let mut image=b.image.clone();let mut t=pose.and_then(|p|p.transforms.get(&b.id)).unwrap_or(&b.transform).clone();
             if let Some(motion)=&c.motion{if let Some(keys)=motion.channels.get(&b.id){t=sample_motion(keys,frame%motion.frames);}}
             let o=c.overrides.get(&b.id);if let Some(v)=o.and_then(|o|o.transform.as_ref()){t=v.clone();}
             // Root width/height and scale; head-local dimensions are independent.
             if b.parent.is_none(){t.sx*=f64::from(c.proportions[0])*f64::from(c.proportions[4])/10000.;t.sy*=f64::from(c.proportions[0])*f64::from(c.proportions[5])/10000.;}
             if b.name.to_lowercase().contains("head")||b.name.to_lowercase().contains("cabeça"){t.sx*=f64::from(c.proportions[1])*f64::from(c.proportions[2])/10000.;t.sy*=f64::from(c.proportions[1])*f64::from(c.proportions[3])/10000.;}
-            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,c.image_overrides.get(&b.id).unwrap_or(&b.image).clone(),t,false,if b.hidden||o.is_some_and(|o|o.hidden){0}else{o.map_or(255,|o|o.opacity)});
+            if c.gender=="male"{if let Some(male)=m.male_torso.as_ref().filter(|v|v.bone==b.id){let w=rect[2]*male.ratio[0];let h=rect[3]*male.ratio[1];rect=[rect[0]+male.offset[0],rect[1]+male.offset[1],w,h];t.rotation+=male.rotation;image=male.image.clone();}}
+            add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,rect,c.image_overrides.get(&b.id).unwrap_or(&image).clone(),t,false,if b.hidden||o.is_some_and(|o|o.hidden){0}else{o.map_or(255,|o|o.opacity)});
         }
         if c.equipped.iter().any(|(cat,h)|!self.components.get(h).is_some_and(|a|a.category==*cat&&a.model==c.model&&ids.contains(a.bone.as_str()))){return Err(bad("base equipment references"));}
         let mut equipped=c.equipped.clone();
@@ -141,16 +144,16 @@ impl Library{
                 add(format!("garment-{i:03}"),p.name.clone(),Some(b.id.clone()),b.layer.saturating_add(1),[-width/2.,-height/2.,width,height],p.image.clone(),t,false,255);
             }
         }
-        let doc=Document{version:1,id:c.id.clone(),title:c.name.clone(),revision:c.revision,duration:1,background:0,tracks,parts,legacy_source:None,legacy_assets:BTreeMap::new(),unsupported:m.warnings.clone()};
+        let doc=Document{version:1,id:c.id.clone(),title:c.name.clone(),revision:c.revision,duration:1,background:0,tracks,parts,legacy_source:None,legacy_assets:BTreeMap::new(),unsupported:if c.legacy_source.is_some(){let mut w=m.warnings.clone();w.push("Personagem legado importado parcialmente; recursos/overrides não convertidos preservados no manifesto".into());w}else{m.warnings.clone()}};
         doc.validate()?;Ok(doc)
     }
     pub fn validate(&self,store:&Store)->Result<()>{
         if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.wardrobe.len()>2000||self.face_presets.len()>5000||self.next_id==0{return Err(bad("library limits"));}
         for (h,m) in &self.models{
             if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
-            if let Some(src)=&m.source{store.asset(src)?;}for h in m.source_assets.values(){store.asset(h)?;}
+            if let Some(src)=&m.source{store.asset(src)?;}if let Some(v)=&m.male_torso{if !m.bones.iter().any(|b|b.id==v.bone)||v.ratio.iter().any(|x|!x.is_finite()||*x<=0.||*x>16.)||v.offset.iter().any(|x|!x.is_finite()||x.abs()>8192.)||!v.rotation.is_finite(){return Err(bad("male torso"));}store.asset(&v.image)?;}for h in m.source_assets.values(){store.asset(h)?;}
             for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
-            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,archived:false};
+            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,legacy_source:None,archived:false};
             self.resolve(&c,0)?;
             for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}if let Some(src)=&p.source{store.asset(src)?;}if let Some(bones)=&p.bones{if bones.len()>128||bones.iter().any(|b|!m.bones.iter().any(|base|base.id==b.id)){return Err(bad("pose parts"));}for b in bones{store.asset(&b.image)?;}}c.pose=Some(*slot);self.resolve(&c,0)?;}
         }
@@ -162,7 +165,7 @@ impl Library{
             store.asset(&w.source)?;let mut ids=BTreeSet::new();
             for p in &w.pieces{if !valid_id(&p.id)||!ids.insert(&p.id)||!name_ok(&p.name)||!self.models[&w.model].bones.iter().any(|b|b.id==p.bone)||p.center.iter().chain(p.ratios.iter()).chain(std::iter::once(&p.rotation)).any(|v|!v.is_finite()||v.abs()>8192.)||p.ratios.iter().any(|v|*v<=0.||*v>16.){return Err(bad("wardrobe binding"));}store.asset(&p.image)?;}
         }
-        for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;for h in c.image_overrides.values(){store.asset(h)?;}if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
+        for(id,c)in &self.characters{if id!=&c.id{return Err(bad("character index"));}self.resolve(c,0)?;if let Some(src)=&c.legacy_source{store.asset(src)?;}for h in c.image_overrides.values(){store.asset(h)?;}if let Some(m)=&c.motion{for keys in m.channels.values(){for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}}}}
         if self.selected.as_ref().is_some_and(|id|!self.characters.get(id).is_some_and(|c|!c.archived)){return Err(bad("selection"));}
         Ok(())
     }
@@ -252,8 +255,16 @@ pub fn import_model(path:&Path,store:&Store)->Result<Model>{
     }}
     let mut warnings=vec!["Importação parcial: geometria normalizada para preview; campos originais preservados".into()];
     if !parents.is_empty(){warnings.push("Hierarquia de juntas convertida; regras de encaixe fixo, ponte de pele e deformação ainda não validadas".into());}
-    if v["maleTorso"].is_object(){warnings.push("Torso masculino ainda não resolvido".into());}
-    Ok(Model{name,slot,bones,poses:BTreeMap::new(),source:Some(store.put(&raw)?),source_assets,warnings})
+    let male_torso=if let Some(p)=v.get("maleTorso").filter(|x|x.is_object()){
+        let base=parts.iter().find(|p|p["name"].as_str().is_some_and(|n|["tronco","corpo","torso","body"].iter().any(|k|n.to_lowercase().contains(k)))).ok_or_else(||bad("male torso source body"))?;
+        let bone=base["id"].as_str().ok_or_else(||bad("torso ID"))?.to_owned();
+        let bytes=if let Some(url)=p["dataUrl"].as_str(){let(pre,b64)=url.split_once(',').ok_or_else(||bad("male torso data URL"))?;if pre!="data:image/png;base64"{return Err(bad("male torso image type"));}base64::engine::general_purpose::STANDARD.decode(b64)?}else{sidecar(path,&PathBuf::from("parts").join("male-torso.png"))?};
+        decode(&bytes)?;let x=number(p,"x")?-number(base,"x")?;let y=number(p,"y")?-number(base,"y")?;
+        let(s,c)=(-number(base,"rotation")?).to_radians().sin_cos();let rw=number(p,"width")?/number(base,"width")?;let rh=number(p,"height")?/number(base,"height")?;
+        warnings.push("Variante de torso importada; geometria e contornos de pele ainda requerem comparação".into());
+        Some(MaleTorso{bone,image:store.put(&bytes)?,ratio:[rw,rh],offset:[(c*x-s*y)*scale,(s*x+c*y)*scale],rotation:number(p,"rotation")?-number(base,"rotation")?})
+    }else{None};
+    Ok(Model{name,slot,bones,poses:BTreeMap::new(),source:Some(store.put(&raw)?),source_assets,male_torso,warnings})
 }
 pub fn demo_model(store:&Store)->Result<Model>{
     let mut bones=vec![];
@@ -267,7 +278,7 @@ pub fn demo_model(store:&Store)->Result<Model>{
         bones.push(Bone{id:id.into(),name:name.into(),parent:parent.map(str::to_owned),layer,rect:if id=="arm"{[-w/2.,0.,w,h]}else{[-w/2.,-h/2.,w,h]},image,transform:Transform{x,y,..Default::default()},hidden:false});
     }
     let mut transforms=BTreeMap::new();transforms.insert("arm".into(),Transform{x:110.,y:-90.,rotation:-65.,..Default::default()});
-    Ok(Model{name:"Modelo sintético".into(),slot:1,bones,poses:BTreeMap::from([(1,Pose{name:"Acenar".into(),transforms,bones:None,source:None})]),source:None,source_assets:BTreeMap::new(),warnings:vec![]})
+    Ok(Model{name:"Modelo sintético".into(),slot:1,bones,poses:BTreeMap::from([(1,Pose{name:"Acenar".into(),transforms,bones:None,source:None})]),source:None,source_assets:BTreeMap::new(),male_torso:None,warnings:vec![]})
 }
 pub fn solid(store:&Store,color:[u8;4])->Result<String>{
     let im=image::RgbaImage::from_pixel(8,8,image::Rgba(color));let mut b=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut b,image::ImageFormat::Png)?;store.put(&b.into_inner())
@@ -320,4 +331,25 @@ pub fn import_wardrobe(path:&Path,store:&Store,model_hash:&str,model:&Model)->Re
         pieces.push(WardrobePiece{id,name:string("name")?,category:string("category")?,bone,image:store.put(&png)?,center:[number("localCenterX")?,number("localCenterY")?],ratios:[number("widthRatio")?,number("heightRatio")?],rotation:number("relativeRotation")?});
     }
     Ok(Wardrobe{name,model:model_hash.into(),pieces,source:store.put(&raw)?})
+}
+
+/// Read-only import of the real CustomizerCharacter[] manifest; preserve IDs and raw record bytes.
+/// Only model/pose/gender/proportions are resolved here; appearance fields are retained for later conversion.
+pub fn import_roster(path:&Path,store:&Store,l:&mut Library)->Result<usize>{
+    let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;let a=v.as_array().ok_or_else(||bad("character manifest array"))?;
+    if a.len()>500{return Err(bad("roster limit"));}let mut candidate=l.clone();
+    for v in a{
+        let id=v["id"].as_str().filter(|id|valid_id(id)).ok_or_else(||bad("character ID"))?.to_owned();
+        if candidate.characters.contains_key(&id){return Err(bad("character ID already exists"));}
+        let name=v["name"].as_str().filter(|n|name_ok(n)).ok_or_else(||bad("character name"))?.to_owned();let custom=v["customization"].as_object().ok_or_else(||bad("customization"))?;
+        let slot=custom.get("modelSlot").and_then(Value::as_u64).unwrap_or(1);let slot=u8::try_from(slot)?;
+        let model=candidate.slots.get(&slot).cloned().ok_or_else(||bad("import the referenced model first"))?;
+        let pose=custom.get("poseSlot").and_then(Value::as_u64).map(u8::try_from).transpose()?;
+        let gender=custom.get("gender").and_then(Value::as_str).unwrap_or("female").to_owned();
+        let mut proportions=[100u16;6];
+        if let Some(p)=custom.get("proportions"){for(i,(key,min,max))in [("scale",50.,150.),("head",60.,150.),("headWidth",60.,140.),("headHeight",60.,140.),("width",60.,140.),("height",60.,140.)].into_iter().enumerate(){if let Some(n)=p[key].as_f64(){proportions[i]=n.clamp(min,max).round()as u16;}}}
+        let c=Character{id:id.clone(),name,gender,model,pose,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions,motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,legacy_source:Some(store.put(&serde_json::to_vec(v)?)?),archived:false};
+        candidate.resolve(&c,0)?;candidate.characters.insert(id.clone(),c);candidate.selected=Some(id);
+    }
+    candidate.validate(store)?;*l=candidate;Ok(a.len())
 }

@@ -1,0 +1,48 @@
+name: Cycle 05 local media decode qualification
+on:
+  push:
+    paths: ['product/src/media_probe.rs','product/src/bin/project-cli.rs','.github/workflows/cycle05-media.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  media:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Acquire exact reference FFmpeg and verify hash
+        shell: pwsh
+        run: |
+          $m=Get-Content reference/source/resources/video-tools.manifest.json -Raw | ConvertFrom-Json
+          $archive=Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          Invoke-WebRequest -Uri $m.url -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $m.sha256) { throw 'FFmpeg hash mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath "$env:RUNNER_TEMP/ffmpeg"
+          $bin=(Get-ChildItem "$env:RUNNER_TEMP/ffmpeg" -Recurse -Filter ffmpeg.exe | Select-Object -First 1).Directory.FullName
+          "NYMI_FFMPEG_BIN=$bin" >> $env:GITHUB_ENV
+      - name: Generate synthetic 60-frame clip
+        shell: pwsh
+        run: |
+          & "$env:NYMI_FFMPEG_BIN/ffmpeg.exe" -v error -f lavfi -i 'testsrc2=size=640x360:rate=30:duration=2' -an -c:v libopenh264 -pix_fmt yuv420p -y sample.mp4
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify native media probe
+        shell: pwsh
+        run: |
+          cargo build --locked --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc --bin project-cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cli='product/target/x86_64-pc-windows-msvc/release/project-cli.exe'
+          $a=& $cli media-check sample.mp4 "$env:NYMI_FFMPEG_BIN/ffprobe.exe" 0
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $b=& $cli media-check sample.mp4 "$env:NYMI_FFMPEG_BIN/ffprobe.exe" 30
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $x=$a | ConvertFrom-Json; $y=$b | ConvertFrom-Json
+          if ($x.durationFrames -ne 60 -or $y.durationFrames -ne 60 -or $x.bytes -ne 921600 -or $y.bytes -ne 921600 -or $x.hash -eq $y.hash) { throw 'Media probe/frame mismatch' }
+          @($x,$y) | ConvertTo-Json | Set-Content media-results.json
+          Get-Content media-results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: media-decode-results
+          path: media-results.json

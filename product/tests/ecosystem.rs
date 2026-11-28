@@ -44,3 +44,9 @@ fn setup(s:&Store)->(Library,String){let mut l=Library::default();let m=l.publis
     let mut preview=l.resolve(&l.characters[&c],60).unwrap();let mut snapshot=preview.clone();let rasters=hair_motion::prepare(&mut preview,&s,&settings,60).unwrap();hair_motion::persist(&mut snapshot,&s,&settings,60).unwrap();
     let mut a=vec![0;1920*1080];let mut b=a.clone();scene::Scene::load_rasters(&preview,&s,&rasters).unwrap().render(&preview,0,&mut a).unwrap();scene::Scene::load(&snapshot,&s).unwrap().render(&snapshot,0,&mut b).unwrap();assert_eq!(a,b);
 }
+
+#[test]fn legacy_roster_keeps_identity_and_unresolved_metadata(){
+    let t=Temp::new();let s=Store::new(t.0.clone()).unwrap();let mut l=Library::default();l.publish_model(demo_model(&s).unwrap()).unwrap();
+    let v=serde_json::json!([{"id":"legacy-uuid","name":"Ana","hair":"original","outfit":"original","skin":"original","customization":{"gender":"female","modelSlot":1,"poseSlot":1,"proportions":{"head":130},"faceAppearance":{"customField":"retain"}},"createdAt":"2026-01-01","updatedAt":"2026-01-01"}]);
+    let path=t.0.join("characters.json");fs::write(&path,serde_json::to_vec(&v).unwrap()).unwrap();assert_eq!(import_roster(&path,&s,&mut l).unwrap(),1);let c=&l.characters["legacy-uuid"];assert_eq!(c.proportions[1],130);assert_eq!(c.pose,Some(1));assert_eq!(serde_json::from_slice::<serde_json::Value>(&s.asset(c.legacy_source.as_ref().unwrap()).unwrap()).unwrap(),v[0]);assert!(import_roster(&path,&s,&mut l).is_err());l.validate(&s).unwrap();
+}
