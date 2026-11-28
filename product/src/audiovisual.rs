@@ -14,7 +14,25 @@ pub struct Caption{pub start:u32,pub end:u32,pub kind:String,pub pt:String,pub e
 pub struct Clip{pub start:u32,pub end:u32,pub source_start:u32,pub digest:String,pub size:u64,pub extension:String,pub rect:[u32;4],pub audio:bool}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FaceCue{pub start:u32,pub end:u32,pub replacement:Part}
+pub struct FaceCue{pub start:u32,pub end:u32,pub replacement:Part,#[serde(default,skip_serializing_if="is_false")]pub blink:bool,#[serde(default,skip_serializing_if="Option::is_none")]pub mouth_cycle_frames:Option<u32>}
+fn is_false(v:&bool)->bool{!*v}
+fn part_category(id:&str,category:&str)->bool{id==format!("equipment-{category}")||id.ends_with(&format!("-equipment-{category}"))}
+pub fn eye_part(id:&str)->bool{["olhos","eye-left","eye-right","pupil-left","pupil-right"].iter().any(|cat|part_category(id,cat))}
+/// Three discrete samples, from pinned editorV6Export.ts, on a document-local clock.
+pub fn mouth_scale(frame:u32,cycle:u32)->f64{
+    if cycle==0{return 1.;}
+    let phase=f64::from(frame%cycle)/f64::from(cycle);
+    let travel=if phase<=0.5{phase*2.}else{(1.-phase)*2.};
+    [1.,1.08,1.1325][(travel*2.).round()as usize]
+}
+/// Port of the pinned deterministic project blink scheduler; native IDs are ASCII.
+pub fn blink_events(project_id:&str,duration:u32)->Vec<(u32,u32,f64)>{
+    let mut state=2166136261u32;for c in project_id.bytes(){state=(state^u32::from(c)).wrapping_mul(16777619);}
+    let mut random=||{state=state.wrapping_add(0x6d2b79f5);let mut v=state;v=(v^(v>>15)).wrapping_mul(v|1);v^=v.wrapping_add((v^(v>>7)).wrapping_mul(v|61));f64::from(v^(v>>14))/4294967296.};
+    let mut start=0;let mut events=vec![];
+    let duration=duration.min(MAX_FRAMES);
+    loop{start+=75+(random()*31.).floor()as u32;let roll=random();if start>=duration{break;}events.push((start,(start+4).min(duration),roll));}events
+}
 /// Periodic texture sequence, using the existing part geometry and its local frame clock.
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,10 +53,11 @@ impl Plan{
         let mut cycles=BTreeSet::new();
         if self.asset_cycles.len()>128{return Err(bad("asset cycle limit"));}
         for cycle in &self.asset_cycles{if !valid_id(&cycle.part_id)||!cycles.insert(cycle.part_id.as_str())||cycle.frames.len()<2||cycle.frames.len()>120||cycle.frames.iter().any(|h|!valid_hash(h)){return Err(bad("asset cycle shape"));}}
-        let mut times:BTreeMap<&str,Vec<(u32,u32)>>=BTreeMap::new();
+        let mut times:BTreeMap<(&str,bool),Vec<(u32,u32)>>=BTreeMap::new();
         for c in &self.face_cues{let p=&c.replacement;if c.start>=c.end||c.end>duration||!valid_id(&p.id)||!valid_hash(&p.asset)||p.mask.as_ref().is_some_and(|h|!valid_hash(h))||p.parent.is_none()||p.keys.len()!=1||p.keys[0].frame!=0||p.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||p.rect[2]<=0.||p.rect[3]<=0.{return Err(bad("face cue geometry/range"));}
             let k=&p.keys[0];if [k.x,k.y,k.rotation,k.sx,k.sy].iter().any(|x|!x.is_finite()||x.abs()>8192.)||k.sx.abs()<0.01||k.sy.abs()<0.01||k.sx.abs()>16.||k.sy.abs()>16.{return Err(bad("face cue transform"));}
-            times.entry(&p.id).or_default().push((c.start,c.end));}
+            if c.blink&&(!eye_part(&p.id)||c.mouth_cycle_frames.is_some())||c.mouth_cycle_frames.is_some_and(|n|!matches!(n,30|60|90|180)||!part_category(&p.id,"mouth")){return Err(bad("face cue animation mode"));}
+            times.entry((p.id.as_str(),c.blink)).or_default().push((c.start,c.end));}
         for t in times.values_mut(){t.sort();if t.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping face cues"));}}Ok(())
     }
     pub fn active_clips(&self,frame:u32)->impl Iterator<Item=(usize,&Clip)>{

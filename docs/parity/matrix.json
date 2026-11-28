@@ -506,7 +506,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "all options, enable/disable, visual fixture",
-      "cycle": 6
+      "cycle": 6,
+      "cycle07_evidence": "Pinned mouth sample scales, 30-frame default document clock; deterministic automatic blink on separate eye parts. Export cycle controls/simplified mode and full raster parity pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "EXP-003",

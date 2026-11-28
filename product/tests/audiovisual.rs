@@ -123,3 +123,12 @@ fn overlay_intervals_respect_order_and_decoder_budget(){
     let mut pixels=vec![0u32;1920*1080];blit_video([0,0,1,1],&[255,0,0,255],&mut pixels).unwrap();blit_video([0,0,1,1],&[0,255,0,255],&mut pixels).unwrap();
     assert_eq!(pixels[0].to_le_bytes(),[0,255,0,255]);
 }
+
+#[test]
+fn pinned_mouth_and_blink_clock_goldens(){
+    assert_eq!(mouth_scale(0,30),1.);assert_eq!(mouth_scale(7,30),1.08);assert_eq!(mouth_scale(15,30),1.1325);
+    assert_eq!(mouth_scale(30,30),1.);assert_eq!(mouth_scale(60,60),1.);assert_eq!(mouth_scale(45,90),1.1325);
+    let v=blink_events("scene-1",500);assert_eq!(v.iter().map(|(s,e,_)|(*s,*e)).collect::<Vec<_>>(),vec![(93,97),(187,191),(286,290),(368,372),(450,454)]);
+    assert!((v[0].2-0.372005351819098).abs()<1e-12);
+    assert_eq!(blink_events("scene-1",95),vec![(93,95,v[0].2)]);
+}

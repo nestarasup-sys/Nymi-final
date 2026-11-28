@@ -80,17 +80,21 @@ impl Scene{
             };cache.insert(p.id.clone(),m);Ok(m)
         }
         let mut cache=BTreeMap::new();let mut draw=vec![];
-        let active=self.face_cues.iter().filter(|c|c.start<=f&&f<c.end).map(|c|(c.replacement.id.as_str(),&c.replacement)).collect::<BTreeMap<_,_>>();
+        let active=self.face_cues.iter().filter(|c|!c.blink&&c.start<=f&&f<c.end).chain(self.face_cues.iter().filter(|c|c.blink&&c.start<=f&&f<c.end)).map(|c|(c.replacement.id.as_str(),c)).collect::<BTreeMap<_,_>>();
         for base in &d.parts{if let Some(mut m)=world(base,f,&nodes,&tracks,&mut cache,0)?{
-            let p=if let Some(v)=active.get(base.id.as_str()){
+            let mut mouth_scale=1.;
+            let p=if let Some(cue)=active.get(base.id.as_str()){
+                let v=&cue.replacement;
+                if let Some(cycle)=cue.mouth_cycle_frames{mouth_scale=crate::audiovisual::mouth_scale(f,cycle);}
                 let parent=v.parent.as_deref().and_then(|id|nodes.get(id)).ok_or_else(||bad("face cue parent"))?;
                 let Some(parent_m)=world(parent,f,&nodes,&tracks,&mut cache,0)? else{continue};
-                m=mul(parent_m,matrix(v.keys[0].clone()));*v
+                m=mul(parent_m,matrix(v.keys[0].clone()));v
             }else{base};
             let asset=self.asset_cycles.get(&base.id).map(|frames|&frames[((f-base.start)as usize)%frames.len()]).unwrap_or(&p.asset);
             let(tex,r)=*self.assets.get(asset).ok_or_else(||bad("asset cache stale"))?;
             let mask=if let Some(h)=&p.mask{let(i,mr)=*self.assets.get(h).ok_or_else(||bad("mask cache stale"))?;if mr!=r{return Err(bad("mask dimensions"));}i}else{u32::MAX};
-            draw.push((p.layer,&p.id,cmd(m,p.rect,r,tex,mask,p.opacity,1920,1080)?));
+            let [x,y,w,h]=p.rect;let rect=[x-w*(mouth_scale-1.)/2.,y-h*(mouth_scale-1.)/2.,w*mouth_scale,h*mouth_scale];
+            draw.push((p.layer,&p.id,cmd(m,rect,r,tex,mask,p.opacity,1920,1080)?));
         }}
         draw.sort_by(|a,b|(a.0,a.1).cmp(&(b.0,b.1)));self.plan.background=premul(d.background);self.plan.frames[0]=draw.into_iter().map(|x|x.2).collect();Ok(())
     }

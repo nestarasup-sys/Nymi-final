@@ -254,10 +254,26 @@ pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Resu
                 let mut v=parts.iter().find(|p|p.id==base.id).cloned().unwrap_or_else(||{let mut p=base.clone();p.opacity=0;p});
                 v.id=format!("{}-{}",a.id,v.id);v.track=v.id.clone();v.parent=v.parent.map(|parent|format!("{}-{parent}",a.id));v.layer=v.layer.clamp(-100,100)+actor_index as i32*201;
                 target.put(&source.asset(&v.asset)?)?;if let Some(h)=&v.mask{target.put(&source.asset(h)?)?;}
-                av.face_cues.push(crate::audiovisual::FaceCue{start:l.start,end:l.end,replacement:v});
+                let cycle=if mode=="talk"&&l.kind=="fala"&&base.id=="equipment-mouth"{Some(30)}else{None};
+                av.face_cues.push(crate::audiovisual::FaceCue{start:l.start,end:l.end,replacement:v,blink:false,mouth_cycle_frames:cycle});
             }
         }
     }
+    // The native still-scene cast is present throughout the composition. Select one
+    // eligible eye preset at onset, using the pinned seeded schedule and sorted IDs.
+    let mut eligible=sc.actors.iter().enumerate().filter(|(_,a)|a.face_variants.get("blink").is_some_and(|v|v.iter().any(|p|crate::audiovisual::eye_part(&p.id)))).collect::<Vec<_>>();
+    eligible.sort_by(|a,b|a.1.id.cmp(&b.1.id));
+    if !eligible.is_empty(){for(start,end,roll)in crate::audiovisual::blink_events(&d.id,p.duration){
+        let (actor_index,a)=eligible[(roll*eligible.len()as f64).floor()as usize];
+        let blink=&a.face_variants["blink"];
+        for base in a.parts.iter().filter(|p|crate::audiovisual::eye_part(&p.id)){
+            let mut v=blink.iter().find(|p|p.id==base.id).cloned().unwrap_or_else(||{let mut p=base.clone();p.opacity=0;p});
+            v.id=format!("{}-{}",a.id,v.id);v.track=v.id.clone();v.parent=v.parent.map(|parent|format!("{}-{parent}",a.id));v.layer=v.layer.clamp(-100,100)+actor_index as i32*201;
+            target.put(&source.asset(&v.asset)?)?;if let Some(h)=&v.mask{target.put(&source.asset(h)?)?;}
+            if av.face_cues.len()>=20000{return Err(bad("face cue budget"));}
+            av.face_cues.push(crate::audiovisual::FaceCue{start,end,replacement:v,blink:true,mouth_cycle_frames:None});
+        }
+    }}
     av.attach(&mut d,target)?;d.unsupported.retain(|x|x!="Text overlays retained separately; raster export not yet integrated");
     for part in &d.parts{target.put(&source.asset(&part.asset)?)?;if let Some(h)=&part.mask{target.put(&source.asset(h)?)?;}}
     let raw=serde_json::to_vec_pretty(p)?;let h=target.put(&raw)?;d.legacy_source=Some(h);d.validate()?;target.save(&d)?;Ok(d)

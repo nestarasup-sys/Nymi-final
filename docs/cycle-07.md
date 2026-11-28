@@ -30,3 +30,5 @@ Revisar PR, confirmar CI da revisão exata, corrigir falhas, comparar capturas e
 - Importação React V15.2: campos narrativos e duração da seção, bytes originais CAS recuperáveis, relatório de recursos ainda não convertidos e bloqueio da produção incompleta. Não declara importação integral. Teste de round-trip da fonte e gate de produção.
 
 - Vídeos sobrepostos: até quatro decodificadores concorrentes, ordem explícita e mesma composição no preview e exportador, teste de intervalo, orçamento e comparação de região codificada. Fixture longo inclui sobreposição. CI pendente; sem afirmação de paridade de cards ou layout interativo.
+
+- Boca/piscar: amostras discretas e relógio de piscada portados dos contratos TypeScript fixados, composição independente de seek e faixa de exportação, olho sobre expressão sem alterar boca; teste golden de relógio. Padrão 30 frames, sem controles completos de export nem paridade de sprites combinados.
