@@ -98,3 +98,11 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     let open=l.resolve(&l.characters[&a],0).unwrap();l.edit(&a,1,|c|c.face_mode=Some("blink".into())).unwrap();let closed=l.resolve(&l.characters[&a],0).unwrap();
     assert_eq!(open.parts.len(),closed.parts.len()+1);assert_eq!(closed.parts.len(),l.resolve(&l.characters[&b],0).unwrap().parts.len());assert!(l.characters[&a].equipped.is_empty());l.validate(&s.assets).unwrap();
 }
+
+#[test]fn model_duplication_and_explicit_revision_update(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();let mut m=demo_model(&s.assets).unwrap();let h=l.publish_model(m.clone()).unwrap();let a=l.create("A".into(),h.clone(),"female".into()).unwrap();
+    let copy=l.duplicate_model(&h,2).unwrap();assert_ne!(h,copy);assert!(l.duplicate_model(&h,2).is_err());
+    m.name="revision 2".into();let new=l.publish_model(m).unwrap();assert_eq!(l.characters[&a].model,h);
+    assert!(l.change_model(&a,0,new.clone()).unwrap());assert_eq!(l.characters[&a].model,new);assert!(!l.change_model(&a,0,h).unwrap());
+    l.archive(&a).unwrap();l.restore(&a).unwrap();assert!(!l.characters[&a].archived);l.validate(&s.assets).unwrap();
+}

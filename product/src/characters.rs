@@ -67,6 +67,25 @@ impl Library{
         next.revision=expected.checked_add(1).ok_or_else(||bad("revision overflow"))?;
         self.resolve(&next,0)?;self.characters.insert(id.into(),next);Ok(true)
     }
+    pub fn duplicate_model(&mut self,source:&str,slot:u8)->Result<String>{
+        if self.slots.contains_key(&slot){return Err(bad("destination slot occupied"));}
+        let mut m=self.models.get(source).ok_or_else(||bad("source model"))?.clone();m.slot=slot;
+        m.name=format!("{} (cópia)",m.name);self.publish_model(m)
+    }
+    pub fn change_model(&mut self,id:&str,expected:u64,model:String)->Result<bool>{
+        let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
+        if old.revision!=expected||old.archived{return Ok(false);}
+        if model==old.model{return Ok(true);}
+        if !self.models.contains_key(&model){return Err(bad("unknown model revision"));}
+        let mut next=old.clone();next.model=model;next.revision=expected.checked_add(1).ok_or_else(||bad("revision overflow"))?;
+        // No silent detachment of poses, parts, clothes or presets. Incompatible migrations fail.
+        self.resolve(&next,0)?;self.characters.insert(id.into(),next);Ok(true)
+    }
+    pub fn restore(&mut self,id:&str)->Result<()>{
+        let mut c=self.characters.get(id).ok_or_else(||bad("character missing"))?.clone();
+        if !c.archived{return Ok(());}c.archived=false;c.revision=c.revision.checked_add(1).ok_or_else(||bad("revision overflow"))?;
+        self.resolve(&c,0)?;self.characters.insert(id.into(),c);self.selected=Some(id.into());Ok(())
+    }
     pub fn archive(&mut self,id:&str)->Result<()>{
         let rev=self.characters.get(id).ok_or_else(||bad("character missing"))?.revision;
         if !self.edit(id,rev,|c|c.archived=true)?{return Err(bad("character already archived"));}
@@ -83,7 +102,7 @@ impl Library{
         if c.image_overrides.iter().any(|(id,h)|!ids.contains(id.as_str())||!valid_hash(h))||c.overrides.keys().any(|k|!ids.contains(k.as_str())){return Err(bad("unknown override"));}
         if let Some(motion)=&c.motion{
             if motion.frames==0||motion.frames>MAX_FRAMES{return Err(bad("motion duration"));}
-            for (id,keys) in &motion.channels{if !ids.contains(id.as_str())||keys.is_empty()||keys.len()>10000||keys[0].frame!=0||keys.last().unwrap().frame>=motion.frames||keys.windows(2).any(|k|k[0].frame>=k[1].frame){return Err(bad("motion channel"));}
+            for (id,keys) in &motion.channels{if !ids.contains(id.as_str())||keys.is_empty()||keys.len()>10000||keys[0].frame!=0||keys.last().unwrap().frame>=motion.frames||keys.windows(2).any(|k|k[0].frame>=k[1].frame||k[0].transform.sx.signum()!=k[1].transform.sx.signum()||k[0].transform.sy.signum()!=k[1].transform.sy.signum()){return Err(bad("motion channel"));}
                 for k in keys{if !transform_ok(&k.transform){return Err(bad("motion transform"));}}
             }
         }
@@ -101,6 +120,7 @@ impl Library{
             if b.name.to_lowercase().contains("head")||b.name.to_lowercase().contains("cabeça"){t.sx*=f64::from(c.proportions[1])*f64::from(c.proportions[2])/10000.;t.sy*=f64::from(c.proportions[1])*f64::from(c.proportions[3])/10000.;}
             add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,c.image_overrides.get(&b.id).unwrap_or(&b.image).clone(),t,false,if b.hidden||o.is_some_and(|o|o.hidden){0}else{o.map_or(255,|o|o.opacity)});
         }
+        if c.equipped.iter().any(|(cat,h)|!self.components.get(h).is_some_and(|a|a.category==*cat&&a.model==c.model&&ids.contains(a.bone.as_str()))){return Err(bad("base equipment references"));}
         let mut equipped=c.equipped.clone();
         for (mode,h) in &c.face_presets{if !matches!(mode.as_str(),"idle"|"blink"|"talk")||!self.face_presets.get(h).is_some_and(|p|p.model==c.model){return Err(bad("face preset mode/model"));}}
         if let Some(mode)=&c.face_mode{
