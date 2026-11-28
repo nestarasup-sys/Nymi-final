@@ -32,3 +32,6 @@ Aprovado pelo usuário. Fonte única: ZIP d7266a28 e reference/source, sem alter
 
 ## Fechamento
 Cinco frentes produziram implementações e testes, mas não todos os gates: baseline integral legado, hardware GPU/VRAM, interface final, rig e mídia reais, contratos completos e estabilidade continuam abertos. Próximo ciclo prioriza vertical slice com formato legado e editor utilizável em Windows, não repetição infinita de microbenchmarks. [Próxima proposta](cycle-03-proposed.md).
+
+## Fechamento pareado posterior (pré-Ciclo 03)
+Run 46094078711 sucesso. [Resultado histórico](../benchmarks/results/cycle02-paired-final.json): buffer Full HD 0,770483->0,576822 s e pico RSS 19272->11160 KiB; shader naïve/tiled llvmpipe 5,680372->1,201938 s. Windows protótipo aprovado para compilação (sem lançamento Windows). O alvo agora é exclusivamente Windows x64/1080p; Linux e 4K são históricos.

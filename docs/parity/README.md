@@ -21,3 +21,6 @@ A matriz inicial tem 60 famílias funcionais com localização real no snapshot,
 
 ## Regra de saída
 Toda capacidade ativa identificada deve estar validada ou substituída com equivalência demonstrada. Sem pendências "investigate" não explicadas; experimental/placeholder separado com motivo e decisão. Testes unitários isolados ou igualar sprites sintéticos não demonstram paridade total. Inspeção de runtime Windows e workflows reais com projetos descartáveis antes de release. Não copiar dados pessoais/ativos privados para repositório público.
+
+## Primeira varredura executada
+[CI Windows](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46094420635): 1739 arquivos do ZIP, 1679 textos, 957 linhas candidatas JSX, 980 handler, 671 condition, 870 metadata, 47 keyboard, 254 IPC, 559 schema. Categorias sobrepostas e heurísticas; artefato inventory.json com caminhos, hashes e números de linha, sem trechos. [Relatório](../pre-cycle-03.md).

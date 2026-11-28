@@ -1,0 +1,63 @@
+{
+  "scope": "hosted Windows x64 CI, NOT user's Ryzen/RX7600; synthetic NMP1, startup+render+pipe+hash; no Windows RSS/VRAM measurement",
+  "run": 46094420635,
+  "job": 140822395329,
+  "commit": "2568af4abd3d1b0c12fe9de5961ed492f83e02fa",
+  "result": "success",
+  "integrity": {
+    "publishedFiles": 1725,
+    "archiveFiles": 1739,
+    "textFilesScanned": 1679,
+    "jsxControlCandidateLines": 957,
+    "handlers": 980,
+    "conditions": 671,
+    "metadata": 870,
+    "keyboard": 47,
+    "ipc": 254,
+    "schema": 559
+  },
+  "tests": {
+    "pythonTools": 14,
+    "pythonContracts": 9,
+    "rust": 9,
+    "cppCtest": "success",
+    "dx12VulkanBuild": "success"
+  },
+  "fullHd": {
+    "frames": 60,
+    "spritesMax": 48,
+    "sha256": "4a4bfd9209dc8fbc2db51e9ede8815d777ea293f88dddf14d81dc5554763cb34",
+    "cppSeconds": [
+      0.811116,
+      0.787336,
+      0.783236
+    ],
+    "rustSeconds": [
+      0.916105,
+      0.92405,
+      0.89886
+    ],
+    "sameHash": true,
+    "pairedRustOldSeconds": [
+      1.079266,
+      1.105459,
+      1.090691,
+      1.087825,
+      1.072253
+    ],
+    "pairedRustBoundedSeconds": [
+      0.900747,
+      0.901873,
+      0.900015,
+      0.911399,
+      0.902364
+    ]
+  },
+  "limitations": [
+    "physical RX7600 not accessed",
+    "DXGI probe added in later commit; build check ongoing at report creation",
+    "peak RSS field null on Windows in existing benchmark",
+    "candidate lines not controls",
+    "no GPU encoder or 6000-frame real workload tested"
+  ]
+}
