@@ -7,7 +7,8 @@ const TABS:[&str;6]=["Modelos","Corpo","Cabeça","Roupas","Outros","Perfil"];
 const FAB:[&str;12]=["Modelos Dev","Poses Dev","Roupas Dev","Olhos Dev","Rosto Dev","Preset Expressão Dev","Animador Rosto Dev","Cabeças extra dev","Cabelos Dev","Animação Cabelo Dev","Animador Dev","Design Dev"];
 pub fn nav(ctx:&egui::Context,active:usize)->Option<usize>{
     let mut target=None;egui::TopBottomPanel::top("ecosystem-nav").show(ctx,|ui|{
-        ui.horizontal(|ui|{
+        egui::ScrollArea::horizontal().id_salt("legacy-nav-scroll").auto_shrink([false,true]).show(ui,|ui|{ui.horizontal(|ui|{
+            ui.label(RichText::new("Gacha Nymi").size(20.).strong().color(Color32::from_rgb(151,40,101)));ui.add_space(12.);
             for (start,end,bg,ink,accent) in [(0,4,[251,232,241],[99,53,79],[161,52,107]),(4,6,[238,232,251],[78,58,112],[112,72,162]),(6,8,[233,239,247],[53,76,101],[66,104,142])]{
                 if start==6{ui.add_space((ui.available_width()-253.).max(0.));}
                 egui::Frame::new().fill(Color32::from_rgb(bg[0],bg[1],bg[2])).corner_radius(13).inner_margin(3).show(ui,|ui|{
@@ -19,19 +20,19 @@ pub fn nav(ctx:&egui::Context,active:usize)->Option<usize>{
                     }});
                 });
             }
-        });
+        });});
     });target
 }
 pub struct CharacterUi{
     store:Option<LibraryStore>,library:Library,head:Option<String>,status:String,query:String,name:String,gender:String,tab:usize,fab:usize,
     model_slot:u8,bone:usize,pose_slot:u8,component_category:String,component_name:String,component_x:f64,component_y:f64,component_w:f64,component_h:f64,
     serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
-    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, palette:[u8;3], hair_draft:Option<(String,u64,project::hair_motion::Settings)>, hair_texture:Option<(String,egui::TextureHandle)>, hair_frame:u32, duplicate_slot:u8,
+    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, palette:[u8;3], hair_draft:Option<(String,u64,project::hair_motion::Settings)>, hair_texture:Option<(String,egui::TextureHandle)>, hair_frame:u32, duplicate_slot:u8, create_open:bool, zoom:f32, thumb_tx:SyncSender<RenderRequest>,thumb_rx:Receiver<RenderResult>,thumb_pending:Option<(String,u64,u64)>,thumb_serial:u64,thumbs:std::collections::BTreeMap<String,(u64,Option<egui::TextureHandle>)>,
 }
 impl CharacterUi{
     pub fn new(smoke_root:Option<PathBuf>)->Self{
-        let(tx,rx)=renderer();let smoke=smoke_root.is_some();
-        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:0,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,palette:[180,80,150],hair_draft:None,hair_texture:None,hair_frame:60,duplicate_slot:2};
+        let(tx,rx)=renderer();let(thumb_tx,thumb_rx)=renderer();let smoke=smoke_root.is_some();
+        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:usize::MAX,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,palette:[180,80,150],hair_draft:None,hair_texture:None,hair_frame:60,duplicate_slot:2,create_open:false,zoom:1.,thumb_tx,thumb_rx,thumb_pending:None,thumb_serial:0,thumbs:std::collections::BTreeMap::new()};
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
@@ -42,7 +43,7 @@ impl CharacterUi{
     fn open(&mut self,root:PathBuf){
         if self.draft_pending(){self.status="Publique ou descarte o rascunho do modelo antes de trocar biblioteca".into();return;}
         let result=(||->project::Result<_>{let s=LibraryStore::open(root)?;let(l,h,skipped)=s.load()?;Ok((s,l,h,skipped))})();
-        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
+        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.draft=None;self.thumbs.clear();self.thumb_pending=None;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
     }
     fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
     fn commit(&mut self,f:impl FnOnce(&mut Library,&project::Store)->project::Result<()>){
@@ -78,27 +79,53 @@ impl CharacterUi{
     }
     pub fn show(&mut self,ctx:&egui::Context,area:usize){
         if self.motion_play&&self.shown==self.serial{let f=(self.motion_start.elapsed().as_secs_f64()*30.)as u32;if f!=self.frame{self.frame=f;self.refresh();}ctx.request_repaint_after(Duration::from_millis(33));}
-        self.pump(ctx);
+        self.pump(ctx);self.pump_thumbnails(ctx);
         egui::TopBottomPanel::bottom("character-status").show(ctx,|ui|{ui.horizontal(|ui|{ui.label(&self.status);if ui.button("Abrir biblioteca").clicked(){if let Some(p)=rfd::FileDialog::new().pick_folder(){self.open(p);}}});});
         if area==7{self.fabricator(ctx);}else{
             egui::SidePanel::left("roster").exact_width(218.).show(ctx,|ui|{
-                ui.heading("Sua coleção");ui.text_edit_singleline(&mut self.query);
-                ui.horizontal(|ui|{ui.label("Modelo");ui.add(egui::DragValue::new(&mut self.model_slot).range(1..=10));});
-                ui.text_edit_singleline(&mut self.name);
-                ui.horizontal(|ui|{ui.selectable_value(&mut self.gender,"female".into(),"Feminino");ui.selectable_value(&mut self.gender,"male".into(),"Masculino");});
-                if ui.button("+ Novo personagem").clicked(){self.create();}
-                if ui.button("Importar personagens (subset)").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{import_roster(&p,s,l)?;Ok(())});}}
-                ui.separator();
+                ui.label(RichText::new("SUA COLEÇÃO").strong().color(Color32::from_rgb(145,133,143)));
+                let count=self.library.characters.values().filter(|c|!c.archived).count();ui.heading(format!("Personagens  {count}"));
+                ui.horizontal(|ui|{
+                    if ui.button("Editar").clicked(){if let Some(c)=self.selected(){self.name=c.name;self.tab=5;}}
+                    if ui.button("+").clicked(){self.create_open=!self.create_open;}
+                    if ui.button("Importar").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{import_roster(&p,s,l)?;Ok(())});}}
+                });
+                if self.create_open{ui.group(|ui|{
+                    ui.horizontal(|ui|{ui.label("Modelo");ui.add(egui::DragValue::new(&mut self.model_slot).range(1..=10));});ui.text_edit_singleline(&mut self.name);
+                    ui.horizontal(|ui|{ui.selectable_value(&mut self.gender,"female".into(),"Feminino");ui.selectable_value(&mut self.gender,"male".into(),"Masculino");});
+                    if ui.button("+ Novo personagem").clicked(){self.create();self.create_open=false;}
+                });}
+                ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Buscar personagem"));
                 let archived=self.library.characters.values().filter(|c|c.archived).cloned().collect::<Vec<_>>();if !archived.is_empty(){ui.collapsing("Arquivados",|ui|for c in archived{if ui.button(format!("Restaurar {}",c.name)).clicked(){self.commit(|l,_|l.restore(&c.id));}});}
                 let list=self.library.characters.values().filter(|c|!c.archived&&c.name.to_lowercase().contains(&self.query.to_lowercase())).cloned().collect::<Vec<_>>();
-                egui::ScrollArea::vertical().show(ui,|ui|for c in list{if ui.selectable_label(self.library.selected.as_ref()==Some(&c.id),format!("{} • {}",c.name,if c.gender=="female"{"Feminino"}else{"Masculino"})).clicked(){self.commit(|l,_|{l.selected=Some(c.id);Ok(())});}});
+                egui::ScrollArea::vertical().show(ui,|ui|{egui::Grid::new("roster-cards").num_columns(2).spacing([5.,5.]).show(ui,|ui|{
+                    for(i,c)in list.iter().enumerate(){
+                        let selected=self.library.selected.as_ref()==Some(&c.id);
+                        let fill=if selected{Color32::from_rgb(249,221,233)}else{Color32::from_rgb(253,238,244)};
+                        let frame=egui::Frame::new().fill(fill).corner_radius(12).inner_margin(5).stroke(egui::Stroke::new(if selected{1.5}else{0.},Color32::from_rgb(216,94,141))).show(ui,|ui|{
+                            ui.set_width(88.);ui.vertical_centered(|ui|{
+                                if let Some((rev,Some(t)))=self.thumbs.get(&c.id).filter(|(r,_)|*r==c.revision){let _=rev;ui.add(egui::Image::new((t.id(),egui::vec2(56.,56.))));}
+                                else{let(r,_)=ui.allocate_exact_size(egui::vec2(56.,56.),egui::Sense::hover());ui.painter().circle_filled(r.center(),26.,Color32::WHITE);ui.painter().text(r.center(),egui::Align2::CENTER_CENTER,c.name.chars().next().unwrap_or('?'),egui::FontId::proportional(24.),Color32::from_rgb(145,77,112));}
+                                ui.add(egui::Label::new(RichText::new(&c.name).size(11.).strong()).truncate());
+                            });
+                        });
+                        if ui.is_rect_visible(frame.response.rect){self.queue_thumbnail(c,ctx);}
+                        if ui.interact(frame.response.rect,ui.id().with(("char",&c.id)),egui::Sense::click()).clicked(){let id=c.id.clone();self.name=c.name.clone();self.commit(|l,_|{l.selected=Some(id);Ok(())});}
+                        if i%2==1{ui.end_row();}
+                    }
+                });});
             });
             egui::SidePanel::right("character-modules").exact_width(352.).show(ctx,|ui|{
-                ui.heading("Personalização");
+                egui::Frame::new().fill(Color32::from_rgb(188,62,135)).corner_radius(12).stroke(egui::Stroke::new(3.,Color32::from_rgb(77,33,111))).inner_margin(10).show(ui,|ui|{
+                    ui.set_min_width(ui.available_width());ui.label(RichText::new("GACHA NYMI").size(19.).strong().color(Color32::WHITE));ui.add_space(12.);
+                    ui.vertical_centered(|ui|{ui.label(RichText::new("Seu universo, do seu jeito.").strong().color(Color32::WHITE));ui.label(RichText::new("Crie. Imagine. Compartilhe.").color(Color32::WHITE));});ui.add_space(12.);
+                });ui.add_space(8.);
+                egui::Frame::new().fill(Color32::from_rgb(105,42,142)).corner_radius(12).stroke(egui::Stroke::new(4.,Color32::from_rgb(73,31,103))).inner_margin(7).show(ui,|ui|{
                 egui::Grid::new("customizer-tabs").num_columns(3).spacing([7.,7.]).show(ui,|ui|{for(i,tab)in TABS.iter().enumerate(){
                     let fill=if self.tab==i{Color32::WHITE}else{Color32::from_rgb(173,52,127)};
-                    if ui.add_sized([100.,70.],egui::Button::new(RichText::new(*tab).strong().color(if self.tab==i{Color32::from_rgb(150,51,110)}else{Color32::WHITE})).fill(fill)).clicked(){self.tab=i;}if i%3==2{ui.end_row();}
-                }});
+                    if ui.add_sized([98.,78.],egui::Button::new(RichText::new(*tab).strong().color(if self.tab==i{Color32::from_rgb(150,51,110)}else{Color32::WHITE})).fill(fill).corner_radius(6)).clicked(){self.tab=if self.tab==i{usize::MAX}else{i};}if i%3==2{ui.end_row();}
+                }});});
+                if self.tab==usize::MAX{return;}
                 let Some(c)=self.selected()else{ui.label("Crie um personagem para começar.");return};
                 let Some(m)=self.library.models.get(&c.model).cloned()else{return};
                 egui::ScrollArea::vertical().show(ui,|ui|{
@@ -133,7 +160,8 @@ impl CharacterUi{
                 });
             });
             egui::CentralPanel::default().show(ctx,|ui|{
-                ui.heading(self.selected().map(|c|c.name).unwrap_or_else(||"Crie um personagem".into()));self.preview(ui);
+                ui.horizontal(|ui|{ui.vertical(|ui|{ui.label(RichText::new("CUSTOMIZAR  /  PERSONAGEM").size(11.).strong().color(Color32::from_rgb(135,119,133)));ui.heading(self.selected().map(|c|c.name).unwrap_or_else(||"Crie um personagem".into()));});if ui.button("−").clicked(){self.zoom=(self.zoom/1.15).max(0.5);}if ui.button("+").clicked(){self.zoom=(self.zoom*1.15).min(2.);}if ui.button("Reset").clicked(){self.zoom=1.;}});
+                self.preview(ui);
                 if let Some(c)=self.selected(){ui.horizontal(|ui|{if ui.button(if self.motion_play{"Pausar"}else{"Animar"}).clicked(){self.motion_play=!self.motion_play;self.motion_start=Instant::now();}
                     let mut f=self.frame.min(c.motion.as_ref().map_or(1,|m|m.frames-1));if ui.add(egui::Slider::new(&mut f,0..=c.motion.as_ref().map_or(1,|m|m.frames-1)).text("Quadro")).changed(){self.frame=f;self.refresh();}
                 });}
@@ -145,7 +173,21 @@ impl CharacterUi{
         }
     }
     fn preview(&self,ui:&mut egui::Ui){
-        if let Some(t)=&self.texture{let w=ui.available_width().min((ui.available_height()-80.).max(100.)*16./9.);ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));}else{ui.label("Prévia do personagem");}
+        if let Some(t)=&self.texture{let w=ui.available_width().max(50.);let h=(ui.available_height()-45.).max(80.).min(750.);let aspect=w/h;let uv_w=(aspect*1080./1920./self.zoom).min(1.);let uv_h=(1./self.zoom).min(1.);
+            let uv=egui::Rect::from_center_size(egui::pos2(0.5,0.5),egui::vec2(uv_w,uv_h));ui.add(egui::Image::new((t.id(),egui::vec2(w,h))).uv(uv));
+        }else{ui.label("Prévia do personagem");}
+    }
+    fn pump_thumbnails(&mut self,ctx:&egui::Context){
+        while let Ok(r)=self.thumb_rx.try_recv(){if let Some((id,rev,serial))=self.thumb_pending.clone(){if r.serial==serial{self.thumb_pending=None;let texture=r.pixels.ok().and_then(|b|{
+            if b.len()!=1920*1080*4{return None;}let mut small=vec![0u8;64*64*4];for y in 0..64{for x in 0..64{let sx=420+x*1080/64;let sy=y*1080/64;let i=(sy*1920+sx)*4;let j=(y*64+x)*4;small[j..j+4].copy_from_slice(&b[i..i+4]);}}
+            Some(ctx.load_texture(format!("thumb-{id}-{rev}"),egui::ColorImage::from_rgba_premultiplied([64,64],&small),egui::TextureOptions::LINEAR))
+        });if self.thumbs.len()>=32&&!self.thumbs.contains_key(&id){if let Some(k)=self.thumbs.keys().next().cloned(){self.thumbs.remove(&k);}}self.thumbs.insert(id,(rev,texture));}}}
+        if self.thumb_pending.is_some(){ctx.request_repaint_after(Duration::from_millis(50));}
+    }
+    fn queue_thumbnail(&mut self,c:&Character,ctx:&egui::Context){
+        if self.thumb_pending.is_some()||self.thumbs.get(&c.id).is_some_and(|(r,_)|*r==c.revision){return;}let Some(s)=&self.store else{return;};
+        if let Ok(doc)=self.library.resolve(c,0){self.thumb_serial=self.thumb_serial.saturating_add(1);let req=RenderRequest{serial:self.thumb_serial,doc,store:s.assets.clone(),frame:0,gpu:false,hair:c.hair_settings.clone().map(|s|(s,0)),ffmpeg:None,av_override:None};
+            if self.thumb_tx.try_send(req).is_ok(){self.thumb_pending=Some((c.id.clone(),c.revision,self.thumb_serial));ctx.request_repaint_after(Duration::from_millis(50));}}
     }
     fn equipment(&mut self,ui:&mut egui::Ui,c:&Character,cats:&[&str]){
         for cat in cats{ui.collapsing(*cat,|ui|{
@@ -234,7 +276,7 @@ impl CharacterUi{
                     if let Some(c)=self.selected().filter(|c|c.model==h){let mut raised=t.clone();ui.add(egui::DragValue::new(&mut raised.rotation).prefix("Rotação no quadro 30 "));if ui.button("Criar animação 60 quadros").clicked(){self.edit(&c,|c|{c.motion=Some(Motion{frames:60,channels:std::collections::BTreeMap::from([(b.id,vec![MotionKey{frame:0,transform:t.clone()},MotionKey{frame:30,transform:raised},MotionKey{frame:59,transform:t}])])});});}}else{ui.label("Selecione um personagem da revisão atual para animar.");}}
                 _=>{}
             }
-            ui.separator();self.preview(ui);
+            ui.separator();if let Some(t)=&self.texture{let w=ui.available_width().min(500.);ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));}
             for w in &self.library.models[&h].warnings{ui.label(w);}
         });
     }

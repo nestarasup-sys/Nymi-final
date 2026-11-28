@@ -238,7 +238,11 @@ fn main()->eframe::Result<()>{
     }));
     let options=eframe::NativeOptions{renderer:eframe::Renderer::Wgpu,wgpu_options:eframe::egui_wgpu::WgpuConfiguration{wgpu_setup:setup.into(),desired_maximum_frame_latency:Some(1),..Default::default()},viewport:egui::ViewportBuilder::default().with_inner_size([1440.,850.]).with_min_inner_size([960.,600.]),..Default::default()};
     let result=eframe::run_native("Nymi Alpha 04",options,Box::new(move|cc|{
-        let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::light();cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke,character_smoke,ecosystem_smoke)))
+        let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::light();let v=&mut style.visuals;v.panel_fill=egui::Color32::from_rgb(248,245,247);v.window_fill=egui::Color32::WHITE;
+        v.selection.bg_fill=egui::Color32::from_rgb(249,216,231);v.selection.stroke=egui::Stroke::new(1.,egui::Color32::from_rgb(160,53,107));
+        v.widgets.inactive.weak_bg_fill=egui::Color32::from_rgb(252,236,243);v.widgets.inactive.bg_fill=egui::Color32::from_rgb(252,236,243);v.widgets.inactive.bg_stroke=egui::Stroke::new(1.,egui::Color32::from_rgb(234,210,222));v.widgets.inactive.corner_radius=egui::CornerRadius::same(6);
+        v.widgets.hovered.weak_bg_fill=egui::Color32::from_rgb(248,218,233);v.widgets.active.weak_bg_fill=egui::Color32::from_rgb(241,184,211);
+        cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke,character_smoke,ecosystem_smoke)))
     }));
     if let Some(p)=diagnostic{let message=match &result{Ok(())=>String::from("eframe returned success"),Err(e)=>format!("eframe error: {e}")};let _=std::fs::write(p,message);}
     if !smoke{if let Err(e)=&result{rfd::MessageDialog::new().set_title("Nymi — erro de inicialização").set_description(e.to_string()).show();}}
