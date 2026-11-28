@@ -1,0 +1,45 @@
+{
+  "scope": "local Linux C++ only; synthetic RGBA streaming including process startup, drawing, pipe and hashing; GNU time max RSS child only; no codec or real legacy workload",
+  "scenarios": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "frames": 60,
+      "maxSprites": 48,
+      "bytesPerRun": 497664000,
+      "sha256": "4a4bfd9209dc8fbc2db51e9ede8815d777ea293f88dddf14d81dc5554763cb34",
+      "seconds": [
+        0.666036,
+        0.573741,
+        0.588924
+      ],
+      "peakRssKiB": [
+        9728,
+        9728,
+        9728
+      ]
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "frames": 12,
+      "maxSprites": 96,
+      "bytesPerRun": 398131200,
+      "sha256": "9a3a6ca9e0332f2eaf25c9ad1decca957d895b1943701e17129a0641ffd03ae8",
+      "seconds": [
+        0.554724,
+        0.535178,
+        0.530346
+      ],
+      "peakRssKiB": [
+        33920,
+        33920,
+        33920
+      ]
+    }
+  ]
+}
