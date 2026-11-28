@@ -36,3 +36,11 @@ fn setup(s:&Store)->(Library,String){let mut l=Library::default();let m=l.publis
     e.delete(&new).unwrap();let copy=e.duplicate("part-1").unwrap();assert_eq!(e.doc.parts.iter().find(|p|p.id==copy).unwrap().end,6000);
     e.track_state("track-1",false,true,false).unwrap();assert!(e.delete(&copy).is_err());e.undo().unwrap();e.delete(&copy).unwrap();e.doc.validate().unwrap();
 }
+
+#[test]fn hair_bake_preview_matches_persisted_composition(){
+    let t=Temp::new();let s=Store::new(t.0.clone()).unwrap();let(mut l,c)=setup(&s);let model=l.characters[&c].model.clone();
+    let asset=solid(&s,[40,20,90,255]).unwrap();let component=l.publish_component(Component{name:"Franja".into(),category:"frontHair".into(),model,bone:"head".into(),image:asset,rect:[-120.,-80.,240.,100.],layer:20,transform:Transform::default()}).unwrap();
+    let settings=hair_motion::Settings::default();l.edit(&c,0,|c|{c.equipped.insert("frontHair".into(),component);c.hair_settings=Some(settings.clone());}).unwrap();
+    let mut preview=l.resolve(&l.characters[&c],60).unwrap();let mut snapshot=preview.clone();let rasters=hair_motion::prepare(&mut preview,&s,&settings,60).unwrap();hair_motion::persist(&mut snapshot,&s,&settings,60).unwrap();
+    let mut a=vec![0;1920*1080];let mut b=a.clone();scene::Scene::load_rasters(&preview,&s,&rasters).unwrap().render(&preview,0,&mut a).unwrap();scene::Scene::load(&snapshot,&s).unwrap().render(&snapshot,0,&mut b).unwrap();assert_eq!(a,b);
+}

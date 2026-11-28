@@ -132,7 +132,7 @@ impl EcosystemUi{
         egui::SidePanel::left("studio-projects").exact_width(200.).show(ctx,|ui|{
             ui.heading("Projetos");let rows=self.w.scenes.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
             for(id,title)in rows{if ui.selectable_label(self.scene.as_ref()==Some(&id),title).clicked()&&self.flush(l){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.refresh();}}
-            if let Some(id)=self.scene.clone(){ui.separator();ui.heading("Elenco");for c in l.characters.values().filter(|c|!c.archived){if ui.button(format!("+ {}",c.name)).clicked()&&self.flush(l){if self.commit(l,|w,_|{w.add_actor(&id,l,&c.id)?;Ok(())}){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
+            if let Some(id)=self.scene.clone(){ui.separator();ui.heading("Elenco");for c in l.characters.values().filter(|c|!c.archived){if ui.button(format!("+ {}",c.name)).clicked()&&self.flush(l){if self.commit(l,|w,s|{w.add_actor_baked(&id,l,&c.id,s)?;Ok(())}){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
                 ui.separator();ui.heading("Objetos");let images=self.w.images.values().filter(|a|a.kind=="object").cloned().collect::<Vec<_>>();for a in images{if ui.button(&a.name).clicked()&&self.flush(l){if self.commit(l,|w,_|add_object(w,&id,&a.id)){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
             }
         });
@@ -156,7 +156,7 @@ impl EcosystemUi{
     }
     fn pump_scene(&mut self,ctx:&egui::Context){
         while let Ok(r)=self.rx.try_recv(){if r.serial==self.serial{self.shown=r.serial;match r.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=&mut self.texture{t.set(im,egui::TextureOptions::LINEAR)}else{self.texture=Some(ctx.load_texture("studio-scene",im,egui::TextureOptions::LINEAR));}},Err(e)=>self.status=e}}}
-        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
+        if self.submitted!=self.serial{if let(Some(s),Some(store))=(&self.scene_draft,&self.store){match s.document(&self.w,1){Ok(doc)=>{if self.tx.try_send(RenderRequest{serial:self.serial,doc,store:store.assets.clone(),frame:0,gpu:false,hair:None}).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.submitted=self.serial;self.shown=self.serial;}}}else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}}
         if self.shown!=self.serial{ctx.request_repaint_after(std::time::Duration::from_millis(16));}
     }
     fn logs(&mut self,ctx:&egui::Context,l:&Library){egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Logs Dev • diagnóstico local");ui.label(format!("Revisão {} • {} roteiros • {} cenas • {} vídeos",self.w.revision,self.w.scripts.len(),self.w.scenes.len(),self.w.videos.len()));if ui.button("Verificar integridade").clicked(){if let Some(s)=&self.store{self.status=match self.w.validate(&s.assets,l){Ok(())=>"Manifesto e referências válidos".into(),Err(e)=>e.to_string()};}}ui.label("Backup/restauração e relatório completo ainda pendentes.");});}

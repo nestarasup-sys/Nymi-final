@@ -5,7 +5,7 @@ mod character_ui;
 mod ecosystem_ui;
 use nymi_project::{self as project,Document,Editor,Store,scene::Scene};
 use std::{path::PathBuf,sync::mpsc::{self,SyncSender,Receiver},time::{Duration,Instant}};
-struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32,gpu:bool}
+struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32,gpu:bool,hair:Option<(project::hair_motion::Settings,u32)>}
 struct RenderResult{serial:u64,pixels:Result<Vec<u8>,String>,ms:f64}
 fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
     let(tx,rx)=mpsc::sync_channel::<RenderRequest>(1);let(out,results)=mpsc::sync_channel(1);
@@ -17,8 +17,9 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
             while let Ok(new)=rx.try_recv(){job=new;}
             let start=Instant::now();
             let result=(||->project::Result<Vec<u8>>{
+                let images=if let Some((s,f))=&job.hair{project::hair_motion::prepare(&mut job.doc,&job.store,s,*f)?}else{std::collections::BTreeMap::new()};
                 let hashes=job.doc.parts.iter().flat_map(|p|std::iter::once(p.asset.clone()).chain(p.mask.clone())).collect::<Vec<_>>();
-                if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load(&job.doc,&job.store)?));gpu_cache=None;}
+                if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load_rasters(&job.doc,&job.store,&images)?));gpu_cache=None;}
                 let scene=&mut cache.as_mut().unwrap().2;
                 if job.gpu{
                     scene.evaluate(&job.doc,job.frame)?;
@@ -94,7 +95,7 @@ impl App{
             match result.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=self.texture.as_mut(){t.set(im,egui::TextureOptions::LINEAR);}else{self.texture=Some(ctx.load_texture("Nymi canvas",im,egui::TextureOptions::LINEAR));}},Err(e)=>{self.texture=None;self.status=e}}
         }}
         if self.submitted!=self.serial{if let(Some(e),Some(s))=(&self.editor,&self.store){
-            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame,gpu:self.gpu};
+            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame,gpu:self.gpu,hair:None};
             if self.tx.try_send(j).is_ok(){self.submitted=self.serial;}
         }}
         if self.shown!=self.serial&&self.editor.is_some(){ctx.request_repaint_after(Duration::from_millis(16));}

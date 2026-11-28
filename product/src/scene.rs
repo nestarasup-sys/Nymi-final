@@ -24,10 +24,11 @@ fn cmd(m:Mat,r:[f64;4],atlas:[u32;4],tex:u32,mask:u32,opacity:u8,w:u32,h:u32)->R
 /// Uniform atlas pages allocated once per loaded scene. Explicit bounded lab packing, not production atlas.
 pub struct Scene{pub plan:RigPlan,assets:BTreeMap<String,(u32,[u32;4])>}
 impl Scene{
-    pub fn load(d:&Document,store:&Store)->Result<Self>{
+    pub fn load(d:&Document,store:&Store)->Result<Self>{Self::load_rasters(d,store,&BTreeMap::new())}
+    pub fn load_rasters(d:&Document,store:&Store,overrides:&BTreeMap<String,Raster>)->Result<Self>{
         d.validate()?;let mut imgs=BTreeMap::new();let mut total=0u64;
         for h in d.parts.iter().flat_map(|p|std::iter::once(&p.asset).chain(p.mask.iter())){
-            if !imgs.contains_key(h){let r=decode(&store.asset(h)?)?;total+=u64::from(r.w)*u64::from(r.h);if total>8_388_608{return Err(bad("decoded asset budget"));}imgs.insert(h.clone(),r);}
+            if !imgs.contains_key(h){let r=if let Some(r)=overrides.get(h){r.clone()}else{decode(&store.asset(h)?)?};total+=u64::from(r.w)*u64::from(r.h);if total>8_388_608{return Err(bad("decoded asset budget"));}imgs.insert(h.clone(),r);}
         }
         let masked=d.parts.iter().any(|p|p.mask.is_some());
         let (aw,ah,mut pixels,assets)=if masked{

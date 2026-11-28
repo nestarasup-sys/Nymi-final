@@ -47,9 +47,11 @@ impl Workspace{
     pub fn id(&mut self,prefix:&str)->Result<String>{if !valid_id(prefix){return Err(bad("ID prefix"));}let id=format!("{prefix}-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;Ok(id)}
     pub fn create_script(&mut self,title:String,cast:Vec<String>)->Result<String>{let id=self.id("script")?;self.scripts.insert(id.clone(),Script{id:id.clone(),title,video_title:String::new(),character_ids:cast,background_asset_id:None,ui_gif_asset_id:None,opening:None,tiktoks:vec![],source:None});Ok(id)}
     pub fn create_scene(&mut self,title:String)->Result<String>{let id=self.id("scene")?;self.scenes.insert(id.clone(),SceneDoc{id:id.clone(),title,background:0xffcdb5d7,background_asset:None,actors:vec![],objects:vec![],captions:vec![]});Ok(id)}
-    pub fn add_actor(&mut self,scene:&str,library:&Library,character:&str)->Result<String>{
+    pub fn add_actor(&mut self,scene:&str,library:&Library,character:&str)->Result<String>{self.add_actor_impl(scene,library,character,None)}
+    pub fn add_actor_baked(&mut self,scene:&str,library:&Library,character:&str,store:&Store)->Result<String>{self.add_actor_impl(scene,library,character,Some(store))}
+    fn add_actor_impl(&mut self,scene:&str,library:&Library,character:&str,store:Option<&Store>)->Result<String>{
         let c=library.characters.get(character).filter(|c|!c.archived).ok_or_else(||bad("character unavailable"))?;
-        let doc=library.resolve(c,0)?;let id=self.id("actor")?;
+        let mut doc=library.resolve(c,0)?;if let(Some(store),Some(s))=(store,&c.hair_settings){crate::hair_motion::persist(&mut doc,store,s,0)?;}let id=self.id("actor")?;
         let s=self.scenes.get_mut(scene).ok_or_else(||bad("scene missing"))?;
         s.actors.push(Actor{id:id.clone(),link:CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()},parts:doc.parts,x:0.,y:0.,scale:1.,flip:false});Ok(id)
     }

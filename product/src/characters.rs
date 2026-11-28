@@ -285,7 +285,7 @@ pub struct CharacterLink{pub character_id:String,pub character_revision:u64,pub 
 pub fn scene_snapshot(l:&Library,id:&str,source:&Store,target:&Store,frame:u32)->Result<Document>{
     let c=l.characters.get(id).ok_or_else(||bad("character missing"))?;
     if c.archived{return Err(bad("archived character"));}
-    let mut d=l.resolve(c,frame)?;
+    let mut d=l.resolve(c,frame)?;if let Some(s)=&c.hair_settings{crate::hair_motion::persist(&mut d,source,s,frame)?;}
     for p in &d.parts{target.put(&source.asset(&p.asset)?)?;}
     let link=CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()};
     // Store separate immutable link; no claim of live synchronization.
