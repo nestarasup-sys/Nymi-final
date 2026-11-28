@@ -1,0 +1,614 @@
+{
+  "snapshot": "d7266a28",
+  "policy": "seed semantic families, not exhaustive controls; each control/behavior must receive stable IDs after inventory, no validated legacy parity yet",
+  "allowed_status": [
+    "not_implemented",
+    "partial",
+    "investigate",
+    "implemented_unvalidated",
+    "validated",
+    "superseded_validated"
+  ],
+  "rows": [
+    {
+      "id": "NAV-001",
+      "area": "Global",
+      "capability": "Home, Customizar, Estúdio, Editor V6, Biblioteca V6, Roteiros, Base de Vídeos, Logs DEV, Fabricador DEV; /opcoes redirect",
+      "legacy_source": "src/shared/applicationRoutes.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "navigate all canonical routes, preserve redirects and project state",
+      "cycle": 3
+    },
+    {
+      "id": "FAB-001",
+      "area": "Fabricador",
+      "capability": "Modelos — slots, base, partes, duplicação",
+      "legacy_source": "src/renderer/src/features/fabricator/FabricatorModelWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "round-trip rig, slots and duplicate",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-002",
+      "area": "Fabricador",
+      "capability": "Design Dev",
+      "legacy_source": "src/renderer/src/features/fabricator/DesignWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "review every control and data mutation",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-003",
+      "area": "Fabricador",
+      "capability": "Poses Dev — poses por slot, rig",
+      "legacy_source": "src/renderer/src/features/fabricator/PoseWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "pose round-trip, anchors, ordering, skin bridge",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-004",
+      "area": "Fabricador",
+      "capability": "Roupas — autoria e prova por pose",
+      "legacy_source": "src/renderer/src/features/fabricator/wardrobe/WardrobeWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "garments and joint fit across poses",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-005",
+      "area": "Fabricador",
+      "capability": "Olhos — componentes",
+      "legacy_source": "src/renderer/src/features/fabricator/face/FaceComponentsWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "eye pairs, pupils, alignment",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-006",
+      "area": "Fabricador",
+      "capability": "Rosto — componentes",
+      "legacy_source": "src/renderer/src/features/fabricator/face/FaceComponentsWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "face assets, catalog, placement",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-007",
+      "area": "Fabricador",
+      "capability": "Preset Expressão Dev",
+      "legacy_source": "src/renderer/src/features/fabricator/ExpressionPresetWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "preset collection, per-part transforms, round-trip",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-008",
+      "area": "Fabricador",
+      "capability": "Animador Rosto Dev",
+      "legacy_source": "src/renderer/src/features/fabricator/FaceAnimatorWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "idle/blink/talk timing, exports",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-009",
+      "area": "Fabricador",
+      "capability": "Cabeças extra",
+      "legacy_source": "src/renderer/src/features/fabricator/face/HeadExtrasWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "extra parts, import and anchors",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-010",
+      "area": "Fabricador",
+      "capability": "Cabelos Dev",
+      "legacy_source": "src/renderer/src/features/fabricator/HairWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "layers, categories, source and grid import",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-011",
+      "area": "Fabricador",
+      "capability": "Animação Cabelo Dev",
+      "legacy_source": "src/renderer/src/features/fabricator/hair-animation/HairAnimationWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "motion/mesh and transition parity",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-012",
+      "area": "Fabricador",
+      "capability": "Animador Dev",
+      "legacy_source": "src/renderer/src/features/fabricator/AnimatorWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "animation authoring and bake",
+      "cycle": 4
+    },
+    {
+      "id": "FAB-013",
+      "area": "Fabricador",
+      "capability": "Importação grade e pares, auditoria, cola e corte de juntas",
+      "legacy_source": "src/renderer/src/features/fabricator/wardrobe/WardrobeJointCutControls.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "review all wardrobe import and control variants",
+      "cycle": 4
+    },
+    {
+      "id": "CUS-001",
+      "area": "Customizar",
+      "capability": "Modelos, corpo, cabeça, roupas, outros; cores, contorno, proporções, restauração",
+      "legacy_source": "src/renderer/src/features/customizer/CustomizerPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "all tabs, conditional controls, min/max, default, reset",
+      "cycle": 4
+    },
+    {
+      "id": "CUS-002",
+      "area": "Customizar",
+      "capability": "Catálogo e ajuste de roupa",
+      "legacy_source": "src/renderer/src/features/customizer/CustomizerClothesAdjustmentPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "adjustments survive save and pose changes",
+      "cycle": 4
+    },
+    {
+      "id": "CUS-003",
+      "area": "Customizar",
+      "capability": "Ajuste de cabeça",
+      "legacy_source": "src/renderer/src/features/customizer/CustomizerHeadAdjustmentPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "transformations and defaults",
+      "cycle": 4
+    },
+    {
+      "id": "CUS-004",
+      "area": "Customizar",
+      "capability": "Cabelo, olhos, rosto e extras",
+      "legacy_source": "src/renderer/src/features/customizer/CustomizerHairWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "catalog navigation, references and overrides",
+      "cycle": 4
+    },
+    {
+      "id": "CUS-005",
+      "area": "Customizar",
+      "capability": "Seleção de pose por categoria/página; thumbnails; limites de seleção",
+      "legacy_source": "src/renderer/src/features/customizer/CustomizerPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "page bounds, busy state, active pose",
+      "cycle": 4
+    },
+    {
+      "id": "STU-001",
+      "area": "Estúdio",
+      "capability": "Fundos, objetos, imagens, transformação e cor",
+      "legacy_source": "src/renderer/src/features/studio/StudioPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "scene parity including X/Y -100..100, W/H 1..300, rotation -180..180 in legacy inspector",
+      "cycle": 5
+    },
+    {
+      "id": "STU-002",
+      "area": "Estúdio",
+      "capability": "Narrador, fala, pensamento, print, pasta, view",
+      "legacy_source": "src/renderer/src/features/studio/StudioPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "text/layout, png export and open location",
+      "cycle": 5
+    },
+    {
+      "id": "STU-003",
+      "area": "Estúdio",
+      "capability": "Elenco, inspetor Editor/Custom/Presets, idle/blink/talk, olhar à esquerda",
+      "legacy_source": "src/renderer/src/features/studio/StudioPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "conditional states, base preset, collection, disabled talk",
+      "cycle": 5
+    },
+    {
+      "id": "STU-004",
+      "area": "Estúdio",
+      "capability": "Autosave, salvar, voltar, desfazer e refazer",
+      "legacy_source": "src/renderer/src/features/studio/StudioPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "flush, recovery and persistent history",
+      "cycle": 5
+    },
+    {
+      "id": "ED-001",
+      "area": "Editor V6",
+      "capability": "Timeline, reprodução, seek, zoom e encaixe",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6Timeline.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "multi-track timeline, scroll, scrub and media sync",
+      "cycle": 5
+    },
+    {
+      "id": "ED-002",
+      "area": "Editor V6",
+      "capability": "Snap S, Alt ignora; +/-; Fit Shift+Z; compactar; Ctrl+K divide; espaço play",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "verify each button, shortcut, canSplit and snap behavior",
+      "cycle": 5
+    },
+    {
+      "id": "ED-003",
+      "area": "Editor V6",
+      "capability": "Menu: ir início/fim, duplicar Ctrl+D, dividir Ctrl+K, excluir Del",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineContextMenu.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "disabled conditions and block operation parity",
+      "cycle": 5
+    },
+    {
+      "id": "ED-004",
+      "area": "Editor V6",
+      "capability": "Ctrl+Z/Y, Ctrl+Shift+Z, Escape; arraste cancela antes de undo; campos editáveis respeitados",
+      "legacy_source": "src/renderer/src/features/editorV6/editorV6KeyboardShortcuts.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "keyboard state combinations including saving cast and full view",
+      "cycle": 5
+    },
+    {
+      "id": "ED-005",
+      "area": "Editor V6",
+      "capability": "Inspetor de fundo",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6BackgroundPropertyPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-006",
+      "area": "Editor V6",
+      "capability": "Inspetor de intro",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6IntroPropertyPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-007",
+      "area": "Editor V6",
+      "capability": "Inspetor de objetos",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ObjectsPropertyPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-008",
+      "area": "Editor V6",
+      "capability": "Inspetor de elementos",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6SelectedElementPropertyPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-009",
+      "area": "Editor V6",
+      "capability": "Inspetor de video card",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6VideoCardPropertyPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-010",
+      "area": "Editor V6",
+      "capability": "Inspetor de vídeo",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6VideoPropertyPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-011",
+      "area": "Editor V6",
+      "capability": "Inspetor de face",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6FaceInspectorPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-012",
+      "area": "Editor V6",
+      "capability": "Painel de presets",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6PresetPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-013",
+      "area": "Editor V6",
+      "capability": "Elenco da cena",
+      "legacy_source": "src/renderer/src/features/editorV6/SceneCastManagerModal.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-014",
+      "area": "Editor V6",
+      "capability": "Biblioteca e seletor de vídeo",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6MediaLibraryPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "ED-015",
+      "area": "Editor V6",
+      "capability": "Importador roteiro JSON",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ReactImportDialog.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
+      "cycle": 5
+    },
+    {
+      "id": "EXP-001",
+      "area": "Exportação",
+      "capability": "Intervalo em segundos e frames, 24/30 FPS, pasta fixa ou perguntar",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ExportPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "range boundaries, 24fps legacy preserved and 1080p output",
+      "cycle": 6
+    },
+    {
+      "id": "EXP-002",
+      "area": "Exportação",
+      "capability": "Modo simplificado desativa boca/cabelo; preset cabelo, ciclo boca 1/2/3/6s",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ExportPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "all options, enable/disable, visual fixture",
+      "cycle": 6
+    },
+    {
+      "id": "EXP-003",
+      "area": "Exportação",
+      "capability": "CPU H264 / AMD AMF, C++ experimental, Turbo/seguro",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ExportPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "functional quality equivalence, actual hardware encoder and explicit experimental replacement",
+      "cycle": 6
+    },
+    {
+      "id": "EXP-004",
+      "area": "Exportação",
+      "capability": "Atividade, cancelamento, relatório, revelar arquivo, fechar e voltar",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ExportPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "cancel, failure, progress and report integration",
+      "cycle": 6
+    },
+    {
+      "id": "EXP-005",
+      "area": "Exportação",
+      "capability": "Configuração de áudio",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6ExportAudioSettings.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "mix, timestamps, offsets, gain, compare pre-encode",
+      "cycle": 6
+    },
+    {
+      "id": "RO-001",
+      "area": "Roteiros",
+      "capability": "Projetos e subáreas de roteiros",
+      "legacy_source": "src/renderer/src/features/roteiros/RoteirosPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "enumerate all subareas and edit/save flows",
+      "cycle": 5
+    },
+    {
+      "id": "RO-002",
+      "area": "Roteiros",
+      "capability": "Workspace roteiro",
+      "legacy_source": "src/renderer/src/features/roteiros/RoteiroWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "editing, export/import and references",
+      "cycle": 5
+    },
+    {
+      "id": "RO-003",
+      "area": "Roteiros",
+      "capability": "Fichas de personagem",
+      "legacy_source": "src/renderer/src/features/roteiros/CharacterSheetsWorkspace.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "create/edit/export sheets",
+      "cycle": 5
+    },
+    {
+      "id": "BV-001",
+      "area": "Base de Vídeos",
+      "capability": "Vídeos, detalhes, categorias criar/renomear/excluir, filtros e associação",
+      "legacy_source": "src/renderer/src/features/baseVideos/BaseVideosPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "category constraints and state, delete references safely",
+      "cycle": 5
+    },
+    {
+      "id": "BV-002",
+      "area": "Base de Vídeos",
+      "capability": "Exportação e pacote IA",
+      "legacy_source": "src/renderer/src/features/baseVideos/BaseVideosAiPackageModal.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "package contract, import/export and errors",
+      "cycle": 5
+    },
+    {
+      "id": "BV-003",
+      "area": "Base de Vídeos",
+      "capability": "Exportador de vídeos",
+      "legacy_source": "src/renderer/src/features/baseVideos/BaseVideosExportModal.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "format, configuration and output integrity",
+      "cycle": 6
+    },
+    {
+      "id": "LOG-001",
+      "area": "Logs DEV",
+      "capability": "Eventos, saúde, armazenamento, runtime, IPC, relatório",
+      "legacy_source": "src/renderer/src/features/options/OptionsPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "redaction, on-demand collection, all sections",
+      "cycle": 7
+    },
+    {
+      "id": "LOG-002",
+      "area": "Logs DEV",
+      "capability": "Backup manual, verificar, restaurar, excluir e migração antiga",
+      "legacy_source": "src/renderer/src/features/options/OptionsPage.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "backup/restore/recovery, no automatic backup removal",
+      "cycle": 7
+    },
+    {
+      "id": "LOG-003",
+      "area": "Logs DEV",
+      "capability": "Quick checks",
+      "legacy_source": "src/renderer/src/features/options/LogsDevQuickChecksPanel.tsx",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "inspect all checks and diagnostics",
+      "cycle": 7
+    },
+    {
+      "id": "DATA-001",
+      "area": "Persistência",
+      "capability": "Documento Editor V6, transações de assets",
+      "legacy_source": "electron/domains/editorV6/documentPersistence.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "legacy round-trip read-only, atomic save and recovery",
+      "cycle": 3
+    },
+    {
+      "id": "DATA-002",
+      "area": "Persistência",
+      "capability": "Content-addressed assets",
+      "legacy_source": "electron/domains/storage/contentAddressedStore.cjs",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "hash, corruption, dedup, transactional references",
+      "cycle": 3
+    },
+    {
+      "id": "DATA-003",
+      "area": "Persistência",
+      "capability": "Atomic manifest, backups e shutdown",
+      "legacy_source": "electron/domains/storage/atomicManifest.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "crash and consistency tests",
+      "cycle": 3
+    },
+    {
+      "id": "DATA-004",
+      "area": "Persistência",
+      "capability": "Atualização assíncrona de personagens sem sobrescrever edições",
+      "legacy_source": "src/shared/characterSourceContinuity.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "revision guard integrated with document, stale bake and undo",
+      "cycle": 3
+    },
+    {
+      "id": "TIME-001",
+      "area": "Timeline",
+      "capability": "Tempo inteiro 30fps, estado persistente e limites vinculados",
+      "legacy_source": "src/shared/editorV6Timing.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "legacy oracle and complete state evaluation",
+      "cycle": 3
+    },
+    {
+      "id": "RIG-001",
+      "area": "Render",
+      "capability": "Rig, pivô, interpolação, masks e atlas",
+      "legacy_source": "src/shared/editorV6MotionInterpolation.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "legacy characters, exact/tolerated goldens; synthetic parity insufficient",
+      "cycle": 4
+    },
+    {
+      "id": "HAIR-001",
+      "area": "Render",
+      "capability": "Mesh e warping de cabelo",
+      "legacy_source": "src/renderer/src/features/editorV6/exportHairMeshRenderer.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "not_implemented",
+      "gate": "mesh visual parity, pose transitions, layers",
+      "cycle": 4
+    },
+    {
+      "id": "MEDIA-001",
+      "area": "Mídia",
+      "capability": "Planejamento e execução da exportação",
+      "legacy_source": "electron/domains/editorV6/exportRunner.ts",
+      "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
+      "status": "partial",
+      "gate": "real project, 6000 frames, 4 legacy renderers recorded, no forced reuse",
+      "cycle": 6
+    }
+  ]
+}
