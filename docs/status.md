@@ -40,3 +40,6 @@ Autorizado pelo pedido de continuidade. [Relatório](cycle-07.md). Duplicação 
 
 ### Continuidade do 07
 468cc5da aprovado no CI Windows e export curto. 63b74540 e 77ab861d adicionam autoria de conjuntos, recuperação com digest e cabelo temporal limitado; CI longo preparado. Não promover Alpha 05 antes da revisão atual e gates de aceitação. [Relatório atualizado](cycle-07.md).
+
+### Evidência adicional do 07 — 28/11/2026
+255ace4c: [exportação longa 200 s / 6000 frames Full HD 30 FPS](https://github.com/nestarasup-sys/Nymi-final/actions/runs/46101506871) aprovada, com áudio, validação de MP4 e restauração de backup. ab023cba, f5827643 e e47e3cd4 acrescentam importação V15.2 parcial com preservação da fonte, sobreposição de mídia e boca/piscar determinísticos. CI da revisão final de código ainda em execução na consulta; referência íntegra. Hardware físico, paridade, migração e gates funcionais continuam abertos. PR #1 rascunho, main preservada; não promover Alpha 05 nem iniciar 08. [Evidências e lacunas](cycle-07.md).
