@@ -248,7 +248,11 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "multi-track timeline, scroll, scrub and media sync",
-      "cycle": 5
+      "cycle": 5,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "ED-002",
@@ -278,7 +282,11 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "keyboard state combinations including saving cast and full view",
-      "cycle": 5
+      "cycle": 5,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "ED-005",
@@ -286,7 +294,7 @@
       "capability": "Inspetor de fundo",
       "legacy_source": "src/renderer/src/features/editorV6/EditorV6BackgroundPropertyPanel.tsx",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
       "cycle": 5
     },
@@ -536,9 +544,13 @@
       "capability": "Documento Editor V6, transações de assets",
       "legacy_source": "electron/domains/editorV6/documentPersistence.ts",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "legacy round-trip read-only, atomic save and recovery",
-      "cycle": 3
+      "cycle": 3,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "DATA-002",
@@ -546,9 +558,13 @@
       "capability": "Content-addressed assets",
       "legacy_source": "electron/domains/storage/contentAddressedStore.cjs",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "hash, corruption, dedup, transactional references",
-      "cycle": 3
+      "cycle": 3,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "DATA-003",
@@ -556,9 +572,13 @@
       "capability": "Atomic manifest, backups e shutdown",
       "legacy_source": "electron/domains/storage/atomicManifest.ts",
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
-      "status": "not_implemented",
+      "status": "partial",
       "gate": "crash and consistency tests",
-      "cycle": 3
+      "cycle": 3,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "DATA-004",
@@ -568,7 +588,11 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "revision guard integrated with document, stale bake and undo",
-      "cycle": 3
+      "cycle": 3,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "TIME-001",
@@ -578,7 +602,11 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "legacy oracle and complete state evaluation",
-      "cycle": 3
+      "cycle": 3,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "RIG-001",
@@ -588,7 +616,11 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "partial",
       "gate": "legacy characters, exact/tolerated goldens; synthetic parity insufficient",
-      "cycle": 4
+      "cycle": 4,
+      "cycle03_evidence": {
+        "implementation": "product/src/lib.rs; product/src/legacy.rs; product/src/scene.rs; studio/alpha/src/main.rs",
+        "scope": "subset only; no claim of full legacy parity"
+      }
     },
     {
       "id": "HAIR-001",
@@ -609,6 +641,106 @@
       "status": "partial",
       "gate": "real project, 6000 frames, 4 legacy renderers recorded, no forced reuse",
       "cycle": 6
+    },
+    {
+      "id": "CTL-001",
+      "area": "Editor V6",
+      "capability": "Reproduzir/pausar (Espaço)",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "partial",
+      "gate": "Playback clock, no audio; test focus and stop at end",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-002",
+      "area": "Editor V6",
+      "capability": "Magnetismo S / Alt ignora temporariamente",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "partial",
+      "gate": "Alpha snap only; exact anchors and Alt bypass pending",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-003",
+      "area": "Editor V6",
+      "capability": "Zoom -/+ e Fit Shift+Z",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "not_implemented",
+      "gate": "Timeline zoom independent from canvas",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-004",
+      "area": "Editor V6",
+      "capability": "Compactar nomes das faixas",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "not_implemented",
+      "gate": "Toggle visual track names",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-005",
+      "area": "Editor V6",
+      "capability": "Dividir Ctrl+K condicionado a canSplit",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineToolbar.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "not_implemented",
+      "gate": "Validate block types and disabled state",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-006",
+      "area": "Editor V6",
+      "capability": "Menu ir início/fim do bloco",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineContextMenu.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "not_implemented",
+      "gate": "Jump to exact boundaries",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-007",
+      "area": "Editor V6",
+      "capability": "Duplicar Ctrl+D / excluir Del / dividir",
+      "legacy_source": "src/renderer/src/features/editorV6/EditorV6TimelineContextMenu.tsx",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "not_implemented",
+      "gate": "Availability, linked clips and undo",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-008",
+      "area": "Editor V6",
+      "capability": "Undo Ctrl+Z; redo Ctrl+Y ou Ctrl+Shift+Z",
+      "legacy_source": "src/renderer/src/features/editorV6/editorV6KeyboardShortcuts.ts",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "partial",
+      "gate": "Alpha key commands; focus, drag and modal precedence pending",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-009",
+      "area": "Editor V6",
+      "capability": "Escape / Ctrl+Z cancelam drag antes de undo",
+      "legacy_source": "src/renderer/src/features/editorV6/editorV6KeyboardShortcuts.ts",
+      "legacy_evidence": "source inspection of actual toolbar/context menu/keyboard resolver",
+      "status": "partial",
+      "gate": "Escape cancels Alpha drag; full precedence pending",
+      "cycle": 5
+    },
+    {
+      "id": "CTL-010",
+      "area": "Editor V6",
+      "capability": "Fundo persistente após bloco",
+      "legacy_source": "src/shared/editorV6TimelineScene.ts",
+      "legacy_evidence": "resolveEditorV6BackgroundAtFrame; source inspection Cycle03",
+      "status": "not_implemented",
+      "gate": "Background state persists after block; full legacy oracle",
+      "cycle": 5
     }
   ]
 }

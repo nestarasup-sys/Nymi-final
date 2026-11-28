@@ -48,7 +48,7 @@ impl App{
     fn may_leave(&self)->bool{!self.editor.as_ref().is_some_and(|e|e.dirty)||rfd::MessageDialog::new().set_title("Alterações não salvas").set_description("Descartar alterações e abrir outro projeto?").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes}
     fn open(&mut self,p:PathBuf){
         if !self.may_leave(){return;}
-        let result=(||->project::Result<()>{if !p.join("revisions").is_dir(){return Err(project::bad("Pasta de projeto inválida"));}let s=Store::new(p)?;let(d,skipped)=s.recover()?;self.install(s,d)?;self.status=format!("Projeto aberto • {} gerações inválidas ignoradas",skipped);Ok(())})();if let Err(e)=result{self.status=e.to_string();}
+        let result=(||->project::Result<()>{if !p.join("revisions").is_dir(){return Err(project::bad("Pasta de projeto inválida"));}let s=Store::new(p)?;let head=s.head()?;let(d,skipped)=s.recover()?;if s.head()?!=head{return Err(project::bad("Projeto mudou durante abertura; tente novamente"));}self.install(s,d)?;self.head=head;self.status=format!("Projeto aberto • {} gerações inválidas ignoradas",skipped);Ok(())})();if let Err(e)=result{self.status=e.to_string();}
     }
     fn create(&mut self,legacy:Option<PathBuf>){
         if !self.may_leave(){return;}
@@ -61,7 +61,7 @@ impl App{
             let mut candidate=e.doc.clone();
             if let Some(rev)=self.head.as_ref().and_then(|h|h.get(..20)).and_then(|n|n.parse::<u64>().ok()){
                 // Recovered an older generation: publish a new revision, never overwrite the corrupt one.
-                if candidate.revision<rev{let Some(next)=rev.checked_add(1)else{self.status="Limite de revisão".into();return;};candidate.revision=next;}
+                if candidate.revision<rev||(e.dirty&&candidate.revision==rev){let Some(next)=rev.checked_add(1)else{self.status="Limite de revisão".into();return;};candidate.revision=next;}
             }
             match s.save_against(&candidate,self.head.as_deref()){Ok(p)=>{e.doc.revision=candidate.revision;self.head=p.file_name().and_then(|x|x.to_str()).map(str::to_owned);e.dirty=false;self.status="Geração salva • original preservado".into()},Err(err)=>self.status=err.to_string()}
         }
