@@ -2,6 +2,7 @@
 @group(0) @binding(1) var<storage, read> sprites: array<u32>;
 @group(0) @binding(2) var<storage, read> textures: array<u32>;
 @group(0) @binding(3) var<storage, read_write> pixels: array<u32>;
+@group(0) @binding(4) var<storage, read> tiles: array<u32>;
 
 fn unpack(p:u32)->vec4<u32> {
     return vec4<u32>(p & 255u,(p>>8u)&255u,(p>>16u)&255u,p>>24u);
@@ -16,8 +17,9 @@ fn main(@builtin(global_invocation_id) id:vec3<u32>) {
     if id.x>=width || id.y>=height {return;}
     let tw=params[2]; let th=params[3];
     var dst=unpack(params[4]);
-    for(var i=0u;i<params[5];i=i+1u) {
-        let b=i*6u;
+    let tile=(id.y/32u)*((width+31u)/32u)+id.x/32u;
+    for(var i=tiles[tile];i<tiles[tile+1u];i=i+1u) {
+        let b=tiles[i]*6u;
         let x=bitcast<i32>(sprites[b]);
         let y=bitcast<i32>(sprites[b+1u]);
         let rw=sprites[b+2u]; let rh=sprites[b+3u];

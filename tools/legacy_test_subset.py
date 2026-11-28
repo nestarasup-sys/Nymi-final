@@ -18,7 +18,23 @@ def main():
         result=subprocess.run(['node','--experimental-strip-types','--import','./scripts/testing/register-typescript-extensions.mjs','--test','--test-concurrency=4',*tests],cwd=root,stdout=log,stderr=subprocess.STDOUT,timeout=480)
         log.seek(0); raw=log.read().decode(errors='replace')
     stats={k:int(v) for k,v in re.findall(r'^# (tests|pass|fail|cancelled|skipped|todo) (\d+)',raw,re.M)}
-    report={'scope':'selected domain tests, no desktop runtime', 'node':subprocess.check_output(['node','--version'],text=True).strip(),'selected_files':len(tests),'returncode':result.returncode,'stats':stats,'module_not_found_mentions':raw.count('Error [ERR_MODULE_NOT_FOUND]')}
+    # TAP names are test declarations, not assertion payloads or private paths.
+    failures=[]
+    for line in raw.splitlines():
+        m=re.match(r'^not ok \d+ - (.+):'selected domain tests, no desktop runtime', 'node':subprocess.check_output(['node','--version'],text=True).strip(),'selected_files':len(tests),'returncode':result.returncode,'stats':stats,'module_not_found_mentions':raw.count('Error [ERR_MODULE_NOT_FOUND]')}
+    a.report.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
+    print(json.dumps(report,indent=2))
+    return result.returncode if stats else 1
+
+if __name__=='__main__':sys.exit(main())
+,line)
+        if m:
+            name=m.group(1)
+            if re.fullmatch(r"[\w\s.,:()/'-]{1,180}",name) and '/' not in name and '\\' not in name:
+                failures.append(name)
+            else:
+                failures.append('[name withheld]')
+    report={'failed_test_names':failures,'scope':'selected domain tests, no desktop runtime', 'node':subprocess.check_output(['node','--version'],text=True).strip(),'selected_files':len(tests),'returncode':result.returncode,'stats':stats,'module_not_found_mentions':raw.count('Error [ERR_MODULE_NOT_FOUND]')}
     a.report.write_text(json.dumps(report,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(report,indent=2))
     return result.returncode if stats else 1

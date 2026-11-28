@@ -1,11 +1,11 @@
 //! Experimental integer compute compositor. Persistent buffers, synchronous readback.
-use nymi_render_lab::{Plan, Sprite, words_bytes};
+use nymi_render_lab::{Plan, Sprite, words_bytes, tile_lists, TILE};
 use std::{error::Error, io::Write, sync::mpsc};
 use wgpu::util::DeviceExt;
 
 pub struct Renderer {
     device: wgpu::Device, queue: wgpu::Queue, pipeline: wgpu::ComputePipeline,
-    group: wgpu::BindGroup, params: wgpu::Buffer, sprites: wgpu::Buffer,
+    group: wgpu::BindGroup, params: wgpu::Buffer, sprites: wgpu::Buffer, tiles: wgpu::Buffer,
     output: wgpu::Buffer, staging: wgpu::Buffer, size: u64,
 }
 impl Renderer {
@@ -34,6 +34,8 @@ impl Renderer {
         });
         let params=buffer("params",24,wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
         let sprites=buffer("sprites",256*6*4,wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
+        let tile_count=u64::from(p.width.div_ceil(TILE))*u64::from(p.height.div_ceil(TILE));
+        let tiles=buffer("tile indices",4*(1+tile_count*257),wgpu::BufferUsages::STORAGE|wgpu::BufferUsages::COPY_DST);
         let textures=device.create_buffer_init(&wgpu::util::BufferInitDescriptor{
             label:Some("textures"),contents:&words_bytes(&p.textures),usage:wgpu::BufferUsages::STORAGE
         });
@@ -45,14 +47,16 @@ impl Renderer {
                 wgpu::BindGroupEntry{binding:1,resource:sprites.as_entire_binding()},
                 wgpu::BindGroupEntry{binding:2,resource:textures.as_entire_binding()},
                 wgpu::BindGroupEntry{binding:3,resource:output.as_entire_binding()},
+                wgpu::BindGroupEntry{binding:4,resource:tiles.as_entire_binding()},
             ]
         });
-        Ok(Self{device,queue,pipeline,group,params,sprites,output,staging,size})
+        Ok(Self{device,queue,pipeline,group,params,sprites,tiles,output,staging,size})
     }
     pub fn write_frame(&self,p:&Plan,frame:&[Sprite],out:&mut impl Write)->Result<(),Box<dyn Error>> {
         self.queue.write_buffer(&self.params,0,&words_bytes(&[p.width,p.height,p.tw,p.th,p.background,frame.len() as u32]));
         let commands:Vec<u32>=frame.iter().flat_map(|s|s.words()).collect();
         if !commands.is_empty(){self.queue.write_buffer(&self.sprites,0,&words_bytes(&commands));}
+        self.queue.write_buffer(&self.tiles,0,&words_bytes(&tile_lists(p.width,p.height,frame)));
         let mut enc=self.device.create_command_encoder(&wgpu::CommandEncoderDescriptor{label:Some("frame")});
         {
             let mut pass=enc.begin_compute_pass(&wgpu::ComputePassDescriptor{label:Some("compose"),timestamp_writes:None});

@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use nymi_render_lab::{Plan, MAX_PLAN_BYTES, words_bytes};
+use nymi_render_lab::{Plan, MAX_PLAN_BYTES, write_words};
 use std::{error::Error, fs::File, io::{self, BufReader, BufWriter, Write}};
 #[cfg(feature="gpu")] mod gpu;
 
@@ -13,7 +13,7 @@ fn main() -> Result<(),Box<dyn Error>> {
     match args[1].to_str() {
         Some("--cpu")=>{
             let mut pixels=vec![0;(plan.width*plan.height) as usize];
-            for frame in &plan.frames {plan.cpu_frame(frame,&mut pixels);output.write_all(&words_bytes(&pixels))?;}
+            for frame in &plan.frames {plan.cpu_frame(frame,&mut pixels);write_words(&mut output,&pixels)?;}
         }
         #[cfg(feature="gpu")]
         Some("--gpu")=>{
