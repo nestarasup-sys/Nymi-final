@@ -1,0 +1,151 @@
+#![cfg_attr(target_os="windows", windows_subsystem="windows")]
+#![forbid(unsafe_code)]
+use eframe::egui;
+use nymi_project::{self as project,Document,Editor,Store,scene::Scene};
+use std::{path::PathBuf,sync::mpsc::{self,SyncSender,Receiver},time::{Duration,Instant}};
+struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32}
+struct RenderResult{serial:u64,pixels:Result<Vec<u8>,String>,ms:f64}
+fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
+    let(tx,rx)=mpsc::sync_channel::<RenderRequest>(1);let(out,results)=mpsc::sync_channel(1);
+    std::thread::spawn(move||{
+        let mut cache:Option<(PathBuf,Vec<String>,Scene)>=None;
+        let mut pixels=vec![0;1920*1080];
+        while let Ok(mut job)=rx.recv(){
+            while let Ok(new)=rx.try_recv(){job=new;}
+            let start=Instant::now();
+            let result=(||->project::Result<Vec<u8>>{
+                let hashes=job.doc.parts.iter().flat_map(|p|std::iter::once(p.asset.clone()).chain(p.mask.clone())).collect::<Vec<_>>();
+                if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load(&job.doc,&job.store)?));}
+                cache.as_mut().unwrap().2.render(&job.doc,job.frame,&mut pixels)?;
+                Ok(nymi_render_lab::words_bytes(&pixels))
+            })().map_err(|e|e.to_string());
+            if out.send(RenderResult{serial:job.serial,pixels:result,ms:start.elapsed().as_secs_f64()*1000.}).is_err(){break;}
+        }
+    });(tx,results)
+}
+struct App{
+    store:Option<Store>,editor:Option<Editor>,frame:u32,selected:Option<String>,texture:Option<egui::TextureHandle>,
+    serial:u64,submitted:u64,shown:u64,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
+    zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,f64,f64)>,
+}
+impl App{
+    fn new(path:Option<PathBuf>,smoke:bool)->Self{
+        let(tx,rx)=renderer();let mut a=Self{store:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
+        if let Some(p)=path{a.open(p);}a
+    }
+    fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
+    fn install(&mut self,s:Store,d:Document)->project::Result<()>{
+        self.selected=d.parts.iter().find(|p|p.layer>0).or_else(||d.parts.first()).map(|p|p.id.clone());
+        self.editor=Some(Editor::new(d)?);self.store=Some(s);self.frame=0;self.texture=None;self.playing=false;self.drag=None;self.refresh();Ok(())
+    }
+    fn may_leave(&self)->bool{!self.editor.as_ref().is_some_and(|e|e.dirty)||rfd::MessageDialog::new().set_title("Alterações não salvas").set_description("Descartar alterações e abrir outro projeto?").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes}
+    fn open(&mut self,p:PathBuf){
+        if !self.may_leave(){return;}
+        let result=(||->project::Result<()>{if !p.join("revisions").is_dir(){return Err(project::bad("Pasta de projeto inválida"));}let s=Store::new(p)?;let(d,skipped)=s.recover()?;self.install(s,d)?;self.status=format!("Projeto aberto • {} gerações inválidas ignoradas",skipped);Ok(())})();if let Err(e)=result{self.status=e.to_string();}
+    }
+    fn create(&mut self,legacy:Option<PathBuf>){
+        if !self.may_leave(){return;}
+        let Some(parent)=rfd::FileDialog::new().set_title("Escolha a pasta onde criar um novo projeto").pick_folder()else{return};
+        let result=(||->project::Result<()>{let mut i=1;let root=loop{let p=parent.join(format!("Nymi-Projeto-{i:03}"));match std::fs::create_dir(&p){Ok(())=>break p,Err(e) if e.kind()==std::io::ErrorKind::AlreadyExists=>i+=1,Err(e)=>return Err(e.into())}};
+            let s=Store::new(root)?;let d=if let Some(p)=legacy{project::legacy::import(&p,&s)?}else{project::demo(&s)?};s.save(&d)?;self.install(s,d)?;self.status="Novo projeto salvo".into();Ok(())})();if let Err(e)=result{self.status=e.to_string();}
+    }
+    fn save(&mut self){
+        if let(Some(s),Some(e))=(&self.store,&mut self.editor){match s.save(&e.doc){Ok(_)=>{e.dirty=false;self.status="Geração salva • original preservado".into()},Err(err)=>self.status=err.to_string()}}
+    }
+    fn history(&mut self,redo:bool){if let Some(e)=self.editor.as_mut(){match if redo{e.redo()}else{e.undo()}{Ok(true)=>self.refresh(),Ok(false)=>{},Err(err)=>self.status=err.to_string()}}}
+    fn edit(&mut self,id:&str,f:impl FnOnce(&mut project::Part)){if let Some(e)=self.editor.as_mut(){match e.edit(id,f){Ok(())=>self.refresh(),Err(err)=>self.status=err.to_string()}}}
+    fn seek(&mut self,f:u32){if let Some(e)=&self.editor{let f=f.min(e.doc.duration-1);if f!=self.frame{self.frame=f;self.refresh();}}}
+    fn pump(&mut self,ctx:&egui::Context){
+        while let Ok(result)=self.rx.try_recv(){if result.serial==self.serial{
+            self.shown=result.serial;self.ms=result.ms;
+            match result.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=self.texture.as_mut(){t.set(im,egui::TextureOptions::LINEAR);}else{self.texture=Some(ctx.load_texture("Nymi canvas",im,egui::TextureOptions::LINEAR));}},Err(e)=>{self.texture=None;self.status=e}}
+        }}
+        if self.submitted!=self.serial{if let(Some(e),Some(s))=(&self.editor,&self.store){
+            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame};
+            if self.tx.try_send(j).is_ok(){self.submitted=self.serial;}
+        }}
+        if self.shown!=self.serial&&self.editor.is_some(){ctx.request_repaint_after(Duration::from_millis(16));}
+    }
+}
+impl eframe::App for App{
+    fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame){
+        if ctx.input(|i|i.modifiers.ctrl&&i.key_pressed(egui::Key::S)){self.save();}
+        if !ctx.wants_keyboard_input(){
+            if ctx.input(|i|i.modifiers.ctrl&&i.key_pressed(egui::Key::Z)){let redo=ctx.input(|i|i.modifiers.shift);self.history(redo);}
+            if ctx.input(|i|i.modifiers.ctrl&&i.key_pressed(egui::Key::Y)){self.history(true);}
+            if ctx.input(|i|i.key_pressed(egui::Key::Space)){self.playing=!self.playing;self.last_tick=Instant::now();}
+            if ctx.input(|i|i.key_pressed(egui::Key::S)&&!i.modifiers.ctrl){self.snap=!self.snap;}
+        }
+        if self.playing{let elapsed=self.last_tick.elapsed().as_secs_f64();let advance=(elapsed*30.)as u32;if advance>0{self.last_tick+=Duration::from_secs_f64(advance as f64/30.);self.seek(self.frame.saturating_add(advance));}ctx.request_repaint_after(Duration::from_millis(10));}
+        self.pump(ctx);
+        egui::TopBottomPanel::top("header").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{
+            ui.heading("NYMI");ui.label("ALPHA 01");ui.separator();
+            if ui.button("Novo exemplo").clicked(){self.create(None);}
+            if ui.button("Abrir projeto").clicked(){if let Some(p)=rfd::FileDialog::new().pick_folder(){self.open(p);}}
+            if ui.button("Importar V6 JSON").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.create(Some(p));}}
+            if ui.add_enabled(self.editor.is_some(),egui::Button::new("Salvar")).clicked(){self.save();}
+            if ui.button("Desfazer").clicked(){self.history(false);}if ui.button("Refazer").clicked(){self.history(true);}
+            ui.separator();ui.label("CPU • preview experimental");ui.label(format!("{:.1} ms",self.ms));
+        });});
+        egui::TopBottomPanel::bottom("status").show(ctx,|ui|{ui.label(&self.status);});
+        egui::SidePanel::left("layers").default_width(200.).resizable(true).show(ctx,|ui|{
+            ui.heading("Cena");if let Some(e)=&self.editor{
+                ui.label(&e.doc.title);ui.label(format!("Revisão {}{}",e.doc.revision,if e.dirty{" • alterado"}else{""}));
+                for p in &e.doc.parts{if ui.selectable_label(self.selected.as_ref()==Some(&p.id),&p.name).clicked(){self.selected=Some(p.id.clone());}}
+                if !e.doc.unsupported.is_empty(){ui.separator();ui.colored_label(egui::Color32::YELLOW,"Importação parcial — não exportar como cena equivalente");for issue in &e.doc.unsupported{ui.label(issue);}}
+            }
+        });
+        egui::SidePanel::right("properties").default_width(230.).resizable(true).show(ctx,|ui|{
+            ui.heading("Inspetor");
+            let part=self.editor.as_ref().and_then(|e|e.doc.parts.iter().find(|p|Some(&p.id)==self.selected.as_ref())).cloned();
+            if let Some(p)=part{let id=p.id.clone();ui.label(&p.name);let mut opacity=p.opacity;let mut x=p.keys[0].x;let mut y=p.keys[0].y;let mut r=p.keys[0].rotation;
+                ui.label("Transformação do primeiro keyframe");
+                let changed=ui.add(egui::DragValue::new(&mut x).prefix("X ").speed(1.)).changed()|ui.add(egui::DragValue::new(&mut y).prefix("Y ").speed(1.)).changed()|ui.add(egui::DragValue::new(&mut r).prefix("Rotação ").speed(0.5)).changed()|ui.add(egui::Slider::new(&mut opacity,0..=255).text("Opacidade")).changed();
+                if changed{self.edit(&id,|p|{p.keys[0].x=x;p.keys[0].y=y;p.keys[0].rotation=r;p.opacity=opacity;});}
+            }
+            ui.separator();ui.add(egui::Slider::new(&mut self.zoom,0.25..=2.).text("Zoom"));
+        });
+        egui::TopBottomPanel::bottom("timeline").default_height(210.).resizable(true).show(ctx,|ui|{
+            ui.horizontal(|ui|{
+                if ui.button(if self.playing{"Pausar"}else{"Reproduzir"}).clicked(){self.playing=!self.playing;self.last_tick=Instant::now();}
+                ui.checkbox(&mut self.snap,"Snap");ui.label(format!("Quadro {} • {:.2}s",self.frame,self.frame as f64/30.));
+            });
+            if let Some(e)=&self.editor{
+                let duration=e.doc.duration;let tracks=e.doc.tracks.clone();let parts=e.doc.parts.clone();
+                let mut f=self.frame;if ui.add(egui::Slider::new(&mut f,0..=duration-1).text("Cursor")).changed(){self.seek(f);}
+                egui::ScrollArea::vertical().show(ui,|ui|{for t in tracks{
+                    ui.horizontal(|ui|{ui.label(format!("{}{}",t.name,if t.locked{" [lock]"}else{""}));
+                        let(w,h)=(ui.available_width().max(100.),24.);
+                        let(rect,response)=ui.allocate_exact_size(egui::vec2(w,h),egui::Sense::click());let painter=ui.painter();
+                        painter.rect_filled(rect,3.,egui::Color32::from_gray(30));
+                        for p in parts.iter().filter(|p|p.track==t.id){let left=rect.left()+w*p.start as f32/duration as f32;let right=rect.left()+w*p.end as f32/duration as f32;
+                            let block=egui::Rect::from_min_max(egui::pos2(left,rect.top()+3.),egui::pos2(right.max(left+2.),rect.bottom()-3.));
+                            painter.rect_filled(block,3.,if self.selected.as_ref()==Some(&p.id){egui::Color32::from_rgb(95,160,215)}else{egui::Color32::from_rgb(52,91,125)});
+                        }
+                        let cursor=rect.left()+w*self.frame as f32/duration as f32;painter.line_segment([egui::pos2(cursor,rect.top()),egui::pos2(cursor,rect.bottom())],(2.,egui::Color32::WHITE));
+                        if response.clicked(){if let Some(pos)=response.interact_pointer_pos(){let mut f=(((pos.x-rect.left())/w).clamp(0.,1.)*duration as f32)as u32;if self.snap{f=((f+15)/30)*30;}self.seek(f);if let Some(p)=parts.iter().find(|p|p.track==t.id&&p.start<=self.frame&&self.frame<p.end){self.selected=Some(p.id.clone());}}}
+                    });
+                }});
+            }
+        });
+        egui::CentralPanel::default().show(ctx,|ui|{
+            if self.texture.is_none(){ui.centered_and_justified(|ui|{ui.label("Prévia da cena Full HD");});return;}
+            let size=ui.available_size();let scale=(size.x/1920.).min(size.y/1080.).max(0.01)*self.zoom;
+            let texture=self.texture.as_ref().unwrap();let response=ui.add(egui::Image::new((texture.id(),egui::vec2(1920.*scale,1080.*scale))).sense(egui::Sense::click_and_drag()));
+            if response.drag_started(){if let Some(p)=self.editor.as_ref().and_then(|e|e.doc.parts.iter().find(|p|Some(&p.id)==self.selected.as_ref())){self.drag=Some((p.id.clone(),p.keys[0].x,p.keys[0].y));}}
+            if response.drag_stopped(){if let Some((id,x,y))=self.drag.take(){let delta=response.drag_delta()/scale;let snap=self.snap;self.edit(&id,|p|{let a=x+delta.x as f64;let b=y+delta.y as f64;p.keys[0].x=if snap{(a/10.).round()*10.}else{a};p.keys[0].y=if snap{(b/10.).round()*10.}else{b};});}}
+        });
+        if self.smoke&&self.shown==self.serial&&self.texture.is_some(){
+            if self.smoke_stage==0{let id=self.selected.clone().unwrap();self.seek(30);self.edit(&id,|p|p.opacity=128);self.history(false);self.history(true);self.save();assert!(!self.editor.as_ref().unwrap().dirty);self.smoke_stage=1;}
+            else{let(s,e)=(self.store.as_ref().unwrap(),self.editor.as_ref().unwrap());assert_eq!(s.recover().unwrap().0,e.doc);ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+            ctx.request_repaint();
+        }
+    }
+}
+fn main()->eframe::Result<()>{
+    let mut args=std::env::args_os().skip(1);let path=args.next().map(PathBuf::from);let smoke=args.any(|a|a=="--smoke");
+    let options=eframe::NativeOptions{viewport:egui::ViewportBuilder::default().with_inner_size([1440.,850.]).with_min_inner_size([960.,600.]),..Default::default()};
+    eframe::run_native("Nymi Alpha 01",options,Box::new(move|cc|{
+        let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::dark();cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke)))
+    }))
+}

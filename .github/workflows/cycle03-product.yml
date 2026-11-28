@@ -37,3 +37,34 @@ jobs:
             product/target/x86_64-pc-windows-msvc/release/project-cli.exe
             product/Cargo.lock
             demo-project/
+  alpha:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build native Windows editor
+        run: |
+          cargo build --release --manifest-path studio/alpha/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo run --release --manifest-path product/Cargo.toml --target x86_64-pc-windows-msvc --bin project-cli -- demo smoke-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Launch GUI smoke in Windows runner
+        shell: pwsh
+        run: |
+          $exe = Resolve-Path 'studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList @('smoke-project','--smoke') -PassThru
+          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'GUI smoke timeout' }
+          if ($p.ExitCode -ne 0) { throw "GUI smoke failed $($p.ExitCode)" }
+          $cli = 'product/target/x86_64-pc-windows-msvc/release/project-cli.exe'
+          & $cli check smoke-project
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nymi-alpha01-windows
+          path: |
+            studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe
+            studio/alpha/Cargo.lock
+            product/Cargo.lock
+            smoke-project/
+            studio/alpha/README.md
