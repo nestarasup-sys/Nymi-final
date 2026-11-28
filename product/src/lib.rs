@@ -122,7 +122,8 @@ impl Store{
         Err(bad("no valid project generation"))
     }
 }
-pub struct Editor{pub doc:Document,undo:Vec<Part>,redo:Vec<Part>,pub dirty:bool}
+enum History{Part(Part),Structure(Vec<Part>,Vec<Track>)}
+pub struct Editor{pub doc:Document,undo:Vec<History>,redo:Vec<History>,pub dirty:bool}
 impl Editor{
     pub fn new(doc:Document)->Result<Self>{doc.validate()?;Ok(Self{doc,undo:vec![],redo:vec![],dirty:false})}
     fn bump(&mut self)->Result<()> {self.doc.revision=self.doc.revision.checked_add(1).ok_or_else(||bad("revision overflow"))?;self.dirty=true;Ok(())}
@@ -133,14 +134,44 @@ impl Editor{
         self.doc.parts[i]=next;
         if let Err(e)=self.doc.validate(){self.doc.parts[i]=old;return Err(e);}
         if let Err(e)=self.bump(){self.doc.parts[i]=old;return Err(e);}
-        self.undo.push(old);if self.undo.len()>256{self.undo.remove(0);}self.redo.clear();Ok(())
+        self.undo.push(History::Part(old));if self.undo.len()>256{self.undo.remove(0);}self.redo.clear();Ok(())
     }
     fn restore(&mut self,redo:bool)->Result<bool>{
-        let item=if redo{self.redo.last()}else{self.undo.last()};let Some(item)=item.cloned()else{return Ok(false)};
-        let i=self.doc.parts.iter().position(|p|p.id==item.id).ok_or_else(||bad("history part"))?;
-        self.bump()?;let old=std::mem::replace(&mut self.doc.parts[i],item);
-        if redo{self.redo.pop();self.undo.push(old);}else{self.undo.pop();self.redo.push(old);}Ok(true)
+        let source=if redo{&mut self.redo}else{&mut self.undo};if source.is_empty(){return Ok(false);}
+        let rev=self.doc.revision.checked_add(1).ok_or_else(||bad("revision overflow"))?;
+        let item=source.pop().unwrap();
+        let previous=match item{
+            History::Part(p)=>{let i=self.doc.parts.iter().position(|x|x.id==p.id).ok_or_else(||bad("history part"))?;History::Part(std::mem::replace(&mut self.doc.parts[i],p))}
+            History::Structure(parts,tracks)=>History::Structure(std::mem::replace(&mut self.doc.parts,parts),std::mem::replace(&mut self.doc.tracks,tracks))
+        };
+        self.doc.revision=rev;self.dirty=true;if redo{self.undo.push(previous);}else{self.redo.push(previous);}Ok(true)
     }
+    fn structural(&mut self,change:impl FnOnce(&mut Document)->Result<()>)->Result<()>{
+        let mut next=self.doc.clone();change(&mut next)?;next.validate()?;
+        next.revision=self.doc.revision.checked_add(1).ok_or_else(||bad("revision overflow"))?;
+        let old=std::mem::replace(&mut self.doc,next);
+        self.undo.push(History::Structure(old.parts,old.tracks));self.redo.clear();
+        // Bound expensive structural snapshots separately; retain more lightweight edits.
+        while self.undo.iter().filter(|h|matches!(h,History::Structure(..))).count()>8{self.undo.remove(0);}
+        if self.undo.len()>256{self.undo.remove(0);}self.dirty=true;Ok(())
+    }
+    fn editable_leaf(&self,id:&str)->Result<Part>{
+        let p=self.doc.parts.iter().find(|p|p.id==id).ok_or_else(||bad("part missing"))?;
+        if self.doc.tracks.iter().any(|t|t.id==p.track&&t.locked)||p.parent.is_some()||self.doc.parts.iter().any(|c|c.parent.as_deref()==Some(id)){return Err(bad("locked or linked hierarchy; group command required"));}Ok(p.clone())
+    }
+    fn fresh_id(&self)->Result<String>{let mut i=self.doc.revision;loop{let id=format!("block-{i}");if !self.doc.parts.iter().any(|p|p.id==id){return Ok(id);}i=i.checked_add(1).ok_or_else(||bad("ID overflow"))?;}}
+    pub fn split(&mut self,id:&str,frame:u32)->Result<String>{
+        let p=self.editable_leaf(id)?;if frame<=p.start||frame>=p.end{return Err(bad("split outside interior"));}
+        let new=self.fresh_id()?;let mut right=p.clone();right.id=new.clone();right.start=frame;right.keys.retain(|k|k.frame>=frame);if right.keys.first().is_none_or(|k|k.frame!=frame){right.keys.insert(0,scene::sample(&p,frame));}
+        self.structural(|d|{let left=d.parts.iter_mut().find(|p|p.id==id).unwrap();left.end=frame;left.keys.retain(|k|k.frame<frame);d.parts.push(right);Ok(())})?;Ok(new)
+    }
+    pub fn duplicate(&mut self,id:&str)->Result<String>{
+        let mut p=self.editable_leaf(id)?;let new=self.fresh_id()?;let len=p.end-p.start;let end=p.end.checked_add(len).ok_or_else(||bad("duplicate range"))?;if end>self.doc.duration{return Err(bad("duplicate beyond project"));}
+        p.id=new.clone();for k in &mut p.keys{k.frame+=len;}p.start=p.end;p.end=end;
+        self.structural(|d|{d.parts.push(p);Ok(())})?;Ok(new)
+    }
+    pub fn delete(&mut self,id:&str)->Result<()>{self.editable_leaf(id)?;self.structural(|d|{d.parts.retain(|p|p.id!=id);Ok(())})}
+    pub fn track_state(&mut self,id:&str,hidden:bool,locked:bool,muted:bool)->Result<()>{self.structural(|d|{let t=d.tracks.iter_mut().find(|t|t.id==id).ok_or_else(||bad("track missing"))?;t.hidden=hidden;t.locked=locked;t.muted=muted;Ok(())})}
     pub fn undo(&mut self)->Result<bool>{self.restore(false)}
     pub fn redo(&mut self)->Result<bool>{self.restore(true)}
     pub fn set_key(&mut self,id:&str,key:Key)->Result<()>{

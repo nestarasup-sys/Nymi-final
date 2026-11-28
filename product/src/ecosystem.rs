@@ -107,7 +107,7 @@ impl SceneDoc{
             if !valid_id(&a.id)||!actor_ids.insert(&a.id)||!a.x.is_finite()||!a.y.is_finite()||!a.scale.is_finite()||!(0.1..=3.).contains(&a.scale){return Err(bad("actor transform"));}
             for p in &a.parts{let mut p=p.clone();p.id=format!("{}-{}",a.id,p.id);p.track=p.id.clone();p.layer=p.layer.clamp(-100,100)+i as i32*201;
                 if let Some(parent)=&p.parent{p.parent=Some(format!("{}-{parent}",a.id));}else{for k in &mut p.keys{let flip=if a.flip{-1.}else{1.};k.x=960.+a.x+(k.x-960.)*a.scale*flip;k.y=540.+a.y+(k.y-540.)*a.scale;k.sx*=a.scale*flip;k.sy*=a.scale;if a.flip{k.rotation=-k.rotation;}}}
-                p.start=0;p.end=duration;p.keys.truncate(1);p.keys[0].frame=0;parts.push(p);
+                p.start=0;p.end=duration;p.keys.truncate(1);if p.keys.is_empty(){return Err(bad("actor transform"));}p.keys[0].frame=0;parts.push(p);
             }
         }
         for p in &self.objects{let mut p=p.clone();p.start=0;p.end=duration;p.keys.truncate(1);if p.keys.is_empty(){return Err(bad("object transform"));}p.keys[0].frame=0;parts.push(p);}
@@ -138,4 +138,40 @@ impl WorkspaceStore{
         w.validate(&self.assets,l)?;let mut next=w.clone();next.revision=head.as_deref().and_then(|n|n.get(..20)).and_then(|n|n.parse::<u64>().ok()).unwrap_or(w.revision).max(w.revision).checked_add(1).ok_or_else(||bad("revision"))?;
         let b=serde_json::to_vec(&next)?;if b.len()as u64>MAX_JSON{return Err(bad("workspace size"));}let n=format!("{:020}-{}.json",next.revision,hash(&b));self.assets.publish(&self.dir,&n,&b)?;*w=next;Ok(n)
     }
+}
+
+/// Import the documented portable react subset. Reject unsupported layout/intro/beats rather than silently discard.
+pub fn import_react(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result<String>{
+    let raw=read_bounded(path,MAX_ASSET)?;let v:Value=serde_json::from_slice(&raw)?;
+    if v["format"]!="NYMI_EDITOR_V6_REACT_V1"{return Err(bad("portable format"));}
+    if v.get("intro").is_some()||v["beats"].as_array().is_some_and(|b|!b.is_empty())||v["videos"].as_array().is_some_and(|b|!b.is_empty()){return Err(bad("import subset: intro/beats/videos not yet supported"));}
+    let resolve=|s:&str|->Result<String>{if l.characters.get(s).is_some_and(|c|!c.archived){return Ok(s.into());}
+        let ids=l.characters.values().filter(|c|!c.archived&&c.name.to_lowercase()==s.trim().to_lowercase()).map(|c|c.id.clone()).collect::<Vec<_>>();if ids.len()!=1{return Err(bad("character missing or ambiguous"));}Ok(ids[0].clone())};
+    let title=v["title"].as_str().filter(|s|name(s)&&s.len()<=100).ok_or_else(||bad("title"))?.to_owned();
+    let mut cast=vec![];for a in v["cast"].as_array().ok_or_else(||bad("cast"))?{cast.push(resolve(a["character"].as_str().ok_or_else(||bad("character"))?)?);}
+    if cast.is_empty()||cast.len()>24||cast.iter().collect::<BTreeSet<_>>().len()!=cast.len(){return Err(bad("cast size/duplicates"));}
+    let mut candidate=w.clone();let id=candidate.create_script(title,cast.clone())?;let section_id=candidate.id("section")?;
+    let mut sec=Section{id:section_id,title:"Abertura".into(),timeline:"unspecified".into(),..Default::default()};
+    for a in v["lines"].as_array().ok_or_else(||bad("lines"))?{
+        let character=resolve(a["character"].as_str().ok_or_else(||bad("line character"))?)?;if !cast.contains(&character){return Err(bad("line outside cast"));}
+        let kind=match a["kind"].as_str(){Some("speech")=>"fala",Some("thought")=>"pensamento",_=>return Err(bad("line kind"))};
+        let start=a["startSeconds"].as_f64().filter(|t|seconds(Some(*t))).ok_or_else(||bad("start seconds"))?;
+        // Script authoring stores no duration field in legacy ReactionBlock. Raw JSON preserved.
+        let dur=a["durationSeconds"].as_f64().filter(|x|*x>0.&&*x<=120.).ok_or_else(||bad("duration seconds"))?;
+        if frames(start)?.checked_add(frames(dur)?.max(1)).is_none_or(|f|f>MAX_FRAMES){return Err(bad("line range"));}
+        sec.blocks.push(Line{id:candidate.id("line")?,character_id:character,kind:kind.into(),expression:String::new(),text_portuguese:a["text"].as_str().filter(|s|!s.is_empty()&&s.len()<=10000).ok_or_else(||bad("line text"))?.into(),text_english:a["englishText"].as_str().unwrap_or("").into(),start_at:Some(start)});
+    }
+    let s=candidate.scripts.get_mut(&id).unwrap();s.opening=Some(sec);s.source=Some(store.put(&raw)?);candidate.validate(store,l)?;*w=candidate;Ok(id)
+}
+pub fn export_script(w:&Workspace,id:&str)->Result<Vec<u8>>{let s=w.scripts.get(id).ok_or_else(||bad("script"))?;Ok(serde_json::to_vec_pretty(s)?)}
+pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
+    let a=w.images.get(asset).filter(|a|a.kind=="object").cloned().ok_or_else(||bad("object asset"))?;let id=w.id("object")?;
+    let s=w.scenes.get_mut(scene).ok_or_else(||bad("scene"))?;
+    s.objects.push(Part{id:id.clone(),name:a.name,parent:None,track:id,layer:5000,start:0,end:1,rect:[-100.,-100.,200.,200.],asset:a.hash,mask:None,opacity:255,keys:vec![Key{frame:0,x:960.,y:540.,rotation:0.,sx:1.,sy:1.}]});Ok(())
+}
+/// Immutable independent project; text and video plan retained, not silently declared rendered.
+pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Result<Document>{
+    let mut d=w.scenes.get(&p.scene_id).ok_or_else(||bad("scene"))?.document(w,p.duration)?;
+    for part in &d.parts{target.put(&source.asset(&part.asset)?)?;if let Some(h)=&part.mask{target.put(&source.asset(h)?)?;}}
+    let raw=serde_json::to_vec_pretty(p)?;let h=target.put(&raw)?;d.legacy_source=Some(h);d.unsupported.extend(p.warnings.clone());d.validate()?;target.save(&d)?;Ok(d)
 }
