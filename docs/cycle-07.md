@@ -1,0 +1,21 @@
+# Ciclo 07 — primeira rodada de implementação
+
+Base: 1b51a38be30ba77dff42c4599bef50d88045b174, referência d7266a28 preservada. Autorização: pedido de continuidade do Ciclo 07. Escopo incremental, não conclusão dos cinco gates. A branch de revisão não substitui main ou Alpha 04.
+
+| Frente | Entrega | Gate aberto |
+|---|---|---|
+| 1. Autoria Gacha | Duplicação com ID novo e revisão zero, aparência e referências fixadas; edição independente; botão no Customizar. Validação antecipada das ligações de roupa antes de publicar. | Ponte corporal, pares, cola/corte, montagem, atalhos, importação V15.2 e comparação visual equivalente. |
+| 2. Temporal | Regressão do intervalo semiaberto de expressão e seek para trás no mesmo avaliador. | Boca/piscar/cabelo, sobreposição, intro/cards/GIF, áudio playback/seek e paridade 24/30 com legado. |
+| 3. Hardware | Script de qualificação existente passa a repetir/alternar CPU/OpenH264, DX12/OpenH264 e DX12/AMF, verificando saída e relatório; falha explícita. | Execução na RX7600 física, fixture representativa, RAM de filhos, VRAM, qualidade e comparação Turbo. |
+| 4. Confiabilidade | Cancelamento de ffprobe e verificação final antes de publicação; teste de processo e smoke de cancelamento que não aceita erro arbitrário. | Cancelamento em hash/cópia durante execução, filhos de processos, falta de espaço, recuperação de crash, backup externo, migração. |
+| 5. Aceite | Testes adicionados e matriz anotada sem promoção de estados. | CI locked Windows, J1–J6 reais, capturas equivalentes, revisão do autor e pacote Alpha 05 aprovado. |
+
+## Evidência e limites
+
+O CI da base 67ce1616 passou (run 46100172721); qualificação e integridade de 1b51a38b passaram na consulta inicial, ecossistema pendente. O primeiro commit desta rodada c721b65c disparou os workflows Windows. Nenhum resultado de teste novo deve ser presumido. Ambiente da sessão não oferece toolchain Windows/RX7600; clone local não disponível. Inventário da árvore completa, leitura seletiva de documentos e arquivos relevantes, não leitura linha a linha da referência inteira. Matriz histórica 79 famílias, 64 partial, 15 not_implemented, 0 validated; nenhum estado promovido. Os testes Rust adicionados ainda dependem de execução em CI.
+
+A duplicação não copia fichas, roteiros ou instâncias de cena: novo ID é independente, mantém a origem legada como proveniência. O controle foi inserido no painel de metadados existente; fidelidade visual ainda não aferida. A validação de hash sintática na publicação de roupa não substitui a verificação CAS no save. A publicação do MP4 tem um ponto de commit (hard link); cancelamento após esse ponto não desfaz o resultado. O probe encerra processo direto, não garante encerramento de descendentes. O script físico mede apenas working set do processo principal e verifica integridade, não equivalência visual nem qualidade de codec.
+
+## Retomada
+
+Revisar PR, confirmar CI da revisão exata, corrigir falhas, comparar capturas e concluir as lacunas acima. O [Ciclo 08 proposto](cycle-08-proposed.md) não está aprovado nem iniciado. Não publicar Alpha 05 com base somente no código.

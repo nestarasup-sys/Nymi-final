@@ -76,7 +76,9 @@
       "cycle04_evidence": "Bound wardrobe sets and pose dimensions; grid, glue, cut, assembly and full ordering pending.",
       "cycle04_report": "docs/cycle-04.md",
       "cycle05_evidence": "Torso grids 3x3/4x3 segmented; complete articulated garments pending.",
-      "cycle05_report": "docs/cycle-05.md"
+      "cycle05_report": "docs/cycle-05.md",
+      "cycle07_evidence": "Wardrobe preflight rejects invalid bindings before mutation; glue/cut/pairs/bridge remain open.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "FAB-005",
@@ -518,7 +520,9 @@
       "gate": "cancel, failure, progress and report integration",
       "cycle": 6,
       "cycle06_evidence": "Bounded queue, cancel after 2 frames tested, progress/report; hardware backend pending.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": "Cancellation propagated through ffprobe and before publication; stronger cancellation smoke and subprocess regression, CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "EXP-005",
@@ -754,7 +758,9 @@
       "cycle05_evidence": "FFmpeg/ffprobe local bounded worker; 60-frame H264 sample, frames 0 and 30 verified at f7038ff9 (run 46099080935); continuous playback/audio/export pending.",
       "cycle05_report": "docs/cycle-05.md",
       "cycle06_evidence": "Immutable local video, decoding/trim/mix AAC and preview video seeking; export tested, continuous playback and overlap pending.",
-      "cycle06_report": "docs/cycle-06.md"
+      "cycle06_report": "docs/cycle-06.md",
+      "cycle07_evidence": "Physical qualification script repeats cases with rotating order, verifies report and file hashes; physical evidence pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CTL-001",
@@ -878,7 +884,9 @@
       "gate": "Criar/salvar/reabrir múltiplos personagens sem projeto de vídeo; rejeitar IDs duplicados",
       "cycle": 4,
       "cycle04_evidence": "Independent library persisted via generations; tests for recovery and IDs.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "Duplicate into new identity with pinned revisions, isolated edits, save/reopen regression; Windows CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CHAR-002",
@@ -890,7 +898,9 @@
       "gate": "CRUD e seleção persistida; exclusão concorrente não ressuscita registro nem perde dados",
       "cycle": 4,
       "cycle04_evidence": "Create/select/archive/restore; permanent deletion deliberately not implemented; concurrent workflows pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "New duplicate action in Customizar metadata; no cloned narrative/scene references; visual acceptance pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CHAR-003",
@@ -916,7 +926,9 @@
       "gate": "Dois personagens referenciando mesma fonte mantêm overrides e revisão independentes",
       "cycle": 4,
       "cycle04_evidence": "Independent overrides and immutable source revision; sync commits; stale draft handling pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "Duplication preserves overrides and does not mutate original; regression added, CI pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "CHAR-005",
@@ -928,7 +940,9 @@
       "gate": "Referência inválida rejeitada; testar mudanças/publicação e exclusão segura com dependentes",
       "cycle": 4,
       "cycle04_evidence": "Validation of model/pose/equipment and revision changes; full legacy dependencies pending.",
-      "cycle04_report": "docs/cycle-04.md"
+      "cycle04_report": "docs/cycle-04.md",
+      "cycle07_evidence": "Wardrobe preflight checks anchor, unique piece ID, finite geometry and hash syntax; store validation still verifies contents.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "NAV-002",

@@ -52,4 +52,34 @@ struct Tmp(PathBuf);impl Tmp{fn new()->Self{let p=std::env::temp_dir().join(form
     let p=eco::plan(&w,&id,&scene).unwrap();let d=eco::materialize(&w,&p,&source,&target).unwrap();assert!(d.unsupported.is_empty());let arm=d.parts.iter().find(|p|p.id.ends_with("-arm")).unwrap();
     assert_eq!(scene::sample(arm,0).rotation,0.);assert_eq!(scene::sample(arm,15).rotation,40.);assert_eq!(scene::sample(arm,30).rotation,0.);
     let av=Plan::from_doc(&d,&target).unwrap();assert_eq!(av.face_cues.len(),1);assert_eq!(av.face_cues[0].start,15);let mut sc=scene::Scene::load(&d,&target).unwrap();let mut a=vec![0;1920*1080];let mut b=a.clone();sc.render(&d,0,&mut a).unwrap();sc.render(&d,15,&mut b).unwrap();assert_ne!(a,b);assert!(b.iter().any(|p|*p==u32::from_le_bytes([0,255,0,255])));assert!(a.iter().any(|p|*p==u32::from_le_bytes([255,0,0,255])));
+    // Face intervals are half-open: last talk frame, then idle; seek backwards is deterministic.
+    let red=u32::from_le_bytes([255,0,0,255]);let green=u32::from_le_bytes([0,255,0,255]);
+    sc.render(&d,29,&mut a).unwrap();assert!(a.contains(&green));assert!(!a.contains(&red));
+    sc.render(&d,30,&mut a).unwrap();assert!(a.contains(&red));assert!(!a.contains(&green));
+    sc.render(&d,15,&mut a).unwrap();assert_eq!(a,b);
+}
+
+#[test]
+fn cancelled_probe_does_not_spawn_missing_executable(){
+    let t=Tmp::new();
+    let err=media_probe::run_cancelable(&t.0.join("missing.exe"),&[],1024,std::time::Duration::from_secs(1),&AtomicBool::new(true)).unwrap_err();
+    assert!(err.to_string().contains("cancelled"));
+}
+
+// Direct child process (no shell or descendants), usable on the Windows runner.
+#[test]
+#[ignore = "child fixture, launched explicitly by cancellation test"]
+fn media_probe_child_waits(){std::thread::sleep(std::time::Duration::from_secs(20));}
+
+#[test]
+fn cancel_running_probe(){
+    use std::{ffi::OsString,time::Duration};
+    let cancel=AtomicBool::new(false);
+    let args=["--ignored","--exact","media_probe_child_waits"].map(OsString::from);
+    let exe=std::env::current_exe().unwrap();
+    std::thread::scope(|scope|{
+        scope.spawn(||{std::thread::sleep(Duration::from_millis(250));cancel.store(true,Ordering::Relaxed);});
+        let err=media_probe::run_cancelable(&exe,&args,4096,Duration::from_secs(8),&cancel).unwrap_err();
+        assert!(err.to_string().contains("cancelled"));
+    });
 }
