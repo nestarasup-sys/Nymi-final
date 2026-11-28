@@ -87,3 +87,14 @@ impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
     l.edit(&a,1,|c|c.pose=Some(2)).unwrap();let d=l.resolve(&l.characters[&a],0).unwrap();assert_eq!(d.parts.last().unwrap().rect[2],50.);assert_eq!(d.parts.last().unwrap().keys[0].rotation,10.);
     l.validate(&s.assets).unwrap();
 }
+
+#[test]fn face_presets_switch_without_mutating_base(){
+    let t=Temp::new();let s=LibraryStore::open(t.0.clone()).unwrap();let mut l=Library::default();let model=l.publish_model(demo_model(&s.assets).unwrap()).unwrap();
+    let a=l.create("A".into(),model.clone(),"female".into()).unwrap();let b=l.create("B".into(),model.clone(),"female".into()).unwrap();
+    let eye=l.publish_component(Component{name:"Olho".into(),category:"eye-left".into(),model:model.clone(),bone:"head".into(),image:solid(&s.assets,[0,30,50,255]).unwrap(),rect:[-10.,-10.,20.,20.],layer:9,transform:Transform::default()}).unwrap();
+    let preset=l.publish_face(FacePreset{name:"Aberto".into(),model:model.clone(),components:std::collections::BTreeMap::from([("eye-left".into(),eye)])}).unwrap();
+    let blink=l.publish_face(FacePreset{name:"Fechado".into(),model,components:Default::default()}).unwrap();
+    l.edit(&a,0,|c|{c.face_presets.insert("idle".into(),preset);c.face_presets.insert("blink".into(),blink);c.face_mode=Some("idle".into());}).unwrap();
+    let open=l.resolve(&l.characters[&a],0).unwrap();l.edit(&a,1,|c|c.face_mode=Some("blink".into())).unwrap();let closed=l.resolve(&l.characters[&a],0).unwrap();
+    assert_eq!(open.parts.len(),closed.parts.len()+1);assert_eq!(closed.parts.len(),l.resolve(&l.characters[&b],0).unwrap().parts.len());assert!(l.characters[&a].equipped.is_empty());l.validate(&s.assets).unwrap();
+}

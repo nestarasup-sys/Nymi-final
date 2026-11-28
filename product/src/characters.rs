@@ -22,19 +22,22 @@ pub struct Wardrobe{pub name:String,pub model:String,pub pieces:Vec<WardrobePiec
 pub struct Override{pub transform:Option<Transform>,pub opacity:u8,pub hidden:bool}
 impl Default for Override{fn default()->Self{Self{transform:None,opacity:255,hidden:false}}}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
+pub struct FacePreset{pub name:String,pub model:String,pub components:BTreeMap<String,String>}
+#[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct MotionKey{pub frame:u32,pub transform:Transform}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Motion{pub frames:u32,pub channels:BTreeMap<String,Vec<MotionKey>>}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Character{pub id:String,pub name:String,pub gender:String,pub model:String,pub pose:Option<u8>,pub revision:u64,
- pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,#[serde(default)] pub hair_settings:Option<crate::hair_motion::Settings>,pub archived:bool}
+ pub equipped:BTreeMap<String,String>,#[serde(default)] pub wardrobe:Option<String>,#[serde(default)] pub image_overrides:BTreeMap<String,String>,pub overrides:BTreeMap<String,Override>,pub proportions:[u16;6],pub motion:Option<Motion>,#[serde(default)] pub face_presets:BTreeMap<String,String>,#[serde(default)] pub face_mode:Option<String>,#[serde(default)] pub hair_settings:Option<crate::hair_motion::Settings>,pub archived:bool}
 #[derive(Debug,Clone,PartialEq,Serialize,Deserialize)]
 pub struct Library{pub version:u32,pub revision:u64,pub models:BTreeMap<String,Model>,pub slots:BTreeMap<u8,String>,
-pub components:BTreeMap<String,Component>,#[serde(default)] pub wardrobe:BTreeMap<String,Wardrobe>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
-impl Default for Library{fn default()->Self{Self{version:1,revision:0,models:BTreeMap::new(),slots:BTreeMap::new(),components:BTreeMap::new(),wardrobe:BTreeMap::new(),characters:BTreeMap::new(),selected:None,next_id:1}}}
+pub components:BTreeMap<String,Component>,#[serde(default)] pub wardrobe:BTreeMap<String,Wardrobe>,#[serde(default)] pub face_presets:BTreeMap<String,FacePreset>,pub characters:BTreeMap<String,Character>,pub selected:Option<String>,pub next_id:u64}
+impl Default for Library{fn default()->Self{Self{version:1,revision:0,models:BTreeMap::new(),slots:BTreeMap::new(),components:BTreeMap::new(),wardrobe:BTreeMap::new(),face_presets:BTreeMap::new(),characters:BTreeMap::new(),selected:None,next_id:1}}}
 fn digest_value<T:Serialize>(v:&T)->Result<String>{Ok(hash(&serde_json::to_vec(v)?))}
 fn name_ok(s:&str)->bool{!s.trim().is_empty()&&s.len()<=320}
-const CATEGORIES:&[&str]=&["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"];
+const FACE:&[&str]=&["olhos","rosto","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"];
+const CATEGORIES:&[&str]=&["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"];
 impl Library{
     pub fn publish_model(&mut self,m:Model)->Result<String>{
         if !(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model limits"));}
@@ -44,12 +47,16 @@ impl Library{
         if !CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone)){return Err(bad("component category/model/anchor"));}
         let h=digest_value(&c)?;self.components.insert(h.clone(),c);Ok(h)
     }
+    pub fn publish_face(&mut self,p:FacePreset)->Result<String>{
+        if !name_ok(&p.name)||!self.models.contains_key(&p.model)||p.components.iter().any(|(category,h)|!FACE.contains(&category.as_str())||!self.components.get(h).is_some_and(|c|c.model==p.model&&c.category==*category)){return Err(bad("face preset references"));}
+        let h=digest_value(&p)?;self.face_presets.insert(h.clone(),p);Ok(h)
+    }
     pub fn publish_wardrobe(&mut self,w:Wardrobe)->Result<String>{if !self.models.contains_key(&w.model)||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64{return Err(bad("wardrobe shape"));}let h=digest_value(&w)?;self.wardrobe.insert(h.clone(),w);Ok(h)}
     pub fn create(&mut self,name:String,model:String,gender:String)->Result<String>{
         if !name_ok(&name)||!self.models.contains_key(&model)||!matches!(gender.as_str(),"female"|"male"){return Err(bad("character name/model/gender"));}
         let id=format!("character-{}",self.next_id);self.next_id=self.next_id.checked_add(1).ok_or_else(||bad("ID overflow"))?;
         if self.characters.contains_key(&id){return Err(bad("ID collision"));}
-        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,hair_settings:None,archived:false});self.selected=Some(id.clone());Ok(id)
+        self.characters.insert(id.clone(),Character{id:id.clone(),name,gender,model,pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,archived:false});self.selected=Some(id.clone());Ok(id)
     }
     pub fn edit(&mut self,id:&str,expected:u64,f:impl FnOnce(&mut Character))->Result<bool>{
         let old=self.characters.get(id).ok_or_else(||bad("character missing"))?;
@@ -94,7 +101,13 @@ impl Library{
             if b.name.to_lowercase().contains("head")||b.name.to_lowercase().contains("cabeça"){t.sx*=f64::from(c.proportions[1])*f64::from(c.proportions[2])/10000.;t.sy*=f64::from(c.proportions[1])*f64::from(c.proportions[3])/10000.;}
             add(b.id.clone(),b.name.clone(),b.parent.clone(),b.layer,b.rect,c.image_overrides.get(&b.id).unwrap_or(&b.image).clone(),t,false,if b.hidden||o.is_some_and(|o|o.hidden){0}else{o.map_or(255,|o|o.opacity)});
         }
-        for (category,h) in &c.equipped{
+        let mut equipped=c.equipped.clone();
+        for (mode,h) in &c.face_presets{if !matches!(mode.as_str(),"idle"|"blink"|"talk")||!self.face_presets.get(h).is_some_and(|p|p.model==c.model){return Err(bad("face preset mode/model"));}}
+        if let Some(mode)=&c.face_mode{
+            if !matches!(mode.as_str(),"idle"|"blink"|"talk"){return Err(bad("face mode"));}
+            if let Some(h)=c.face_presets.get(mode){let p=&self.face_presets[h];for category in FACE{equipped.remove(*category);}equipped.extend(p.components.clone());}
+        }
+        for (category,h) in &equipped{
             let a=self.components.get(h).ok_or_else(||bad("component missing"))?;
             if &a.category!=category||a.model!=c.model||!ids.contains(a.bone.as_str()){return Err(bad("incompatible component"));}
             add(format!("equipment-{category}"),a.name.clone(),Some(a.bone.clone()),a.layer,a.rect,a.image.clone(),a.transform.clone(),false,255);
@@ -112,17 +125,18 @@ impl Library{
         doc.validate()?;Ok(doc)
     }
     pub fn validate(&self,store:&Store)->Result<()>{
-        if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.wardrobe.len()>2000||self.next_id==0{return Err(bad("library limits"));}
+        if self.version!=1||self.characters.len()>10000||self.models.len()>2000||self.components.len()>10000||self.wardrobe.len()>2000||self.face_presets.len()>5000||self.next_id==0{return Err(bad("library limits"));}
         for (h,m) in &self.models{
             if digest_value(m)?!=*h||!(1..=10).contains(&m.slot)||!name_ok(&m.name)||m.bones.is_empty()||m.bones.len()>128||m.poses.len()>12{return Err(bad("model integrity"));}
             if let Some(src)=&m.source{store.asset(src)?;}for h in m.source_assets.values(){store.asset(h)?;}
             for b in &m.bones{store.asset(&b.image)?;if !transform_ok(&b.transform){return Err(bad("bone transform"));}}
-            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,hair_settings:None,archived:false};
+            let mut c=Character{id:"validation".into(),name:"Model".into(),gender:"female".into(),model:h.clone(),pose:None,revision:0,equipped:BTreeMap::new(),wardrobe:None,image_overrides:BTreeMap::new(),overrides:BTreeMap::new(),proportions:[100;6],motion:None,face_presets:BTreeMap::new(),face_mode:None,hair_settings:None,archived:false};
             self.resolve(&c,0)?;
             for (slot,p) in &m.poses{if !(1..=12).contains(slot)||!name_ok(&p.name)||p.transforms.iter().any(|(id,t)|!m.bones.iter().any(|b|&b.id==id)||!transform_ok(t)){return Err(bad("pose integrity"));}if let Some(src)=&p.source{store.asset(src)?;}if let Some(bones)=&p.bones{if bones.len()>128||bones.iter().any(|b|!m.bones.iter().any(|base|base.id==b.id)){return Err(bad("pose parts"));}for b in bones{store.asset(&b.image)?;}}c.pose=Some(*slot);self.resolve(&c,0)?;}
         }
         for (slot,h) in &self.slots{if !self.models.get(h).is_some_and(|m|m.slot==*slot){return Err(bad("slot index"));}}
         for (h,c) in &self.components{if digest_value(c)?!=*h||!CATEGORIES.contains(&c.category.as_str())||!name_ok(&c.name)||!self.models.get(&c.model).is_some_and(|m|m.bones.iter().any(|b|b.id==c.bone))||!transform_ok(&c.transform)||c.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||c.rect[2]<=0.||c.rect[3]<=0.{return Err(bad("component integrity"));}store.asset(&c.image)?;}
+        for(h,p)in &self.face_presets{if digest_value(p)?!=*h||!name_ok(&p.name)||!self.models.contains_key(&p.model)||p.components.iter().any(|(category,h)|!FACE.contains(&category.as_str())||!self.components.get(h).is_some_and(|c|c.model==p.model&&c.category==*category)){return Err(bad("face preset integrity"));}}
         for(h,w)in &self.wardrobe{
             if digest_value(w)?!=*h||!name_ok(&w.name)||w.pieces.is_empty()||w.pieces.len()>64||!self.models.contains_key(&w.model){return Err(bad("wardrobe integrity"));}
             store.asset(&w.source)?;let mut ids=BTreeSet::new();

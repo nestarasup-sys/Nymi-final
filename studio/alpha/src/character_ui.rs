@@ -26,12 +26,12 @@ pub struct CharacterUi{
     store:Option<LibraryStore>,library:Library,head:Option<String>,status:String,query:String,name:String,gender:String,tab:usize,fab:usize,
     model_slot:u8,bone:usize,pose_slot:u8,component_category:String,component_name:String,component_x:f64,component_y:f64,component_w:f64,component_h:f64,
     serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
-    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, palette:[u8;3],
+    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8, draft:Option<(String,Model)>, palette:[u8;3], hair_draft:Option<(String,u64,project::hair_motion::Settings)>, hair_texture:Option<(String,egui::TextureHandle)>, hair_frame:u32, face_mode:String,
 }
 impl CharacterUi{
     pub fn new(smoke_root:Option<PathBuf>)->Self{
         let(tx,rx)=renderer();let smoke=smoke_root.is_some();
-        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:0,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,palette:[180,80,150]};
+        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:0,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0,draft:None,palette:[180,80,150],hair_draft:None,hair_texture:None,hair_frame:60,face_mode:"idle".into()};
         let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
         if let Some(root)=root{me.open(root);}me
     }
@@ -102,7 +102,16 @@ impl CharacterUi{
                             let mut v=c.proportions[i];ui.horizontal(|ui|{if ui.add(egui::Slider::new(&mut v,min..=max).text(label).suffix("%")).changed(){self.edit(&c,|c|c.proportions[i]=v);}else if ui.button("100").clicked(){self.edit(&c,|c|c.proportions[i]=100);}});
                         }
                         self.bone_controls(ui,&c,&m);}
-                        2=>{ui.label("Cabelo · Olhos · Rosto · Extras · Ajustar");self.equipment(ui,&c,&["backHair","rearHair","ponytail","frontHair","ahoge","olhos","rosto","extras"]);}
+                        2=>{ui.label("Cabelo · Olhos · Rosto · Extras · Ajustar");self.equipment(ui,&c,&["backHair","rearHair","ponytail","frontHair","ahoge","olhos","rosto","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow","extras"]);
+                            ui.separator();ui.label("Expressão experimental");
+                            for mode in ["idle","blink","talk"]{if ui.selectable_label(c.face_mode.as_deref()==Some(mode),mode).clicked(){self.edit(&c,|c|c.face_mode=Some(mode.into()));}
+                                let choices=self.library.face_presets.iter().filter(|(_,p)|p.model==c.model).map(|(h,p)|(h.clone(),p.name.clone())).collect::<Vec<_>>();
+                                egui::ComboBox::from_id_salt(("preset",mode)).selected_text(c.face_presets.get(mode).and_then(|h|self.library.face_presets.get(h)).map_or("Base",|p|p.name.as_str())).show_ui(ui,|ui|{
+                                    if ui.button("Base").clicked(){self.edit(&c,|c|{c.face_presets.remove(mode);});}
+                                    for(h,name)in choices{if ui.selectable_label(c.face_presets.get(mode)==Some(&h),name).clicked(){self.edit(&c,|c|{c.face_presets.insert(mode.into(),h);});}}
+                                });
+                            }
+                        }
                         3=>{ui.label("Conjuntos importados • encaixe por proporção");
                             if ui.selectable_label(c.wardrobe.is_none(),"Sem conjunto").clicked(){self.edit(&c,|c|c.wardrobe=None);}
                             let choices=self.library.wardrobe.iter().filter(|(_,w)|w.model==c.model).map(|(h,w)|(h.clone(),w.name.clone())).collect::<Vec<_>>();
@@ -151,6 +160,30 @@ impl CharacterUi{
             self.commit(|l,s|{let h=recolor(s,&source,[168,168,168],color)?;if !l.edit(&c.id,c.revision,|c|{c.image_overrides.insert(id,h);})?{return Err(project::bad("revisão obsoleta"));}Ok(())});
         }
     }
+    fn hair_mesh(&mut self,ui:&mut egui::Ui,ctx:&egui::Context,model:&str){
+        use project::hair_motion as hair;
+        ui.label("Malha de cabelo 24×32 • 120 Hz • prévia isolada");
+        let Some(c)=self.selected().filter(|c|c.model==model)else{ui.label("Selecione um personagem desta revisão.");return};
+        let mut s=self.hair_draft.as_ref().filter(|(id,r,_)|id==&c.id&&*r==c.revision).map(|(_,_,s)|s.clone()).or(c.hair_settings.clone()).unwrap_or_default();
+        ui.checkbox(&mut s.enabled,"Ativar");for(label,value,min,max)in[("Vento",&mut s.wind,-100.,100.),("Rajada",&mut s.gust,0.,100.),("Rigidez",&mut s.stiffness,0.,100.),("Amortecimento",&mut s.damping,0.,100.),("Resposta",&mut s.responsiveness,0.,100.),("Âncora",&mut s.anchor,0.,85.),("Velocidade",&mut s.speed,25.,250.)]{ui.add(egui::Slider::new(value,min..=max).text(label));}
+        self.hair_draft=Some((c.id.clone(),c.revision,s.clone()));
+        if ui.button("Salvar parâmetros").clicked(){let v=s.clone();self.edit(&c,|c|c.hair_settings=Some(v));}
+        ui.add(egui::Slider::new(&mut self.hair_frame,0..=120).text("Quadro"));
+        let Some(component)=c.equipped.iter().find(|(cat,_)|matches!(cat.as_str(),"backHair"|"rearHair"|"ponytail"|"frontHair"|"ahoge")).and_then(|(_,h)|self.library.components.get(h)).cloned()else{ui.label("Equipe uma camada de cabelo no Customizar para visualizar a malha.");return};
+        if !self.hair_texture.as_ref().is_some_and(|(h,_)|h==&component.image){
+            let result=self.store.as_ref().ok_or_else(||project::bad("library")).and_then(|s|s.assets.asset(&component.image)).and_then(|b|project::decode(&b));
+            match result{Ok(r)=>{let bytes=nymi_render_lab::words_bytes(&r.rgba);let im=egui::ColorImage::from_rgba_unmultiplied([r.w as usize,r.h as usize],&bytes);self.hair_texture=Some((component.image.clone(),ctx.load_texture("hair-mesh-source",im,egui::TextureOptions::LINEAR)));},Err(e)=>{self.status=e.to_string();return;}}
+        }
+        let mut state=hair::State::new(8).unwrap();if state.advance(&s,self.hair_frame,|_|0.,0.).is_err(){return;}
+        let mut positions=vec![0.;(hair::COLS+1)*(hair::ROWS+1)*2];if hair::mesh(&state,&s,100.,0.,&mut positions).is_err(){return;}
+        let tex=&self.hair_texture.as_ref().unwrap().1;let ratio=tex.size()[0]as f32*1.8/(tex.size()[1]as f32*1.3);let w=ui.available_width().min(420.);let hh=(w/ratio).min(320.);
+        let(rect,_)=ui.allocate_exact_size(egui::vec2(w,hh),egui::Sense::hover());let mut mesh=egui::Mesh::with_texture(tex.id());
+        for row in 0..=hair::ROWS{for col in 0..=hair::COLS{
+            let i=row*(hair::COLS+1)+col;let x=rect.left()+(positions[2*i]+1.)*rect.width()/2.;let y=rect.top()+(1.-positions[2*i+1])*rect.height()/2.;
+            mesh.vertices.push(egui::epaint::Vertex{pos:egui::pos2(x,y),uv:egui::pos2(col as f32/hair::COLS as f32,row as f32/hair::ROWS as f32),color:Color32::WHITE});
+            if row<hair::ROWS&&col<hair::COLS{let a=i as u32;let b=a+(hair::COLS+1)as u32;mesh.indices.extend_from_slice(&[a,b,a+1,a+1,b,b+1]);}
+        }}ui.painter().add(egui::Shape::mesh(mesh));ui.label("Composição completa e exportação com malha ainda não integradas.");
+    }
     fn fabricator(&mut self,ctx:&egui::Context){
         egui::SidePanel::left("fabricator-model").exact_width(238.).show(ctx,|ui|{
             ui.heading("Fabricador Dev");for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}ui.separator();
@@ -174,14 +207,17 @@ impl CharacterUi{
                 2|3|4|7|8=>{
                     if self.fab==2&&ui.button("Importar wardrobe.json (conjunto)").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let key=h.clone();let model=self.library.models[&h].clone();self.commit(|l,s|{l.publish_wardrobe(import_wardrobe(&path,s,&key,&model)?)?;Ok(())});}}
                     ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
-                    egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
+                    egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge","eye-left","eye-right","pupil-left","pupil-right","brow-left","brow-right","nose","mouth","blush","facial-shadow"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
                     ui.add(egui::DragValue::new(&mut self.component_x).prefix("X "));ui.add(egui::DragValue::new(&mut self.component_y).prefix("Y "));ui.add(egui::DragValue::new(&mut self.component_w).range(1.0..=4096.0).prefix("Largura "));ui.add(egui::DragValue::new(&mut self.component_h).range(1.0..=4096.0).prefix("Altura "));
                     if ui.button("Importar e publicar componente").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){
                         let(name,category,x,y,w,hh)=(self.component_name.clone(),self.component_category.clone(),self.component_x,self.component_y,self.component_w,self.component_h);
                         self.commit(|l,s|{let bytes=project::read_bounded(&path,project::MAX_ASSET)?;project::decode(&bytes)?;let image=s.put(&bytes)?;l.publish_component(Component{name,category,model:h.clone(),bone:b.id,image,rect:[-w/2.,-hh/2.,w,hh],layer:10,transform:Transform{x,y,..Default::default()}})?;Ok(())});
                     }}
                 }
-                5|6|9|10=>{ui.label("Animação local experimental, sem deformação de malha ou presets faciais completos.");
+                5=>{ui.label("Capturar seleção facial atual como preset • experimental");ui.text_edit_singleline(&mut self.component_name);
+                    if let Some(c)=self.selected().filter(|c|c.model==h){if ui.button("Publicar preset").clicked(){let name=self.component_name.clone();let components=c.equipped.iter().filter(|(cat,_)|matches!(cat.as_str(),"olhos"|"rosto"|"eye-left"|"eye-right"|"pupil-left"|"pupil-right"|"brow-left"|"brow-right"|"nose"|"mouth"|"blush"|"facial-shadow")).map(|(cat,h)|(cat.clone(),h.clone())).collect();self.commit(|l,_|{l.publish_face(FacePreset{name,model:c.model,components})?;Ok(())});}}else{ui.label("Selecione um personagem da revisão atual.");}}
+                9=>{self.hair_mesh(ui,ctx,&h);}
+                6|10=>{ui.label("Animação local experimental, sem animador facial completo.");
                     if let Some(c)=self.selected().filter(|c|c.model==h){let mut raised=t.clone();ui.add(egui::DragValue::new(&mut raised.rotation).prefix("Rotação no quadro 30 "));if ui.button("Criar animação 60 quadros").clicked(){self.edit(&c,|c|{c.motion=Some(Motion{frames:60,channels:std::collections::BTreeMap::from([(b.id,vec![MotionKey{frame:0,transform:t.clone()},MotionKey{frame:30,transform:raised},MotionKey{frame:59,transform:t}])])});});}}else{ui.label("Selecione um personagem da revisão atual para animar.");}}
                 _=>{}
             }
