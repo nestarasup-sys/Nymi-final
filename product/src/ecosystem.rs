@@ -9,7 +9,7 @@ pub struct Sheet{pub character_id:String,pub character_name:String,pub personali
 pub struct Relationship{pub id:String,pub target_character_id:String,pub description:String}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(rename_all="camelCase")]
-pub struct Line{pub id:String,pub character_id:String,pub kind:String,pub expression:String,pub text_portuguese:String,pub text_english:String,pub start_at:Option<f64>}
+pub struct Line{pub id:String,pub character_id:String,pub kind:String,pub expression:String,pub text_portuguese:String,pub text_english:String,pub start_at:Option<f64>,#[serde(default)] pub duration_seconds:Option<f64>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize,Default)]
 #[serde(rename_all="camelCase")]
 pub struct Section{pub id:String,pub title:String,pub video_title:String,pub video_id:Option<String>,pub blocks:Vec<Line>,pub description:String,pub timeline:String,pub scene_end_seconds:Option<f64>,pub first_group_reaction_seconds:Option<f64>,pub second_group_reaction_seconds:Option<f64>,pub additional_context:String}
@@ -75,7 +75,7 @@ impl Workspace{
             let mut section_ids=BTreeSet::new();let mut line_ids=BTreeSet::new();
             for sec in s.opening.iter().chain(&s.tiktoks){
                 if !valid_id(&sec.id)||!section_ids.insert(&sec.id)||!timeline(&sec.timeline)||sec.video_id.as_ref().is_some_and(|id|!self.videos.contains_key(id))||sec.blocks.len()>10000||![sec.scene_end_seconds,sec.first_group_reaction_seconds,sec.second_group_reaction_seconds].into_iter().all(seconds){return Err(bad("script section"));}
-                for line in &sec.blocks{if !valid_id(&line.id)||!line_ids.insert(&line.id)||!cast.contains(&line.character_id)||!matches!(line.kind.as_str(),"fala"|"pensamento")||line.text_portuguese.len()>10000||line.text_english.len()>10000||!seconds(line.start_at){return Err(bad("script line"));}}
+                for line in &sec.blocks{if !valid_id(&line.id)||!line_ids.insert(&line.id)||!cast.contains(&line.character_id)||!matches!(line.kind.as_str(),"fala"|"pensamento")||line.text_portuguese.len()>10000||line.text_english.len()>10000||!seconds(line.start_at)||line.duration_seconds.is_some_and(|s|!s.is_finite()||s<=0.||s>120.){return Err(bad("script line"));}}
             }
         }
         for(id,s)in &self.scenes{
@@ -92,7 +92,7 @@ impl Workspace{
     pub fn import_video(&mut self,store:&Store,path:&Path)->Result<String>{
         let ext=path.extension().and_then(|e|e.to_str()).unwrap_or("").to_ascii_lowercase();if !matches!(ext.as_str(),"mp4"|"webm"|"mov"|"m4v"){return Err(bad("video extension"));}
         let mut src=File::open(path)?;let md=src.metadata()?;if !md.is_file()||md.len()==0||md.len()>16*1024*1024*1024{return Err(bad("video size"));}
-        let id=self.id("video")?;let file_name=format!("{id}.{ext}");let dir=store.root.join("videos");fs::create_dir_all(&dir)?;let dst=dir.join(&file_name);
+        let dir=store.root.join("videos");fs::create_dir_all(&dir)?;let (id,file_name,dst)=loop{let id=self.id("video")?;let name=format!("{id}.{ext}");let dst=dir.join(&name);if !dst.exists(){break(id,name,dst);}};
         let mut f=OpenOptions::new().create_new(true).write(true).open(&dst)?;let result=(||->Result<u64>{let n=io::copy(&mut (&mut src).take(md.len()+1),&mut f)?;if n!=md.len(){return Err(bad("video changed while copying"));}f.sync_all()?;Ok(n)})();drop(f);
         let size=match result{Ok(n)=>n,Err(e)=>{let _=fs::remove_file(dst);return Err(e)}};
         self.videos.insert(id.clone(),Video{id:id.clone(),name:path.file_stem().and_then(|s|s.to_str()).unwrap_or("Vídeo").into(),file_name,size,duration_frames:None,video_number:None,category_id:None,description:String::new(),timeline:"unspecified".into(),scene_end_seconds:None,first_group_reaction_seconds:None,second_group_reaction_seconds:None,additional_context:String::new()});Ok(id)
@@ -123,7 +123,7 @@ pub fn plan(w:&Workspace,script:&str,scene:&str)->Result<Production>{
         let base=cursor;let mut end=base;
         if let Some(id)=&sec.video_id{let v=w.videos.get(id).ok_or_else(||bad("video missing"))?;let n=v.duration_frames.ok_or_else(||bad("video duration not confirmed"))?;let stop=base.checked_add(n).ok_or_else(||bad("duration"))?;p.videos.push(TimedVideo{video_id:id.clone(),start:base,end:stop});end=end.max(stop);}
         let mut next=base;
-        for l in &sec.blocks{let start=if let Some(t)=l.start_at{base.checked_add(frames(t)?).ok_or_else(||bad("time"))?}else{next};let stop=start.checked_add(90).ok_or_else(||bad("time"))?;next=stop;end=end.max(stop);p.lines.push(TimedLine{character_id:l.character_id.clone(),kind:l.kind.clone(),portuguese:l.text_portuguese.clone(),english:l.text_english.clone(),expression:l.expression.clone(),start,end:stop});}
+        for l in &sec.blocks{let start=if let Some(t)=l.start_at{base.checked_add(frames(t)?).ok_or_else(||bad("time"))?}else{next};let length=frames(l.duration_seconds.unwrap_or(3.))?.max(1);let stop=start.checked_add(length).ok_or_else(||bad("time"))?;next=stop;end=end.max(stop);p.lines.push(TimedLine{character_id:l.character_id.clone(),kind:l.kind.clone(),portuguese:l.text_portuguese.clone(),english:l.text_english.clone(),expression:l.expression.clone(),start,end:stop});}
         if let Some(t)=sec.scene_end_seconds{end=end.max(base.checked_add(frames(t)?).ok_or_else(||bad("time"))?);}cursor=end;if cursor>MAX_FRAMES{return Err(bad("production duration"));}
     }p.duration=cursor.max(1);Ok(p)
 }
@@ -159,10 +159,11 @@ pub fn import_react(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result
         // Script authoring stores no duration field in legacy ReactionBlock. Raw JSON preserved.
         let dur=a["durationSeconds"].as_f64().filter(|x|*x>0.&&*x<=120.).ok_or_else(||bad("duration seconds"))?;
         if frames(start)?.checked_add(frames(dur)?.max(1)).is_none_or(|f|f>MAX_FRAMES){return Err(bad("line range"));}
-        sec.blocks.push(Line{id:candidate.id("line")?,character_id:character,kind:kind.into(),expression:String::new(),text_portuguese:a["text"].as_str().filter(|s|!s.is_empty()&&s.len()<=10000).ok_or_else(||bad("line text"))?.into(),text_english:a["englishText"].as_str().unwrap_or("").into(),start_at:Some(start)});
+        sec.blocks.push(Line{id:candidate.id("line")?,character_id:character,kind:kind.into(),expression:String::new(),text_portuguese:a["text"].as_str().filter(|s|!s.is_empty()&&s.len()<=10000).ok_or_else(||bad("line text"))?.into(),text_english:a["englishText"].as_str().unwrap_or("").into(),start_at:Some(start),duration_seconds:Some(dur)});
     }
     let s=candidate.scripts.get_mut(&id).unwrap();s.opening=Some(sec);s.source=Some(store.put(&raw)?);candidate.validate(store,l)?;*w=candidate;Ok(id)
 }
+pub fn import_native_script(w:&mut Workspace,store:&Store,l:&Library,path:&Path)->Result<String>{let bytes=read_bounded(path,MAX_ASSET)?;let mut s:Script=serde_json::from_slice(&bytes)?;let mut candidate=w.clone();let id=candidate.id("script")?;s.id=id.clone();s.source=Some(store.put(&bytes)?);candidate.scripts.insert(id.clone(),s);candidate.validate(store,l)?;*w=candidate;Ok(id)}
 pub fn export_script(w:&Workspace,id:&str)->Result<Vec<u8>>{let s=w.scripts.get(id).ok_or_else(||bad("script"))?;Ok(serde_json::to_vec_pretty(s)?)}
 pub fn add_object(w:&mut Workspace,scene:&str,asset:&str)->Result<()>{
     let a=w.images.get(asset).filter(|a|a.kind=="object").cloned().ok_or_else(||bad("object asset"))?;let id=w.id("object")?;

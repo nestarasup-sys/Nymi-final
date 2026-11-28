@@ -45,6 +45,7 @@ impl EcosystemUi{
             if !self.view_sheets{
                 ui.text_edit_singleline(&mut self.title);
                 if ui.button("+ Novo roteiro").clicked()&&self.flush(l){let name=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_script(name,vec![])?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}
+                if ui.button("Importar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_native_script(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}}
                 if ui.button("Importar JSON React (subset)").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_react(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}}
             }
         });});
@@ -86,10 +87,10 @@ impl EcosystemUi{
                         ui.horizontal(|ui|{egui::ComboBox::from_id_salt(("line",&line.id)).selected_text(l.characters.get(&line.character_id).map_or("Personagem",|c|c.name.as_str())).show_ui(ui,|ui|for id in &cast{ui.selectable_value(&mut line.character_id,id.clone(),l.characters.get(id).map_or(id.as_str(),|c|c.name.as_str()));});
                             ui.selectable_value(&mut line.kind,"fala".into(),"Fala");ui.selectable_value(&mut line.kind,"pensamento".into(),"Pensamento");if ui.button("Excluir").clicked(){remove=Some(i);}});
                         ui.label("Expressão");ui.text_edit_singleline(&mut line.expression);ui.label("Português");ui.text_edit_multiline(&mut line.text_portuguese);ui.label("English");ui.text_edit_multiline(&mut line.text_english);
-                        let mut timed=line.start_at.is_some();if ui.checkbox(&mut timed,"Início explícito (s)").changed(){line.start_at=if timed{Some(0.)}else{None};}if let Some(t)=&mut line.start_at{ui.add(egui::DragValue::new(t).range(0.0..=33333.0));}
+                        let mut timed=line.start_at.is_some();if ui.checkbox(&mut timed,"Início explícito (s)").changed(){line.start_at=if timed{Some(0.)}else{None};}if let Some(t)=&mut line.start_at{ui.add(egui::DragValue::new(t).range(0.0..=33333.0));}let mut dur=line.duration_seconds.unwrap_or(3.);if ui.add(egui::DragValue::new(&mut dur).range(0.034..=120.).prefix("Duração ").suffix(" s")).changed(){line.duration_seconds=Some(dur);}
                     });}
                     if let Some(i)=remove{sec.blocks.remove(i);}
-                    if ui.button("+ Fala").clicked(){if let Some(c)=cast.first(){let mut i=sec.blocks.len()+1;while sec.blocks.iter().any(|b|b.id==format!("{}-line-{i}",sec.id)){i+=1;}sec.blocks.push(Line{id:format!("{}-line-{i}",sec.id),character_id:c.clone(),kind:"fala".into(),expression:String::new(),text_portuguese:String::new(),text_english:String::new(),start_at:None});}}
+                    if ui.button("+ Fala").clicked(){if let Some(c)=cast.first(){let mut i=sec.blocks.len()+1;while sec.blocks.iter().any(|b|b.id==format!("{}-line-{i}",sec.id)){i+=1;}sec.blocks.push(Line{id:format!("{}-line-{i}",sec.id),character_id:c.clone(),kind:"fala".into(),expression:String::new(),text_portuguese:String::new(),text_english:String::new(),start_at:None,duration_seconds:None});}}
                 }
             });
         });
@@ -101,7 +102,7 @@ impl EcosystemUi{
         });});
         egui::SidePanel::left("video-list").exact_width(300.).show(ctx,|ui|{ui.heading("Categorias");ui.text_edit_singleline(&mut self.title);
             if ui.button("+ Categoria").clicked()&&self.flush(l){let name=self.title.clone();self.commit(l,|w,_|{let id=w.id("category")?;w.categories.insert(id.clone(),Category{id,name,color:"#8661ca".into()});Ok(())});}
-            let cats=self.w.categories.values().cloned().collect::<Vec<_>>();for cat in cats{ui.horizontal(|ui|{ui.label(&cat.name);if ui.button("Renomear").clicked()&&self.flush(l){let name=self.title.clone();self.commit(l,|w,_|{w.categories.get_mut(&cat.id).unwrap().name=name;Ok(())});}if ui.button("×").clicked()&&confirm("Remover categoria?")&&self.flush(l){self.commit(l,|w,_|{w.remove_category(&cat.id);Ok(())});}});}
+            let cats=self.w.categories.values().cloned().collect::<Vec<_>>();for cat in cats{ui.horizontal(|ui|{ui.label(&cat.name);if ui.button("Renomear").clicked()&&self.flush(l){let name=self.title.clone();self.commit(l,|w,_|{w.categories.get_mut(&cat.id).unwrap().name=name;Ok(())});}if ui.button("×").clicked()&&confirm("Remover categoria?")&&self.flush(l){if self.commit(l,|w,_|{w.remove_category(&cat.id);Ok(())}){self.video_draft=self.video.as_ref().and_then(|id|self.w.videos.get(id)).cloned();}}});}
             ui.separator();let rows=self.w.videos.values().filter(|v|v.name.to_lowercase().contains(&self.query.to_lowercase())).map(|v|(v.id.clone(),v.name.clone())).collect::<Vec<_>>();
             for (id,name) in rows{if ui.selectable_label(self.video.as_ref()==Some(&id),name).clicked()&&self.flush(l){self.video=Some(id.clone());self.video_draft=self.w.videos.get(&id).cloned();}}
         });

@@ -1,0 +1,38 @@
+use nymi_project::{*,characters::*,ecosystem::*};
+use std::{fs,path::PathBuf,sync::atomic::{AtomicU64,Ordering}};
+static N:AtomicU64=AtomicU64::new(0);
+struct Temp(PathBuf);impl Temp{fn new()->Self{let p=std::env::temp_dir().join(format!("nymi-cycle05-{}-{}",std::process::id(),N.fetch_add(1,Ordering::Relaxed)));fs::create_dir(&p).unwrap();Self(p)}}impl Drop for Temp{fn drop(&mut self){let _=fs::remove_dir_all(&self.0);}}
+fn setup(s:&Store)->(Library,String){let mut l=Library::default();let m=l.publish_model(demo_model(s).unwrap()).unwrap();let c=l.create("Ana".into(),m,"female".into()).unwrap();(l,c)}
+#[test]fn narrative_persists_without_timeline_and_recovers(){
+    let t=Temp::new();let s=WorkspaceStore::open(t.0.clone()).unwrap();let(l,c)=setup(&s.assets);let mut w=Workspace::default();
+    let id=w.create_script("Roteiro".into(),vec![c.clone()]).unwrap();w.sheets.insert(c.clone(),Sheet{character_id:c.clone(),character_name:"Ana".into(),personality:"Calma".into(),..Default::default()});
+    w.scripts.get_mut(&id).unwrap().opening=Some(Section{id:"opening".into(),timeline:"unspecified".into(),blocks:vec![Line{id:"line-1".into(),character_id:c,kind:"fala".into(),expression:"idle".into(),text_portuguese:"Olá".into(),text_english:"Hello".into(),start_at:Some(1.),duration_seconds:Some(2.)}],..Default::default()});
+    let h=s.save(&mut w,&l,None).unwrap();assert_eq!(s.load(&l).unwrap().0,w);let mut stale=w.clone();w.scripts.get_mut(&id).unwrap().title="Novo".into();let h2=s.save(&mut w,&l,Some(&h)).unwrap();assert!(s.save(&mut stale,&l,Some(&h)).is_err());fs::write(t.0.join("workspace-generations").join(h2),b"bad").unwrap();let(old,_,skip)=s.load(&l).unwrap();assert_eq!(old,stale);assert_eq!(skip,1);assert!(s.assets.head().unwrap().is_none());
+}
+#[test]fn scene_snapshots_and_production_are_independent(){
+    let t=Temp::new();let s=WorkspaceStore::open(t.0.join("library")).unwrap();let(mut l,c)=setup(&s.assets);let mut w=Workspace::default();
+    let a=w.create_scene("A".into()).unwrap();let b=w.create_scene("B".into()).unwrap();w.add_actor(&a,&l,&c).unwrap();w.add_actor(&b,&l,&c).unwrap();
+    w.scenes.get_mut(&a).unwrap().actors[0].x=100.;l.edit(&c,0,|c|c.proportions[1]=140).unwrap();assert_eq!(w.scenes[&b].actors[0].link.character_revision,0);
+    let da=w.scenes[&a].document(&w,1).unwrap();let db=w.scenes[&b].document(&w,1).unwrap();assert_eq!(da.parts[0].keys[0].x-db.parts[0].keys[0].x,100.);
+    let id=w.create_script("R".into(),vec![c.clone()]).unwrap();w.scripts.get_mut(&id).unwrap().opening=Some(Section{id:"opening".into(),timeline:"unspecified".into(),blocks:vec![Line{id:"line-1".into(),character_id:c,kind:"pensamento".into(),expression:"idle".into(),text_portuguese:"Olá".into(),text_english:"Hello".into(),start_at:Some(1.5),duration_seconds:Some(2.)}],..Default::default()});
+    w.validate(&s.assets,&l).unwrap();let p=plan(&w,&id,&a).unwrap();assert_eq!((p.lines[0].start,p.lines[0].end,p.duration),(45,105,105));assert_eq!(p.lines[0].english,"Hello");
+    let target=Store::new(t.0.join("production")).unwrap();let d=materialize(&w,&p,&s.assets,&target).unwrap();assert_eq!(target.recover().unwrap().0,d);assert_eq!(serde_json::from_slice::<Production>(&target.asset(d.legacy_source.as_ref().unwrap()).unwrap()).unwrap(),p);
+}
+#[test]fn video_catalog_and_reference_guard(){
+    let t=Temp::new();let s=WorkspaceStore::open(t.0.join("library")).unwrap();let(l,c)=setup(&s.assets);let mut w=Workspace::default();
+    let p=t.0.join("synthetic.mp4");fs::write(&p,b"synthetic bytes (catalog only)").unwrap();let v=w.import_video(&s.assets,&p).unwrap();let cat=w.id("category").unwrap();w.categories.insert(cat.clone(),Category{id:cat.clone(),name:"Teste".into(),color:"#8661ca".into()});let video=w.videos.get_mut(&v).unwrap();video.category_id=Some(cat.clone());video.duration_frames=Some(60);video.video_number=Some(1);
+    w.remove_category(&cat);assert!(w.videos[&v].category_id.is_none());let id=w.create_script("R".into(),vec![c]).unwrap();w.scripts.get_mut(&id).unwrap().opening=Some(Section{id:"opening".into(),timeline:"unspecified".into(),video_id:Some(v.clone()),..Default::default()});assert!(w.remove_video(&v).is_err());w.validate(&s.assets,&l).unwrap();assert_eq!(fs::read(&p).unwrap(),b"synthetic bytes (catalog only)");
+}
+#[test]fn portable_subset_roundtrip_and_ambiguity(){
+    let t=Temp::new();let s=WorkspaceStore::open(t.0.join("library")).unwrap();let(mut l,c)=setup(&s.assets);let mut w=Workspace::default();let p=t.0.join("react.json");
+    let raw=serde_json::to_vec(&serde_json::json!({"format":"NYMI_EDITOR_V6_REACT_V1","title":"React","cast":[{"character":"Ana","x":0,"y":0}],"videos":[],"lines":[{"character":"Ana","kind":"speech","text":"Oi","englishText":"Hi","startSeconds":0.5,"durationSeconds":1.5}]})).unwrap();fs::write(&p,&raw).unwrap();
+    let id=import_react(&mut w,&s.assets,&l,&p).unwrap();let line=&w.scripts[&id].opening.as_ref().unwrap().blocks[0];assert_eq!(line.character_id,c);assert_eq!(line.duration_seconds,Some(1.5));assert_eq!(s.assets.asset(w.scripts[&id].source.as_ref().unwrap()).unwrap(),raw);
+    let out=t.0.join("export.json");fs::write(&out,export_script(&w,&id).unwrap()).unwrap();let copy=import_native_script(&mut w,&s.assets,&l,&out).unwrap();assert_eq!(w.scripts[&id].opening,w.scripts[&copy].opening);
+    let m=l.characters[&c].model.clone();l.create("Ana".into(),m,"female".into()).unwrap();assert!(import_react(&mut w,&s.assets,&l,&p).is_err());
+}
+#[test]fn timeline_structural_commands_undo_redo(){
+    let t=Temp::new();let s=Store::new(t.0.clone()).unwrap();let mut e=Editor::new(demo(&s).unwrap()).unwrap();let original=e.doc.parts.clone();
+    let new=e.split("part-1",3000).unwrap();assert_eq!(e.doc.parts.iter().find(|p|p.id==new).unwrap().start,3000);assert!(e.undo().unwrap());assert_eq!(e.doc.parts,original);assert!(e.redo().unwrap());
+    e.delete(&new).unwrap();let copy=e.duplicate("part-1").unwrap();assert_eq!(e.doc.parts.iter().find(|p|p.id==copy).unwrap().end,6000);
+    e.track_state("track-1",false,true,false).unwrap();assert!(e.delete(&copy).is_err());e.undo().unwrap();e.delete(&copy).unwrap();e.doc.validate().unwrap();
+}
