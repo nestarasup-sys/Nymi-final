@@ -1,0 +1,28 @@
+{
+  "run": 46094078711,
+  "job": 140821346004,
+  "scope": "historical Linux synthetic paired runs, not target hardware; 4K no longer qualification",
+  "fullHdCpu": {
+    "old": {
+      "median": 0.770483,
+      "peakRssKiB": 19272
+    },
+    "new": {
+      "median": 0.576822,
+      "peakRssKiB": 11160
+    },
+    "hash": "4a4bfd9209dc8fbc2db51e9ede8815d777ea293f88dddf14d81dc5554763cb34"
+  },
+  "fullHdSoftwareVulkan": {
+    "oldMedian": 5.680372,
+    "newMedian": 1.201938,
+    "adapter": "llvmpipe CPU",
+    "sameHash": true
+  },
+  "historical4k": {
+    "oldMedian": 0.701694,
+    "newMedian": 0.501102,
+    "oldPeakRssKiB": 67764,
+    "newPeakRssKiB": 35528
+  }
+}

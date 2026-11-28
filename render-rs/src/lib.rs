@@ -1,6 +1,7 @@
 //! NMP1 validation and CPU oracle candidate. No unsafe code.
 #![forbid(unsafe_code)]
 pub mod rig;
+pub mod target;
 pub mod revision;
 use std::io::{self, Read};
 

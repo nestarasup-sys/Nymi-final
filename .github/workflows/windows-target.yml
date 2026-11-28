@@ -1,0 +1,59 @@
+name: Nymi Windows x64 qualification
+on:
+  push:
+    paths: ['core/**','render-rs/**','studio/**','contracts/**','fixtures/**','media/**','tools/**','config/**','.github/workflows/windows-target.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Source integrity and inventory
+        shell: pwsh
+        run: |
+          python tools/verify_reference.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location tools
+          python -m unittest -v test_legacy_inventory test_prepare_reference test_import_snapshot test_reference_audit
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          python tools/legacy_inventory.py --output inventory.json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Contract tests
+        working-directory: contracts
+        run: python -m unittest -v test_rig test_document test_motion
+      - name: Build and verify CPU reference
+        run: |
+          cmake -S core -B build -A x64
+          cmake --build build --config Release
+          ctest --test-dir build -C Release --output-on-failure
+      - name: Rust CPU and DX12/Vulkan compile (no target GPU claimed)
+        run: |
+          cargo test --locked --manifest-path render-rs/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --release --features gpu --manifest-path render-rs/Cargo.toml --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Full HD parity and bounded writer comparison
+        shell: pwsh
+        run: |
+          $rust='render-rs/target/x86_64-pc-windows-msvc/release/nymi-render-lab.exe'
+          python benchmarks/compare_plan.py --cpp build/Release/nymi_plan_render.exe --rust $rust
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python benchmarks/stress_compare.py --cpp build/Release/nymi_plan_render.exe --rust $rust --scenario 1080p
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python benchmarks/compare_optimizations.py --rust $rust --scenario 1080p
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-target-tools
+          path: |
+            inventory.json
+            build/Release/nymi_plan_render.exe
+            render-rs/target/x86_64-pc-windows-msvc/release/nymi-render-lab.exe

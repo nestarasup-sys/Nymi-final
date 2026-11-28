@@ -10,11 +10,7 @@ pub struct Renderer {
 }
 impl Renderer {
     pub async fn new(p:&Plan)->Result<Self,Box<dyn Error>> {
-        let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor{
-            backends:wgpu::Backends::VULKAN|wgpu::Backends::DX12|wgpu::Backends::METAL,
-            ..Default::default()
-        });
-        let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions::default()).await.ok_or("no native adapter")?;
+        let adapter=crate::adapter::select()?;
         let info=adapter.get_info();
         eprintln!("adapter={} type={:?} backend={:?} driver={}",info.name,info.device_type,info.backend,info.driver);
         let (device,queue)=adapter.request_device(&wgpu::DeviceDescriptor{

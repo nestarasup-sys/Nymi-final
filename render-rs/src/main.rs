@@ -2,10 +2,13 @@
 use nymi_render_lab::{Plan, MAX_PLAN_BYTES, write_words, words_bytes};
 use std::{error::Error, fs::File, io::{self, BufReader, BufWriter, Write}};
 #[cfg(feature="gpu")] mod gpu;
+#[cfg(feature="gpu")] mod adapter;
 #[cfg(feature="gpu")] mod rig_gpu;
 
 fn main() -> Result<(),Box<dyn Error>> {
     let args:Vec<_>=std::env::args_os().collect();
+    #[cfg(feature="gpu")]
+    if args.len()==2 && args[1]=="--adapter-probe"{return adapter::probe();}
     if args.len()<3 { return Err("usage: nymi-render-lab --cpu|--gpu|--rig plan.nmp; --rig-frame plan.nmp frame [command opacity]".into()); }
     if matches!(args[1].to_str(),Some("--rig")|Some("--rig-frame")|Some("--rig-gpu")){
         let file=File::open(&args[2])?;

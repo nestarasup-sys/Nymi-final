@@ -1,0 +1,95 @@
+{
+  "profile": "nymi-win11-rx7600-1080p",
+  "source": "user report, 2026-11-27; no device access",
+  "os": {
+    "name": "Windows 11 Pro",
+    "arch": "x86-64",
+    "build": 26300,
+    "reportedVersion": "26H2",
+    "versionLabelUnverified": true,
+    "uefi": true,
+    "hypervisorActive": true
+  },
+  "cpu": {
+    "model": "AMD Ryzen 5 4600G",
+    "cores": 6,
+    "threads": 12,
+    "baseGHz": 3.7,
+    "boostGHz": 4.2,
+    "integratedGpu": "Radeon 7 CU",
+    "pcieGeneration": 3
+  },
+  "gpu": {
+    "model": "AMD Radeon RX 7600",
+    "vendorId": 4098,
+    "architecture": "RDNA 3",
+    "vramGiB": 8,
+    "driverReported": "32.0.32029.2010",
+    "driverDateReported": "2026-11-17"
+  },
+  "ram": {
+    "installedGiB": 16,
+    "usableGiBApprox": 15.39,
+    "modules": 2,
+    "mtps": 2667,
+    "dualChannelConfirmed": false
+  },
+  "board": {
+    "model": "BAZAM & PICHAU B450M-DA",
+    "chipset": "B450",
+    "bios": "AMI 5.17",
+    "biosDate": "2023-10-15"
+  },
+  "storage": {
+    "drives": [
+      {
+        "model": "MCR-RPRS-480",
+        "nominalGB": 480,
+        "type": "SATA SSD"
+      },
+      {
+        "model": "ADATA SU650",
+        "nominalGB": 240,
+        "type": "SATA SSD"
+      }
+    ],
+    "measuredThroughput": null,
+    "freeSpaceIsDesignConstraint": false
+  },
+  "display": {
+    "width": 1920,
+    "height": 1080,
+    "refreshHzReported": 75,
+    "hdrConfirmed": false
+  },
+  "product": {
+    "targetWidth": 1920,
+    "targetHeight": 1080,
+    "primaryFps": 30,
+    "legacy24FpsRetained": true,
+    "qualification4k": false,
+    "otherPlatforms": false
+  },
+  "initialTargets": {
+    "previewP95Ms": 33.33,
+    "uiP95Ms": 13.33,
+    "uiIdleCpuPercent": null,
+    "appWorkingSetSoftGiB": 4,
+    "appWorkingSetStressGiB": 8,
+    "cacheVramMaximumGiB": 5,
+    "workerPreview": 4,
+    "workerExport": 8,
+    "readbackSlots": 3
+  },
+  "unconfirmed": [
+    "actual PCIe link width/rate",
+    "SAM/ReBAR",
+    "RAM channel mode",
+    "SSD throughput",
+    "GPU driver capabilities and encoders",
+    "HDR and display mapping",
+    "Windows version label",
+    "TPM/Secure Boot"
+  ],
+  "privacy": "No serials, MAC, machine/user name or filesystem profile paths."
+}

@@ -30,8 +30,7 @@ impl Renderer{
                 }
             }
         }}
-        let instance=wgpu::Instance::new(&wgpu::InstanceDescriptor{backends:wgpu::Backends::VULKAN|wgpu::Backends::DX12|wgpu::Backends::METAL,..Default::default()});
-        let adapter=instance.request_adapter(&wgpu::RequestAdapterOptions::default()).await.ok_or("no native adapter")?;
+        let adapter=crate::adapter::select()?;
         let info=adapter.get_info();eprintln!("adapter={} type={:?} backend={:?} driver={}",info.name,info.device_type,info.backend,info.driver);
         let(device,queue)=adapter.request_device(&wgpu::DeviceDescriptor{label:Some("NMP2"),required_features:wgpu::Features::empty(),required_limits:wgpu::Limits::default(),memory_hints:wgpu::MemoryHints::MemoryUsage},None).await?;
         let shader=device.create_shader_module(wgpu::ShaderModuleDescriptor{label:Some("affine"),source:wgpu::ShaderSource::Wgsl(include_str!("rig.wgsl").into())});
