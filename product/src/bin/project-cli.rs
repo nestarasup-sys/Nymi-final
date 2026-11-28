@@ -10,6 +10,10 @@ fn main()->Result<()>{
     match mode{
         "demo"=>{let d=demo(&s)?;s.save(&d)?;}
         "import"=>{let p=a.get(3).ok_or_else(||bad("legacy input"))?;let d=legacy::import(&PathBuf::from(p),&s)?;s.save(&d)?;println!("{}",serde_json::to_string_pretty(&d.unsupported)?);}
+        "export"=>{let exe=PathBuf::from(a.get(3).ok_or_else(||bad("ffmpeg path"))?);let out=PathBuf::from(a.get(4).ok_or_else(||bad("output MP4"))?);let(d,_)=s.recover()?;let first=a.get(5).and_then(|x|x.to_str()).unwrap_or("0").parse()?;let end=a.get(6).and_then(|x|x.to_str()).map(str::parse).transpose()?.unwrap_or(d.duration);let fps=a.get(7).and_then(|x|x.to_str()).unwrap_or("30").parse()?;
+            let codec=match a.get(8).and_then(|x|x.to_str()).unwrap_or("cpu"){"cpu"=>export::Codec::OpenH264,"amf"=>export::Codec::Amf,_=>return Err(bad("codec"))};
+            let backend=match a.get(9).and_then(|x|x.to_str()).unwrap_or("cpu"){"cpu"=>export::Backend::Cpu,"dx12"=>export::Backend::Dx12,_=>return Err(bad("backend"))};
+            let r=export::run(&d,&s,&exe,&out,export::Options{first,end,fps,codec,backend},&std::sync::atomic::AtomicBool::new(false),|f,n|{if f==n||f%300==0{eprintln!("rendered {f}/{n}");}})?;println!("{}",serde_json::to_string_pretty(&r)?);}
         "check"=>{let(d,skipped)=s.recover()?;println!("revision={} duration={} parts={} recovered_skipped={} unsupported={}",d.revision,d.duration,d.parts.len(),skipped,d.unsupported.len());}
         #[cfg(feature="gpu")]
         "frame-gpu"=>{
