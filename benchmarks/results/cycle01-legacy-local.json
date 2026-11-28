@@ -1,0 +1,15 @@
+{
+  "sourceRevision": "d7266a28",
+  "node": "22.16.0",
+  "scope": "selected top-level node:test files by domain prefix, isolated original ZIP, no full desktop build",
+  "total": 515,
+  "passed": 500,
+  "failed": 12,
+  "skipped": 3,
+  "elapsedMs": 7129.692922,
+  "failures": {
+    "missingDependencies": 11,
+    "assertion": "composição do personagem desenha a ponte antes das partes de pele"
+  },
+  "limitations": "react,zod,zustand,typescript,sharp missing; Node below minimum; no functional visual regression established"
+}
