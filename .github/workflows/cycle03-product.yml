@@ -79,6 +79,9 @@ jobs:
           if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'Ecosystem GUI smoke timeout' }
           if ($p.ExitCode -ne 0 -or -not (Test-Path ecosystem-smoke/production-smoke/ecosystem-smoke.ok)) { throw 'Ecosystem GUI smoke failed' }
           Get-Content ecosystem-smoke/production-smoke/ecosystem-smoke.ok
+          $shots = @(Get-ChildItem ecosystem-smoke -Filter '*.png')
+          if ($shots.Count -ne 7) { throw 'Expected 7 application screenshots' }
+          $shots | Select-Object Name,Length
       - uses: actions/upload-artifact@v4
         if: success()
         with:

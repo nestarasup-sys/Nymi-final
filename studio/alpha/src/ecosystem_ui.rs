@@ -5,11 +5,11 @@ use super::{renderer,RenderRequest,RenderResult};
 use std::sync::mpsc::{SyncSender,Receiver};
 pub struct EcosystemUi{
     store:Option<WorkspaceStore>,w:Workspace,head:Option<String>,status:String,script:Option<String>,scene:Option<String>,video:Option<String>,sheet:Option<String>,title:String,query:String,section:usize,
-    script_draft:Option<Script>,sheet_draft:Option<Sheet>,video_draft:Option<Video>,scene_draft:Option<SceneDoc>,view_sheets:bool,kind:String,
+    script_draft:Option<Script>,sheet_draft:Option<Sheet>,video_draft:Option<Video>,scene_draft:Option<SceneDoc>,view_sheets:bool,config:bool,script_open:bool,kind:String,
     tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>, media_tools:Option<PathBuf>, media_frame:u32, media_result:Option<Receiver<(PathBuf,String,Result<(u32,Vec<u8>),String>)>>, media_texture:Option<egui::TextureHandle>,
 }
 impl EcosystemUi{
-    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None}}
+    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,config:false,script_open:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None}}
     pub fn ensure(&mut self,root:&std::path::Path,l:&Library){
         if self.store.as_ref().is_some_and(|s|s.assets.root==root){return;}
         let result=(||->project::Result<_>{let s=WorkspaceStore::open(root.to_owned())?;let(w,h,n)=s.load(l)?;Ok((s,w,h,n))})();
@@ -61,15 +61,36 @@ impl EcosystemUi{
     }
     fn roteiros(&mut self,ctx:&egui::Context,l:&Library){
         egui::TopBottomPanel::top("roteiros-tabs").show(ctx,|ui|{ui.horizontal(|ui|{
-            if ui.selectable_label(!self.view_sheets,"Roteiros").clicked()&&self.flush(l){self.view_sheets=false;}
-            if ui.selectable_label(self.view_sheets,"Fichas de personagens").clicked()&&self.flush(l){self.view_sheets=true;}
-            if !self.view_sheets{
+            if ui.selectable_label(!self.view_sheets&&!self.config,"Roteiros").clicked()&&self.flush(l){self.view_sheets=false;self.config=false;self.script_open=false;}
+            if ui.selectable_label(self.view_sheets,"Ficha dos personagens").clicked()&&self.flush(l){self.view_sheets=true;self.config=false;}
+            if ui.selectable_label(self.config,"Configurações").clicked()&&self.flush(l){self.config=true;self.view_sheets=false;}
+            if self.script_open&&!self.view_sheets&&!self.config&&ui.button("Voltar aos roteiros").clicked()&&self.flush(l){self.script_open=false;}
+            if !self.view_sheets&&!self.config{
                 ui.text_edit_singleline(&mut self.title);
-                if ui.button("+ Novo roteiro").clicked()&&self.flush(l){let name=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_script(name,vec![])?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}
-                if ui.button("Importar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_native_script(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}}
-                if ui.button("Importar JSON React (subset)").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_react(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();}}}
+                if ui.button("+ Novo roteiro").clicked()&&self.flush(l){let name=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_script(name,vec![])?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}
+                if ui.button("Importar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_native_script(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}}
+                if ui.button("Importar JSON React (subset)").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){let mut id=String::new();if self.commit(l,|w,s|{id=import_react(w,s,l,&p)?;Ok(())}){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;}}}
             }
         });});
+        if self.config{egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Configurações");ui.label("Gerenciamento de GIFs, logs de exportação e pacotes de roteiro ainda pendentes.");});return;}
+        if !self.view_sheets&&!self.script_open{
+            egui::CentralPanel::default().show(ctx,|ui|{
+                ui.heading("Roteiros");ui.add(egui::TextEdit::singleline(&mut self.query).hint_text("Buscar roteiro…"));ui.label("Selecione um projeto para abrir o workspace.");
+                let rows=self.w.scripts.values().filter(|s|s.title.to_lowercase().contains(&self.query.to_lowercase())).cloned().collect::<Vec<_>>();
+                egui::ScrollArea::vertical().show(ui,|ui|{ui.horizontal_wrapped(|ui|for s in rows{
+                    egui::Frame::group(ui.style()).fill(egui::Color32::WHITE).corner_radius(10).show(ui,|ui|{
+                        ui.set_width(320.);ui.label(egui::RichText::new(&s.video_title).color(egui::Color32::from_rgb(111,90,128)));
+                        let colors=[[220,236,255],[255,227,236],[226,244,223],[255,240,207],[233,225,255],[217,242,239]];
+                        let index=s.id.bytes().fold(0usize,|n,b|n.wrapping_mul(31).wrapping_add(b as usize))%colors.len();let c=colors[index];
+                        egui::Frame::new().fill(egui::Color32::from_rgb(c[0],c[1],c[2])).corner_radius(8).inner_margin(7).show(ui,|ui|{
+                            ui.set_min_size(egui::vec2(300.,78.));ui.horizontal_wrapped(|ui|for id in &s.character_ids{ui.label(l.characters.get(id).map_or(id.as_str(),|c|c.name.as_str()));});
+                        });
+                        ui.label(egui::RichText::new(&s.title).strong());ui.label(format!("{} TikTok(s) · {} personagem(ns)",s.tiktoks.len(),s.character_ids.len()));
+                        if ui.button("Abrir roteiro").clicked()&&self.flush(l){self.script=Some(s.id.clone());self.script_draft=Some(s.clone());self.section=0;self.script_open=true;}
+                    });
+                });});
+            });return;
+        }
         if self.view_sheets{
             egui::SidePanel::left("sheet-list").exact_width(306.).show(ctx,|ui|{ui.heading("Personagens");for c in l.characters.values().filter(|c|!c.archived){
                 if ui.selectable_label(self.sheet.as_ref()==Some(&c.id),&c.name).clicked()&&self.flush(l){self.sheet=Some(c.id.clone());self.sheet_draft=Some(self.w.sheets.get(&c.id).cloned().unwrap_or_else(||Sheet{character_id:c.id.clone(),character_name:c.name.clone(),..Default::default()}));}
@@ -83,11 +104,11 @@ impl EcosystemUi{
         }
         egui::SidePanel::left("script-list").exact_width(306.).show(ctx,|ui|{
             ui.heading("Roteiros");let rows=self.w.scripts.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
-            for (id,name) in rows{if ui.selectable_label(self.script.as_ref()==Some(&id),name).clicked()&&self.flush(l){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.section=0;}}
+            for (id,name) in rows{if ui.selectable_label(self.script.as_ref()==Some(&id),name).clicked()&&self.flush(l){self.script=Some(id.clone());self.script_draft=self.w.scripts.get(&id).cloned();self.script_open=true;self.section=0;}}
             if let Some(id)=self.script.clone(){
                 if ui.button("Duplicar").clicked()&&self.flush(l){let mut new_id=String::new();if self.commit(l,|w,_|{let mut s=w.scripts[&id].clone();new_id=w.id("script")?;s.id=new_id.clone();s.title.push_str(" (cópia)");w.scripts.insert(new_id.clone(),s);Ok(())}){self.script=Some(new_id.clone());self.script_draft=self.w.scripts.get(&new_id).cloned();}}
                 if ui.button("Exportar documento Nymi").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().set_file_name("roteiro-nymi.json").save_file(){self.status=match export_script(&self.w,&id).and_then(|b|write_new(&p,&b)){Ok(())=>"Exportado".into(),Err(e)=>e.to_string()};}}
-                if ui.button("Excluir roteiro").clicked()&&confirm("Excluir roteiro da lista?")&&self.flush(l){if self.commit(l,|w,_|{w.scripts.remove(&id);Ok(())}){self.script=None;self.script_draft=None;}}
+                if ui.button("Excluir roteiro").clicked()&&confirm("Excluir roteiro da lista?")&&self.flush(l){if self.commit(l,|w,_|{w.scripts.remove(&id);Ok(())}){self.script=None;self.script_draft=None;self.script_open=false;}}
             }
         });
         egui::CentralPanel::default().show(ctx,|ui|{let Some(s)=self.script_draft.as_mut()else{ui.label("Crie ou selecione um roteiro.");return;};
@@ -153,7 +174,7 @@ impl EcosystemUi{
     }
     fn images(&mut self,ctx:&egui::Context,l:&Library){
         egui::CentralPanel::default().show(ctx,|ui|{ui.heading("Biblioteca V6");
-            ui.horizontal(|ui|{ui.selectable_value(&mut self.kind,"background".into(),"Fundos");ui.selectable_value(&mut self.kind,"object".into(),"Objetos");ui.selectable_value(&mut self.kind,"gif".into(),"GIF (primeiro quadro)");if ui.button("Importar imagem").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){let kind=self.kind.clone();self.commit(l,|w,s|{w.import_image(s,&p,kind)?;Ok(())});}}});
+            ui.horizontal(|ui|{ui.selectable_value(&mut self.kind,"background".into(),"Fundos");ui.selectable_value(&mut self.kind,"object".into(),"Objetos");ui.selectable_value(&mut self.kind,"gif".into(),"GIF (referência, animação pendente)");if ui.button("Importar imagem").clicked()&&self.flush(l){if let Some(p)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){let kind=self.kind.clone();self.commit(l,|w,s|{w.import_image(s,&p,kind)?;Ok(())});}}});
             egui::ScrollArea::vertical().show(ui,|ui|for a in self.w.images.values().filter(|a|a.kind==self.kind){ui.group(|ui|{ui.label(&a.name);ui.label(&a.id);});});
         });
     }
