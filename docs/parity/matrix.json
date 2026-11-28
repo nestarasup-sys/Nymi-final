@@ -422,7 +422,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
-      "cycle": 5
+      "cycle": 5,
+      "cycle07_evidence": "Bounded ordered video overlay in preview and export; full editor controls and legacy equivalence pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "ED-011",
@@ -466,7 +468,9 @@
       "legacy_evidence": "source anchor; scope described, detailed behavior review pending unless noted",
       "status": "not_implemented",
       "gate": "enumerate controls, validation, conditional visibility, actual behavior and save",
-      "cycle": 5
+      "cycle": 5,
+      "cycle07_evidence": "Bounded ordered video overlay in preview and export; full editor controls and legacy equivalence pending.",
+      "cycle07_report": "docs/cycle-07.md"
     },
     {
       "id": "ED-015",
@@ -773,7 +777,7 @@
       "cycle05_report": "docs/cycle-05.md",
       "cycle06_evidence": "Immutable local video, decoding/trim/mix AAC and preview video seeking; export tested, continuous playback and overlap pending.",
       "cycle06_report": "docs/cycle-06.md",
-      "cycle07_evidence": "Physical qualification script repeats cases with rotating order, verifies report and file hashes; physical evidence pending. 200s synthetic fixture with real video/audio, captions, face and hair; long CI and physical qualification pending; sampled group RAM and DXGI diagnostics.",
+      "cycle07_evidence": "Physical qualification script repeats cases with rotating order, verifies report and file hashes; physical evidence pending. 200s synthetic fixture with real video/audio, captions, face and hair; long CI and physical qualification pending; sampled group RAM and DXGI diagnostics. Overlapping video clips with bounded decoder count and preview/export regression; CI pending.",
       "cycle07_report": "docs/cycle-07.md"
     },
     {

@@ -5,6 +5,7 @@ use ab_glyph::{Font,FontArc,PxScale,ScaleFont,point};
 pub const INDEX:&str="nymi-av-v1";
 pub const WIDTH:u32=1920;
 pub const HEIGHT:u32=1080;
+pub const MAX_ACTIVE_CLIPS:usize=4;
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Caption{pub start:u32,pub end:u32,pub kind:String,pub pt:String,pub en:String,pub rect:[u32;4]}
@@ -26,9 +27,11 @@ impl Plan{
     pub fn validate(&self,duration:u32)->Result<()>{
         if self.captions.len()>10000||self.clips.len()>500||self.face_cues.len()>20000{return Err(bad("AV item limits"));}
         for c in &self.captions{if c.start>=c.end||c.end>duration||!rect(c.rect)||!matches!(c.kind.as_str(),"fala"|"pensamento"|"narrador")||c.pt.len()>10000||c.en.len()>10000{return Err(bad("caption range/geometry"));}}
-        let mut intervals=vec![];
-        for c in &self.clips{if c.start>=c.end||c.end>duration||c.source_start.checked_add(c.end-c.start).is_none_or(|f|f>MAX_FRAMES)||!valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v")||c.size==0||c.size>16*1024*1024*1024||!rect(c.rect){return Err(bad("media clip range/geometry"));}intervals.push((c.start,c.end));}
-        intervals.sort();if intervals.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping video clips not implemented"));}
+        // The vector order is composition order, last active clip on top.
+        // End events sort before start events at the same frame (half-open).
+        let mut events=vec![];
+        for (i,c) in self.clips.iter().enumerate(){if self.clips[..i].contains(c){return Err(bad("duplicate video clip"));}if c.start>=c.end||c.end>duration||c.source_start.checked_add(c.end-c.start).is_none_or(|f|f>MAX_FRAMES)||!valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v")||c.size==0||c.size>16*1024*1024*1024||!rect(c.rect){return Err(bad("media clip range/geometry"));}events.push((c.start,1i32));events.push((c.end,-1i32));}
+        events.sort();let mut active=0i32;for(_,delta)in events{active+=delta;if active>MAX_ACTIVE_CLIPS as i32{return Err(bad("active video decoder budget"));}}
         let mut cycles=BTreeSet::new();
         if self.asset_cycles.len()>128{return Err(bad("asset cycle limit"));}
         for cycle in &self.asset_cycles{if !valid_id(&cycle.part_id)||!cycles.insert(cycle.part_id.as_str())||cycle.frames.len()<2||cycle.frames.len()>120||cycle.frames.iter().any(|h|!valid_hash(h)){return Err(bad("asset cycle shape"));}}
@@ -37,6 +40,9 @@ impl Plan{
             let k=&p.keys[0];if [k.x,k.y,k.rotation,k.sx,k.sy].iter().any(|x|!x.is_finite()||x.abs()>8192.)||k.sx.abs()<0.01||k.sy.abs()<0.01||k.sx.abs()>16.||k.sy.abs()>16.{return Err(bad("face cue transform"));}
             times.entry(&p.id).or_default().push((c.start,c.end));}
         for t in times.values_mut(){t.sort();if t.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping face cues"));}}Ok(())
+    }
+    pub fn active_clips(&self,frame:u32)->impl Iterator<Item=(usize,&Clip)>{
+        self.clips.iter().enumerate().filter(move|(_,c)|c.start<=frame&&frame<c.end)
     }
     pub fn validate_document(&self,d:&Document)->Result<()>{
         self.validate(d.duration)?;let parts=d.parts.iter().map(|p|(p.id.as_str(),p)).collect::<BTreeMap<_,_>>();

@@ -28,3 +28,5 @@ Revisar PR, confirmar CI da revisão exata, corrigir falhas, comparar capturas e
 - Escopo incompleto: cola/ponte e pares automáticos, import V15.2 integral, UI/áudio playback, equivalência visual e temporal, cancelamento com filhos, falta de espaço e recuperação de crash, hardware físico e Alpha 05. Não elevar estados na matriz.
 
 - Importação React V15.2: campos narrativos e duração da seção, bytes originais CAS recuperáveis, relatório de recursos ainda não convertidos e bloqueio da produção incompleta. Não declara importação integral. Teste de round-trip da fonte e gate de produção.
+
+- Vídeos sobrepostos: até quatro decodificadores concorrentes, ordem explícita e mesma composição no preview e exportador, teste de intervalo, orçamento e comparação de região codificada. Fixture longo inclui sobreposição. CI pendente; sem afirmação de paridade de cards ou layout interativo.

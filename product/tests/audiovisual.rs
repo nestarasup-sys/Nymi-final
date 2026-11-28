@@ -108,3 +108,18 @@ fn digest_cancellation_checks_before_read(){
     assert!(digest_file_cancelable(&file,&AtomicBool::new(true)).unwrap_err().to_string().contains("cancelled"));
     assert_eq!(digest_file(&file).unwrap().0,7);
 }
+
+#[test]
+fn overlay_intervals_respect_order_and_decoder_budget(){
+    let t=Tmp::new();let s=Store::new(t.0.join("store")).unwrap();let path=t.0.join("source.mp4");fs::write(&path,b"fixture").unwrap();
+    let base=copy_media(&path,&s,0,30,0,[0,0,640,360],true).unwrap();let mut overlay=base.clone();overlay.start=10;overlay.end=20;overlay.rect=[100,100,320,180];overlay.audio=false;
+    let mut p=Plan{clips:vec![base.clone(),overlay.clone()],..Default::default()};p.validate(30).unwrap();
+    assert_eq!(p.active_clips(9).map(|(i,_)|i).collect::<Vec<_>>(),vec![0]);
+    assert_eq!(p.active_clips(10).map(|(i,_)|i).collect::<Vec<_>>(),vec![0,1]);
+    assert_eq!(p.active_clips(20).map(|(i,_)|i).collect::<Vec<_>>(),vec![0]);
+    for x in [200,300,400]{let mut v=overlay.clone();v.rect[0]=x;p.clips.push(v);}
+    assert!(p.validate(30).is_err());p.clips.pop();p.validate(30).unwrap();
+    // The shared compositor is deterministic: last active opaque clip is on top.
+    let mut pixels=vec![0u32;1920*1080];blit_video([0,0,1,1],&[255,0,0,255],&mut pixels).unwrap();blit_video([0,0,1,1],&[0,255,0,255],&mut pixels).unwrap();
+    assert_eq!(pixels[0].to_le_bytes(),[0,255,0,255]);
+}

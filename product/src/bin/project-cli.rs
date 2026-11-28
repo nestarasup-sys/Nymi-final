@@ -9,7 +9,7 @@ fn main()->Result<()>{
         let manifest=match mode{"backup-create"=>backup::create(&root,&PathBuf::from(a.get(3).ok_or_else(||bad("new backup destination"))?))?,"backup-verify"=>backup::verify(&root)?,_=>backup::restore(&root,&PathBuf::from(a.get(3).ok_or_else(||bad("new restore destination"))?))?};
         println!("{}",serde_json::to_string_pretty(&manifest)?);return Ok(());
     }
-    if matches!(mode,"demo"|"import"|"av-demo"|"av-stress-demo")&&root.exists(){return Err(bad("choose a new project folder"));}
+    if matches!(mode,"demo"|"import"|"av-demo"|"av-overlay-demo"|"av-stress-demo")&&root.exists(){return Err(bad("choose a new project folder"));}
     let s=Store::new(root)?;
     match mode{
         "av-stress-demo"=>{
@@ -29,13 +29,14 @@ fn main()->Result<()>{
             w.scripts.get_mut(&script).unwrap().opening=Some(Section{id:"opening".into(),timeline:"unspecified".into(),scene_end_seconds:Some(200.),blocks:lines,..Default::default()});
             let p=plan(&w,&script,&sc)?;let mut d=materialize(&w,&p,&source,&s)?;let mut av=audiovisual::Plan::from_doc(&d,&s)?;
             av.clips.push(audiovisual::copy_media(&input,&s,0,6000,0,[1120,90,640,360],true)?);
+            av.clips.push(audiovisual::copy_media(&input,&s,150,300,30,[1300,180,320,180],false)?);
             av.attach(&mut d,&s)?;d.revision+=1;s.save(&d)?;
             // The materialized project is independent of the construction store.
             std::fs::remove_dir_all(source.root)?;
         }
-        "av-demo"=>{let video=PathBuf::from(a.get(3).ok_or_else(||bad("video source"))?);let mut d=demo(&s)?;d.duration=60;for p in &mut d.parts{p.end=60;}
+        "av-demo"|"av-overlay-demo"=>{let video=PathBuf::from(a.get(3).ok_or_else(||bad("video source"))?);let mut d=demo(&s)?;d.duration=60;for p in &mut d.parts{p.end=60;}
             let clip=audiovisual::copy_media(&video,&s,0,60,0,[560,100,800,450],true)?;
-            let av=audiovisual::Plan{english:false,clips:vec![clip],captions:vec![audiovisual::Caption{start:15,end:45,kind:"fala".into(),pt:"Olá, ação!".into(),en:"Hello!".into(),rect:[360,800,1200,200]}],..Default::default()};av.attach(&mut d,&s)?;s.save(&d)?;}
+            let mut av=audiovisual::Plan{english:false,clips:vec![clip],captions:vec![audiovisual::Caption{start:15,end:45,kind:"fala".into(),pt:"Olá, ação!".into(),en:"Hello!".into(),rect:[360,800,1200,200]}],..Default::default()};if mode=="av-overlay-demo"{av.clips.push(audiovisual::copy_media(&video,&s,15,45,0,[720,180,320,180],false)?);}av.attach(&mut d,&s)?;s.save(&d)?;}
         "av-preview"=>{let exe=PathBuf::from(a.get(3).ok_or_else(||bad("ffmpeg"))?);let f=a.get(4).and_then(|x|x.to_str()).ok_or_else(||bad("frame"))?.parse()?;let(d,_)=s.recover()?;let mut sc=scene::Scene::load(&d,&s)?;let mut pixels=vec![0;1920*1080];sc.render(&d,f,&mut pixels)?;let p=audiovisual::Plan::from_doc(&d,&s)?;export::render_preview(Some(&exe),&s,&p,f,&mut audiovisual::Overlay::new(),&mut pixels)?;let mut out=io::BufWriter::new(io::stdout().lock());nymi_render_lab::write_words(&mut out,&pixels)?;out.flush()?;}
         "export-cancel-test"=>{let exe=PathBuf::from(a.get(3).ok_or_else(||bad("ffmpeg path"))?);let out=PathBuf::from(a.get(4).ok_or_else(||bad("output"))?);let(d,_)=s.recover()?;let c=std::sync::atomic::AtomicBool::new(false);let mut submitted=0;let result=export::run(&d,&s,&exe,&out,export::Options{first:0,end:d.duration,fps:30,codec:export::Codec::OpenH264,backend:export::Backend::Cpu},&c,|i,_|{submitted=i;if i>=2{c.store(true,std::sync::atomic::Ordering::Relaxed);}});if submitted!=2||out.exists()||!matches!(&result,Err(e) if e.to_string().contains("cancelled")){return Err(bad("expected cancellation after two submitted frames, without publication"));}println!("cancel after two submitted frames: no output");}
         "demo"=>{let d=demo(&s)?;s.save(&d)?;}
