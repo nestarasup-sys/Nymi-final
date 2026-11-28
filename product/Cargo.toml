@@ -12,5 +12,6 @@ image = { version = "0.25", default-features = false, features = ["png", "jpeg",
 nymi-render-lab = { path = "../render-rs" }
 
 pollster = { version = "=0.4.0", optional = true }
+nymi-platform-win = { path = "../platform-win", optional = true }
 [features]
-gpu = ["nymi-render-lab/gpu", "dep:pollster"]
+gpu = ["nymi-render-lab/gpu", "dep:pollster", "dep:nymi-platform-win"]

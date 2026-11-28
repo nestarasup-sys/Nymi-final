@@ -3,21 +3,28 @@
 use eframe::egui;
 use nymi_project::{self as project,Document,Editor,Store,scene::Scene};
 use std::{path::PathBuf,sync::mpsc::{self,SyncSender,Receiver},time::{Duration,Instant}};
-struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32}
+struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32,gpu:bool}
 struct RenderResult{serial:u64,pixels:Result<Vec<u8>,String>,ms:f64}
 fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
     let(tx,rx)=mpsc::sync_channel::<RenderRequest>(1);let(out,results)=mpsc::sync_channel(1);
     std::thread::spawn(move||{
         let mut cache:Option<(PathBuf,Vec<String>,Scene)>=None;
         let mut pixels=vec![0;1920*1080];
+        let mut gpu_cache:Option<nymi_render_lab::rig_gpu::Renderer>=None;
         while let Ok(mut job)=rx.recv(){
             while let Ok(new)=rx.try_recv(){job=new;}
             let start=Instant::now();
             let result=(||->project::Result<Vec<u8>>{
                 let hashes=job.doc.parts.iter().flat_map(|p|std::iter::once(p.asset.clone()).chain(p.mask.clone())).collect::<Vec<_>>();
-                if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load(&job.doc,&job.store)?));}
-                cache.as_mut().unwrap().2.render(&job.doc,job.frame,&mut pixels)?;
-                Ok(nymi_render_lab::words_bytes(&pixels))
+                if !cache.as_ref().is_some_and(|(root,h,_)|root==&job.store.root&&h==&hashes){cache=Some((job.store.root.clone(),hashes,Scene::load(&job.doc,&job.store)?));gpu_cache=None;}
+                let scene=&mut cache.as_mut().unwrap().2;
+                if job.gpu{
+                    scene.evaluate(&job.doc,job.frame)?;
+                    if gpu_cache.is_none(){gpu_cache=Some(pollster::block_on(nymi_render_lab::rig_gpu::Renderer::new(&scene.plan)).map_err(|e|project::bad(&e.to_string()))?);}
+                    let mut bytes=Vec::with_capacity(1920*1080*4);
+                    gpu_cache.as_ref().unwrap().write_frame(&scene.plan,0,&mut bytes).map_err(|e|project::bad(&e.to_string()))?;
+                    Ok(bytes)
+                }else{scene.render(&job.doc,job.frame,&mut pixels)?;Ok(nymi_render_lab::words_bytes(&pixels))}
             })().map_err(|e|e.to_string());
             if out.send(RenderResult{serial:job.serial,pixels:result,ms:start.elapsed().as_secs_f64()*1000.}).is_err(){break;}
         }
@@ -26,11 +33,11 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
 struct App{
     store:Option<Store>,editor:Option<Editor>,frame:u32,selected:Option<String>,texture:Option<egui::TextureHandle>,
     serial:u64,submitted:u64,shown:u64,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
-    zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,f64,f64)>,
+    gpu:bool,zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,f64,f64)>,
 }
 impl App{
     fn new(path:Option<PathBuf>,smoke:bool)->Self{
-        let(tx,rx)=renderer();let mut a=Self{store:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
+        let(tx,rx)=renderer();let mut a=Self{store:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
         if let Some(p)=path{a.open(p);}a
     }
     fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
@@ -61,7 +68,7 @@ impl App{
             match result.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=self.texture.as_mut(){t.set(im,egui::TextureOptions::LINEAR);}else{self.texture=Some(ctx.load_texture("Nymi canvas",im,egui::TextureOptions::LINEAR));}},Err(e)=>{self.texture=None;self.status=e}}
         }}
         if self.submitted!=self.serial{if let(Some(e),Some(s))=(&self.editor,&self.store){
-            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame};
+            let j=RenderRequest{serial:self.serial,doc:e.doc.clone(),store:s.clone(),frame:self.frame,gpu:self.gpu};
             if self.tx.try_send(j).is_ok(){self.submitted=self.serial;}
         }}
         if self.shown!=self.serial&&self.editor.is_some(){ctx.request_repaint_after(Duration::from_millis(16));}
@@ -69,6 +76,10 @@ impl App{
 }
 impl eframe::App for App{
     fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame){
+        if ctx.input(|i|i.viewport().close_requested())&&self.editor.as_ref().is_some_and(|e|e.dirty){
+            if !self.may_leave(){ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
+        }
+        if ctx.input(|i|i.key_pressed(egui::Key::Escape)){self.drag=None;self.playing=false;}
         if ctx.input(|i|i.modifiers.ctrl&&i.key_pressed(egui::Key::S)){self.save();}
         if !ctx.wants_keyboard_input(){
             if ctx.input(|i|i.modifiers.ctrl&&i.key_pressed(egui::Key::Z)){let redo=ctx.input(|i|i.modifiers.shift);self.history(redo);}
@@ -85,7 +96,12 @@ impl eframe::App for App{
             if ui.button("Importar V6 JSON").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.create(Some(p));}}
             if ui.add_enabled(self.editor.is_some(),egui::Button::new("Salvar")).clicked(){self.save();}
             if ui.button("Desfazer").clicked(){self.history(false);}if ui.button("Refazer").clicked(){self.history(true);}
-            ui.separator();ui.label("CPU • preview experimental");ui.label(format!("{:.1} ms",self.ms));
+            ui.separator();
+            let mut use_gpu=self.gpu;egui::ComboBox::from_id_salt("backend").selected_text(if use_gpu{"RX 7600 / DX12 (experimental)"}else{"CPU • referência"}).show_ui(ui,|ui|{
+                ui.selectable_value(&mut use_gpu,false,"CPU • referência");ui.selectable_value(&mut use_gpu,true,"RX 7600 / DX12 (experimental)");
+            });
+            if use_gpu!=self.gpu{self.gpu=use_gpu;self.texture=None;self.refresh();}
+            ui.label(format!("{:.1} ms • composição + cópia",self.ms));
         });});
         egui::TopBottomPanel::bottom("status").show(ctx,|ui|{ui.label(&self.status);});
         egui::SidePanel::left("layers").default_width(200.).resizable(true).show(ctx,|ui|{

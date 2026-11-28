@@ -16,6 +16,7 @@ fn main()->Result<()>{
             let(d,_)=s.recover()?;let mut scene=scene::Scene::load(&d,&s)?;scene.evaluate(&d,f)?;
             let gpu=pollster::block_on(nymi_render_lab::rig_gpu::Renderer::new(&scene.plan)).map_err(|e|bad(&e.to_string()))?;
             let mut out=io::BufWriter::new(io::stdout().lock());gpu.write_frame(&scene.plan,0,&mut out).map_err(|e|bad(&e.to_string()))?;out.flush()?;
+            match nymi_platform_win::rx7600_budget(){Ok(b)=>eprintln!("dxgi_budget_bytes={} process_usage_bytes={} dedicated_bytes={}",b.budget,b.usage,b.dedicated),Err(e)=>eprintln!("DXGI budget unavailable: {e}")}
         }
         "frame"=>{let f:u32=a.get(3).and_then(|x|x.to_str()).ok_or_else(||bad("frame"))?.parse()?;let(d,_)=s.recover()?;let mut scene=scene::Scene::load(&d,&s)?;let mut pixels=vec![0;1920*1080];scene.render(&d,f,&mut pixels)?;let mut out=io::BufWriter::new(io::stdout().lock());nymi_render_lab::write_words(&mut out,&pixels)?;out.flush()?;}
         _=>return Err(bad("unknown mode"))
