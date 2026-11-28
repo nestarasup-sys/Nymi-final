@@ -7,7 +7,7 @@ Editor desktop profissional de personagens, animação 2D, composição de cenas
 - [Árvore expandida](reference/source/) com 1.725 arquivos e [manifesto](reference/source-manifest.json). Os 14 excluídos da expansão continuam no ZIP público enviado pelo usuário. Não duplicar credenciais, logs ou perfis reais. [Procedência e extração](reference/README.md). Não consultar Native-gacha desatualizado. A referência não é a nova implementação.
 
 ## Estado atual
-Ciclo 01: núcleo experimental de referência em C++20, candidato Rust CPU e wgpu, plano de desenho NMP1, documento animado e exportação sintética. Paridade byte a byte dos três renderizadores em fixture pequeno, Linux software Vulkan e CPU Windows. Hardware GPU e equivalência integral ainda abertos. Rust/wgpu é direção prioritária de experimentação, não seleção final de stack. Windows é plataforma primária de validação.
+Ciclo 02: NMP2 rig hierárquico, affine/pivôs/máscaras/atlas; Rust CPU e wgpu software validados byte a byte, otimização de buffers, mídia sintética decodificada/mix/export com preview do mesmo gráfico; Qt e Rust/egui smoke Linux aprovados. Build Windows legado passou, benchmark histórico ainda bloqueado. Sem GPU física, UI/codec/storage definitivos ou paridade integral. [Relatório ciclo 02](docs/cycle-02.md) e [proposta ciclo 03](docs/cycle-03-proposed.md).
 
 ## Executar a demonstração nativa
 ```sh
@@ -30,3 +30,5 @@ Comandos acima para Linux single-config; no Windows use o executável build/Rele
 - [Relatório ciclo 01](docs/cycle-01.md), [matriz funcional](docs/contracts-functional.md), [ADR 0004](docs/adr/0004-cycle01-selection.md), [roadmap](docs/roadmap.md), [baseline legado](docs/baseline-turbo.md), [protocolo](docs/benchmarks.md).
 
 Trabalhar por ciclos de cinco passos aprovados, com autonomia nas subtarefas. Registrar resultados, commits, limites, testes e próximos cinco para aprovação. Não declarar desempenho sem medições comparáveis; não migrar dados reais in-place. Preservar contratos funcionais, não restrições tecnológicas.
+
+- [NMP2](contracts/NMP2.md) · [mídia](media/README.md) · [protótipos de interface](studio/README.md) · [ADR 0005](docs/adr/0005-rig-ui.md).

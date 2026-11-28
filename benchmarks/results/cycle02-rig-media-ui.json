@@ -1,0 +1,72 @@
+{
+  "rig": {
+    "run": 46093591763,
+    "frames": 60,
+    "width": 320,
+    "height": 240,
+    "parts": 11,
+    "rgbaBytes": 18432000,
+    "sha256": "50d32490205fb59f1c2f7c62b3db1edc889d4ae1e128161d3472aeafddc3c6b5",
+    "frame30Sha256": "71e07bbe03dd8bc58abc8533a5aa263597e44d3f7c22e5bb88132091ad563300",
+    "cpuGpuExact": true,
+    "adapter": "llvmpipe software Vulkan",
+    "pythonTests": 9,
+    "rustTests": 5
+  },
+  "media": {
+    "run": 46093907182,
+    "frames": 60,
+    "sourceRate": 24,
+    "outputRate": 30,
+    "sourceStartFrame": 12,
+    "ptsStep": 1000,
+    "videoTimeBase": "1/30000",
+    "audioRate": 48000,
+    "audioChannels": 2,
+    "seconds": 0.2735,
+    "bytes": 210522,
+    "sha256": "539b2053686eb30c8554a6301f62df26f7be203914b9da889aae3c67015812d6",
+    "previewFramesExact": 4,
+    "decodedVideoEqual": true,
+    "decodedAudioEqual": true,
+    "containerEqual": true,
+    "inflightCancelRun": 46094020921,
+    "inflightCancelPassed": true,
+    "previousFailedDeterminismRuns": [
+      46093688465,
+      46093794888
+    ]
+  },
+  "ui": {
+    "run": 46093907186,
+    "qt": "success offscreen edit/undo screenshot",
+    "rust": "success native window under Xvfb",
+    "qtSinglePreviewMs": 3.094,
+    "qtArtifact": 15242129817,
+    "rustLinuxArtifact": 15242800170,
+    "windowsBuildRun": 46094020973,
+    "windowsBuildResult": "not yet verified"
+  },
+  "legacy": {
+    "tests": 586,
+    "pass": 584,
+    "fail": 2,
+    "missingDependencies": 0,
+    "diagnosticRun": 46093553594,
+    "desktopBundleBuild": "success",
+    "runtimeInstall": "success",
+    "pinnedEncoder": "libopenh264 available; libx264 absent",
+    "probe30": {
+      "run": 46093688439,
+      "status": "failure pre-export: 12 isolated transitions, 20 required"
+    },
+    "probe120": {
+      "run": 46093907197,
+      "status": "failure during motion preparation: missing character",
+      "plannedFrames": 3600,
+      "plannedTransitions": 44,
+      "plannedWorkers": 2
+    },
+    "baseline200": "not reproduced; exact fixture absent"
+  }
+}
