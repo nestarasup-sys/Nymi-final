@@ -25,7 +25,7 @@ pub struct Video{pub id:String,pub name:String,pub file_name:String,pub size:u64
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct ImageAsset{pub id:String,pub name:String,pub kind:String,pub hash:String}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
-pub struct Actor{pub id:String,pub link:CharacterLink,pub parts:Vec<Part>,pub x:f64,pub y:f64,pub scale:f64,pub flip:bool,#[serde(default)]pub motion_cycle:Option<u32>,#[serde(default)]pub motion_keys:BTreeMap<String,Vec<Key>>,#[serde(default)]pub face_variants:BTreeMap<String,Vec<Part>>,#[serde(default)]pub source_warnings:Vec<String>}
+pub struct Actor{pub id:String,pub link:CharacterLink,pub parts:Vec<Part>,pub x:f64,pub y:f64,pub scale:f64,pub flip:bool,#[serde(default)]pub motion_cycle:Option<u32>,#[serde(default)]pub motion_keys:BTreeMap<String,Vec<Key>>,#[serde(default)]pub face_variants:BTreeMap<String,Vec<Part>>,#[serde(default)]pub source_warnings:Vec<String>,#[serde(default,skip_serializing_if="BTreeMap::is_empty")]pub hair_cycles:BTreeMap<String,Vec<String>>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 pub struct Caption{pub id:String,pub kind:String,pub text:String,pub english:String,pub character_id:Option<String>,pub x:f64,pub y:f64,pub width:f64,pub height:f64}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
@@ -51,7 +51,10 @@ impl Workspace{
     pub fn add_actor_baked(&mut self,scene:&str,library:&Library,character:&str,store:&Store)->Result<String>{self.add_actor_impl(scene,library,character,Some(store))}
     fn add_actor_impl(&mut self,scene:&str,library:&Library,character:&str,store:Option<&Store>)->Result<String>{
         let c=library.characters.get(character).filter(|c|!c.archived).ok_or_else(||bad("character unavailable"))?;
-        let mut doc=library.resolve(c,0)?;if let(Some(store),Some(s))=(store,&c.hair_settings){crate::hair_motion::persist(&mut doc,store,s,0)?;}
+        let mut doc=library.resolve(c,0)?;let mut hair_cycles=BTreeMap::new();let mut hair_unavailable=false;
+        if let Some(s)=c.hair_settings.as_ref().filter(|s|s.enabled){
+            if let Some(store)=store{match crate::hair_motion::bake_cycle(&mut doc,store,s)?{Some(cycles)=>hair_cycles=cycles,None=>{crate::hair_motion::persist(&mut doc,store,s,0)?;hair_unavailable=true;}}}else{hair_unavailable=true;}
+        }
         let mut motion_keys:BTreeMap<String,Vec<Key>>=BTreeMap::new();
         if let Some(m)=&c.motion{
             let frames=m.channels.values().flat_map(|ks|ks.iter().map(|k|k.frame)).collect::<BTreeSet<_>>();
@@ -66,10 +69,10 @@ impl Workspace{
             face_variants.insert(mode.clone(),parts.clone());face_variants.insert(preset.clone(),parts);
         }
         let mut source_warnings=doc.unsupported.clone();
-        if c.hair_settings.as_ref().is_some_and(|s|s.enabled){source_warnings.push("Hair motion snapshot is static; temporal hair deformation not integrated".into());}
+        if hair_unavailable{source_warnings.push("Hair motion snapshot is static; temporal hair bake unavailable or exceeds atlas budget".into());}
         let id=self.id("actor")?;
         let s=self.scenes.get_mut(scene).ok_or_else(||bad("scene missing"))?;
-        s.actors.push(Actor{id:id.clone(),link:CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()},parts:doc.parts,x:0.,y:0.,scale:1.,flip:false,motion_cycle:c.motion.as_ref().map(|m|m.frames),motion_keys,face_variants,source_warnings});Ok(id)
+        s.actors.push(Actor{id:id.clone(),link:CharacterLink{character_id:c.id.clone(),character_revision:c.revision,model_revision:c.model.clone()},parts:doc.parts,x:0.,y:0.,scale:1.,flip:false,motion_cycle:c.motion.as_ref().map(|m|m.frames),motion_keys,face_variants,source_warnings,hair_cycles});Ok(id)
     }
     pub fn remove_category(&mut self,id:&str){self.categories.remove(id);for v in self.videos.values_mut(){if v.category_id.as_deref()==Some(id){v.category_id=None;}}}
     pub fn remove_video(&mut self,id:&str)->Result<()>{
@@ -99,6 +102,12 @@ impl Workspace{
         for(id,s)in &self.scenes{
             if id!=&s.id||!valid_id(id)||!name(&s.title)||s.actors.len()>24||s.captions.len()>1000||s.background_asset.as_ref().is_some_and(|id|!self.images.contains_key(id)){return Err(bad("scene metadata"));}
             for a in &s.actors{if !library.characters.contains_key(&a.link.character_id)||!library.models.contains_key(&a.link.model_revision)||a.face_variants.len()>12||a.motion_keys.len()>128{return Err(bad("actor source"));}
+                if a.hair_cycles.len()>5{return Err(bad("actor hair cycle limit"));}
+                for(id,frames)in &a.hair_cycles{
+                    let part=a.parts.iter().find(|p|p.id==*id).ok_or_else(||bad("hair cycle part"))?;
+                    if frames.len()!=crate::hair_motion::CYCLE_FRAMES as usize||frames.first()!=Some(&part.asset)||part.mask.is_some(){return Err(bad("hair cycle shape"));}
+                    for h in frames.iter().collect::<BTreeSet<_>>(){store.asset(h)?;}
+                }
                 for parts in a.face_variants.values(){if parts.len()>32{return Err(bad("face variant limit"));}for p in parts{if !crate::characters::is_face_part(&p.id)||!a.parts.iter().any(|b|b.id==p.id){return Err(bad("face variant target"));}store.asset(&p.asset)?;if let Some(h)=&p.mask{store.asset(h)?;}}}
                 for (id,keys) in &a.motion_keys{if !a.parts.iter().any(|p|p.id==*id)||keys.is_empty()||keys[0].frame!=0||keys.len()>2000||a.motion_cycle.is_none_or(|c|c==0||c>MAX_FRAMES||keys.last().unwrap().frame>=c)||keys.windows(2).any(|w|w[0].frame>=w[1].frame){return Err(bad("actor motion snapshot"));}}
             }
@@ -205,6 +214,10 @@ pub fn materialize(w:&Workspace,p:&Production,source:&Store,target:&Store)->Resu
     for l in &p.lines{av.captions.push(crate::audiovisual::Caption{start:l.start,end:l.end,kind:l.kind.clone(),pt:l.portuguese.clone(),en:l.english.clone(),rect:[360,790,1200,220]});}
     for v in &p.videos{let entry=w.videos.get(&v.video_id).ok_or_else(||bad("video missing"))?;let file=source.root.join("videos").join(&entry.file_name);av.clips.push(crate::audiovisual::copy_media(&file,target,v.start,v.end,0,[560,90,800,450],true)?);}
     for (actor_index,a) in sc.actors.iter().enumerate(){
+        for(id,frames)in &a.hair_cycles{
+            for h in frames.iter().collect::<BTreeSet<_>>(){target.put(&source.asset(h)?)?;}
+            av.asset_cycles.push(crate::audiovisual::AssetCycle{part_id:format!("{}-{id}",a.id),frames:frames.clone()});
+        }
         for l in p.lines.iter().filter(|l|l.character_id==a.link.character_id){
             let mode=if l.expression.is_empty()&&l.kind=="fala"&&a.face_variants.contains_key("talk"){"talk"}else if l.expression.is_empty(){"idle"}else{l.expression.as_str()};
             let Some(parts)=a.face_variants.get(mode)else{if mode!="idle"{d.unsupported.push(format!("Unresolved expression {mode} for {}",a.link.character_id));}continue;};

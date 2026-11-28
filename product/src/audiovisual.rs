@@ -14,9 +14,13 @@ pub struct Clip{pub start:u32,pub end:u32,pub source_start:u32,pub digest:String
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct FaceCue{pub start:u32,pub end:u32,pub replacement:Part}
+/// Periodic texture sequence, using the existing part geometry and its local frame clock.
+#[derive(Clone,Debug,PartialEq,Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AssetCycle{pub part_id:String,pub frames:Vec<String>}
 #[derive(Clone,Debug,PartialEq,Serialize,Deserialize,Default)]
 #[serde(deny_unknown_fields)]
-pub struct Plan{pub captions:Vec<Caption>,pub clips:Vec<Clip>,pub english:bool,#[serde(default)]pub face_cues:Vec<FaceCue>}
+pub struct Plan{pub captions:Vec<Caption>,pub clips:Vec<Clip>,pub english:bool,#[serde(default)]pub face_cues:Vec<FaceCue>,#[serde(default,skip_serializing_if="Vec::is_empty")]pub asset_cycles:Vec<AssetCycle>}
 fn rect(r:[u32;4])->bool{r[2]>0&&r[3]>0&&r[0].checked_add(r[2]).is_some_and(|x|x<=WIDTH)&&r[1].checked_add(r[3]).is_some_and(|y|y<=HEIGHT)}
 impl Plan{
     pub fn validate(&self,duration:u32)->Result<()>{
@@ -25,6 +29,9 @@ impl Plan{
         let mut intervals=vec![];
         for c in &self.clips{if c.start>=c.end||c.end>duration||c.source_start.checked_add(c.end-c.start).is_none_or(|f|f>MAX_FRAMES)||!valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v")||c.size==0||c.size>16*1024*1024*1024||!rect(c.rect){return Err(bad("media clip range/geometry"));}intervals.push((c.start,c.end));}
         intervals.sort();if intervals.windows(2).any(|p|p[0].1>p[1].0){return Err(bad("overlapping video clips not implemented"));}
+        let mut cycles=BTreeSet::new();
+        if self.asset_cycles.len()>128{return Err(bad("asset cycle limit"));}
+        for cycle in &self.asset_cycles{if !valid_id(&cycle.part_id)||!cycles.insert(cycle.part_id.as_str())||cycle.frames.len()<2||cycle.frames.len()>120||cycle.frames.iter().any(|h|!valid_hash(h)){return Err(bad("asset cycle shape"));}}
         let mut times:BTreeMap<&str,Vec<(u32,u32)>>=BTreeMap::new();
         for c in &self.face_cues{let p=&c.replacement;if c.start>=c.end||c.end>duration||!valid_id(&p.id)||!valid_hash(&p.asset)||p.mask.as_ref().is_some_and(|h|!valid_hash(h))||p.parent.is_none()||p.keys.len()!=1||p.keys[0].frame!=0||p.rect.iter().any(|x|!x.is_finite()||x.abs()>8192.)||p.rect[2]<=0.||p.rect[3]<=0.{return Err(bad("face cue geometry/range"));}
             let k=&p.keys[0];if [k.x,k.y,k.rotation,k.sx,k.sy].iter().any(|x|!x.is_finite()||x.abs()>8192.)||k.sx.abs()<0.01||k.sy.abs()<0.01||k.sx.abs()>16.||k.sy.abs()>16.{return Err(bad("face cue transform"));}
@@ -33,6 +40,7 @@ impl Plan{
     }
     pub fn validate_document(&self,d:&Document)->Result<()>{
         self.validate(d.duration)?;let parts=d.parts.iter().map(|p|(p.id.as_str(),p)).collect::<BTreeMap<_,_>>();
+        for cycle in &self.asset_cycles{let base=parts.get(cycle.part_id.as_str()).ok_or_else(||bad("asset cycle target missing"))?;if base.mask.is_some()||d.parts.iter().any(|p|p.parent.as_deref()==Some(cycle.part_id.as_str()))||self.face_cues.iter().any(|cue|cue.replacement.id==cycle.part_id)||cycle.frames.first()!=Some(&base.asset){return Err(bad("asset cycle requires compatible unmasked leaf and initial asset"));}}
         for cue in &self.face_cues{let p=&cue.replacement;let base=parts.get(p.id.as_str()).ok_or_else(||bad("face cue target missing"))?;
             if base.parent!=p.parent||base.track!=p.track||d.parts.iter().any(|x|x.parent.as_deref()==Some(p.id.as_str()))||cue.start<base.start||cue.end>base.end{return Err(bad("face cue requires compatible leaf and interval"));}}
         Ok(())
@@ -40,7 +48,7 @@ impl Plan{
     pub fn from_doc(d:&Document,s:&Store)->Result<Self>{let p=if let Some(h)=d.legacy_assets.get(INDEX){serde_json::from_slice(&s.asset(h)?)?}else{Self::default()};p.validate_document(d)?;Ok(p)}
     pub fn attach(&self,d:&mut Document,s:&Store)->Result<()>{self.validate_document(d)?;d.legacy_assets.insert(INDEX.into(),s.put(&serde_json::to_vec(self)?)?);Ok(())}
     pub fn verify_media(&self,s:&Store)->Result<()>{self.verify_media_cancelable(s,&AtomicBool::new(false))}
-    pub fn verify_media_cancelable(&self,s:&Store,cancel:&AtomicBool)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if cancel.load(Ordering::Relaxed){return Err(bad("media verification cancelled"));}if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file_cancelable(&path,cancel)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
+    pub fn verify_media_cancelable(&self,s:&Store,cancel:&AtomicBool)->Result<()> {let mut seen_assets=BTreeSet::new();for c in &self.face_cues{for h in std::iter::once(&c.replacement.asset).chain(c.replacement.mask.iter()){if cancel.load(Ordering::Relaxed){return Err(bad("media verification cancelled"));}if seen_assets.insert(h){s.asset(h)?;}}}for cycle in &self.asset_cycles{for h in &cycle.frames{if cancel.load(Ordering::Relaxed){return Err(bad("media verification cancelled"));}if seen_assets.insert(h){s.asset(h)?;}}}let mut seen=BTreeSet::new();for c in &self.clips{if seen.insert((&c.digest,&c.extension)){let path=media_path(s,c)?;let(n,h)=digest_file_cancelable(&path,cancel)?;if n!=c.size||h!=c.digest{return Err(bad("media integrity"));}}}Ok(())}
 }
 pub fn media_path(s:&Store,c:&Clip)->Result<PathBuf>{
     if !valid_hash(&c.digest)||!matches!(c.extension.as_str(),"mp4"|"webm"|"mov"|"m4v"){return Err(bad("media path"));}

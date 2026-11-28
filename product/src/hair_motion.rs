@@ -101,3 +101,29 @@ pub fn persist(doc:&mut crate::Document,store:&crate::Store,s:&Settings,frame:u3
         let im=image::RgbaImage::from_raw(r.w,r.h,bytes).ok_or_else(||bad("hair image"))?;let mut out=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgba8(im).write_to(&mut out,image::ImageFormat::Png)?;hashes.insert(id,store.put(&out.into_inner())?);}
     for p in &mut doc.parts{if let Some(h)=hashes.get(&p.asset){p.asset=h.clone();}}doc.validate()?;Ok(())
 }
+
+pub const CYCLE_FRAMES:u32=120;
+fn hair_part(id:&str)->bool{matches!(id,"equipment-backHair"|"equipment-rearHair"|"equipment-ponytail"|"equipment-frontHair"|"equipment-ahoge")}
+/// Bake the exact existing preview warp once per cycle, with a conservative atlas budget.
+/// None means the dynamic cycle exceeds this experimental budget. No temporal fallback is implied.
+pub fn bake_cycle(doc:&mut crate::Document,store:&crate::Store,s:&Settings)->Result<Option<std::collections::BTreeMap<String,Vec<String>>>>{
+    use std::collections::BTreeMap;
+    s.validate()?;let mut cycles=BTreeMap::new();if !s.enabled{return Ok(Some(cycles));}
+    let mut pixels=0u64;
+    for p in doc.parts.iter().filter(|p|hair_part(&p.id)){
+        if p.mask.is_some()||doc.parts.iter().any(|child|child.parent.as_deref()==Some(&p.id)){return Ok(None);}
+        let r=crate::decode(&store.asset(&p.asset)?)?;
+        let w=(f64::from(r.w)*1.8).ceil()as u64;let h=(f64::from(r.h)*1.3).ceil()as u64;
+        pixels=pixels.saturating_add(w*h*u64::from(CYCLE_FRAMES));
+        if w>4096||h>4096||pixels>4_194_304{return Ok(None);}
+        cycles.insert(p.id.clone(),Vec::with_capacity(CYCLE_FRAMES as usize));
+    }
+    if cycles.is_empty(){return Ok(Some(cycles));}
+    let original=doc.clone();let mut first=None;
+    for frame in 0..CYCLE_FRAMES{
+        let mut candidate=original.clone();persist(&mut candidate,store,s,frame)?;
+        for part in &candidate.parts{if let Some(frames)=cycles.get_mut(&part.id){frames.push(part.asset.clone());}}
+        if frame==0{first=Some(candidate);}
+    }
+    *doc=first.ok_or_else(||bad("hair cycle empty"))?;Ok(Some(cycles))
+}
