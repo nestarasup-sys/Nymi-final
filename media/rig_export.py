@@ -8,6 +8,25 @@ def media_tools():
     if not f or not p:raise RuntimeError('FFmpeg and ffprobe required')
     return f,p
 
+def video_filter(w,h,n,start):
+    return (f'[1:v]fps=30,trim=start_frame={start}:end_frame={start+n},setpts=PTS-STARTPTS,scale={w}:{h},setsar=1,format=rgba[bg];'
+            '[0:v]format=rgba[rig];[bg][rig]overlay=alpha=premultiplied:format=rgb:shortest=1,format=rgba[video]')
+
+def preview_frame(plan,renderer,source,frame,start=0):
+    """One frame, same pre-encode video graph and same renderer as CPU export."""
+    with Path(plan).open('rb') as f:magic,w,h,n,*_=struct.unpack('<8I',f.read(32))
+    if magic!=0x32504d4e or not 1<=w<=4096 or not 1<=h<=4096 or not 0<=frame<n<=600 or not 0<=start<=1_000_000:
+        raise ValueError('preview limits')
+    ffmpeg,_=media_tools()
+    raw=subprocess.check_output([str(Path(renderer).resolve()),'--rig-frame',str(Path(plan).resolve()),str(frame)],timeout=15)
+    if len(raw)!=w*h*4:raise RuntimeError('rig frame size')
+    result=subprocess.run([ffmpeg,'-hide_banner','-loglevel','error','-nostdin','-filter_complex_threads','1',
+        '-f','rawvideo','-pix_fmt','rgba','-s',f'{w}x{h}','-r','30','-i','pipe:0','-i',str(Path(source).resolve()),
+        '-filter_complex',video_filter(w,h,1,start+frame),'-map','[video]','-frames:v','1','-pix_fmt','rgba','-f','rawvideo','pipe:1'],
+        input=raw,capture_output=True,check=True,timeout=30).stdout
+    if len(result)!=w*h*4:raise RuntimeError('composited frame size')
+    return result
+
 def export(plan,renderer,source,voice,output,backend='cpu',encoder='libx264',start=0,cancel=None):
     output=Path(output);cancel=Path(cancel) if cancel else None
     if output.exists():raise FileExistsError('output exists')
@@ -18,8 +37,7 @@ def export(plan,renderer,source,voice,output,backend='cpu',encoder='libx264',sta
     if magic!=0x32504d4e or not 1<=w<=4096 or not 1<=h<=4096 or not 1<=n<=600 or w%2 or h%2:raise ValueError('plan header')
     ffmpeg,ffprobe=media_tools();t0=time.perf_counter()
     length=n*1600
-    filters=(f'[1:v]fps=30,trim=start_frame={start}:end_frame={start+n},setpts=PTS-STARTPTS,scale={w}:{h},setsar=1,format=rgba[bg];'
-             '[0:v]format=rgba[rig];[bg][rig]overlay=alpha=premultiplied:format=rgb:shortest=1,format=rgba[video];'
+    filters=(video_filter(w,h,n,start)+';'+
              f'[1:a]aresample=48000,aformat=channel_layouts=stereo,atrim=start_sample={start*1600}:end_sample={(start+n)*1600},asetpts=PTS-STARTPTS,apad,atrim=end_sample={length}[a];'
              f'[2:a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad,atrim=end_sample={length}[b];'
              f'[a][b]amix=inputs=2:weights=0.7 0.3:normalize=0,atrim=end_sample={length}[audio]')

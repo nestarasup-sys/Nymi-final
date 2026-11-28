@@ -1,6 +1,7 @@
 //! NMP1 validation and CPU oracle candidate. No unsafe code.
 #![forbid(unsafe_code)]
 pub mod rig;
+pub mod revision;
 use std::io::{self, Read};
 
 pub const MAX_PLAN_BYTES: u64 = 32 * 1024 * 1024;
