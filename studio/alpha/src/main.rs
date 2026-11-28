@@ -1,6 +1,7 @@
 #![cfg_attr(target_os="windows", windows_subsystem="windows")]
 #![forbid(unsafe_code)]
 use eframe::egui;
+mod character_ui;
 use nymi_project::{self as project,Document,Editor,Store,scene::Scene};
 use std::{path::PathBuf,sync::mpsc::{self,SyncSender,Receiver},time::{Duration,Instant}};
 struct RenderRequest{serial:u64,doc:Document,store:Store,frame:u32,gpu:bool}
@@ -31,14 +32,15 @@ fn renderer()->(SyncSender<RenderRequest>,Receiver<RenderResult>){
     });(tx,results)
 }
 struct App{
+    area:usize,characters:character_ui::CharacterUi,
     store:Option<Store>,head:Option<String>,editor:Option<Editor>,frame:u32,selected:Option<String>,texture:Option<egui::TextureHandle>,
     serial:u64,submitted:u64,shown:u64,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
     gpu:bool,zoom:f32,snap:bool,playing:bool,last_tick:Instant,status:String,ms:f64,smoke:bool,smoke_stage:u8,drag:Option<(String,project::Key)>,
 }
 impl App{
-    fn new(path:Option<PathBuf>,smoke:bool)->Self{
-        let(tx,rx)=renderer();let mut a=Self{store:None,head:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
-        if let Some(p)=path{a.open(p);}a
+    fn new(path:Option<PathBuf>,smoke:bool,character_smoke:bool)->Self{
+        let(tx,rx)=renderer();let mut a=Self{area:if path.is_some()&&!character_smoke{2}else{0},characters:character_ui::CharacterUi::new(if character_smoke{path.clone()}else{None}),store:None,head:None,editor:None,frame:0,selected:None,texture:None,serial:1,submitted:0,shown:0,tx,rx,gpu:false,zoom:1.,snap:true,playing:false,last_tick:Instant::now(),status:"Crie ou abra um projeto".into(),ms:0.,smoke,smoke_stage:0,drag:None};
+        if !character_smoke{if let Some(p)=path{a.open(p);}}a
     }
     fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
     fn install(&mut self,s:Store,d:Document)->project::Result<()>{
@@ -86,6 +88,9 @@ impl App{
 }
 impl eframe::App for App{
     fn update(&mut self,ctx:&egui::Context,_:&mut eframe::Frame){
+        if let Some(target)=character_ui::nav(ctx,self.area){if target!=self.area{if self.area==2&&self.editor.as_ref().is_some_and(|e|e.dirty){self.save();}if !self.editor.as_ref().is_some_and(|e|e.dirty){self.playing=false;self.area=target;}}}
+        if self.area==0||self.area==7{self.characters.show(ctx,self.area);return;}
+        if self.area!=2{egui::CentralPanel::default().show(ctx,|ui|{ui.heading(character_ui::NAV[self.area]);ui.label("Área reservada — implementação completa pendente do próximo ciclo.");});return;}
         if ctx.input(|i|i.viewport().close_requested())&&self.editor.as_ref().is_some_and(|e|e.dirty){
             if !self.may_leave(){ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);}
         }
@@ -174,7 +179,7 @@ impl eframe::App for App{
     }
 }
 fn main()->eframe::Result<()>{
-    let mut args=std::env::args_os().skip(1);let path=args.next().map(PathBuf::from);let smoke=args.any(|a|a=="--smoke");
+    let mut args=std::env::args_os().skip(1);let path=args.next().map(PathBuf::from);let flags=args.collect::<Vec<_>>();let character_smoke=flags.iter().any(|a|a=="--character-smoke");let smoke=character_smoke||flags.iter().any(|a|a=="--smoke");
     let diagnostic=if smoke{path.as_ref().map(|p|p.join("gui-smoke.json"))}else{None};
     let mut setup=eframe::egui_wgpu::WgpuSetupCreateNew::default();
     setup.instance_descriptor.backends=eframe::wgpu::Backends::DX12;
@@ -191,8 +196,8 @@ fn main()->eframe::Result<()>{
         if exact.next().is_some(){return Err("ambiguous RX 7600 display adapters".into());}Ok(a)
     }));
     let options=eframe::NativeOptions{renderer:eframe::Renderer::Wgpu,wgpu_options:eframe::egui_wgpu::WgpuConfiguration{wgpu_setup:setup.into(),desired_maximum_frame_latency:Some(1),..Default::default()},viewport:egui::ViewportBuilder::default().with_inner_size([1440.,850.]).with_min_inner_size([960.,600.]),..Default::default()};
-    let result=eframe::run_native("Nymi Alpha 01",options,Box::new(move|cc|{
-        let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::dark();cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke)))
+    let result=eframe::run_native("Nymi Alpha 02",options,Box::new(move|cc|{
+        let mut style=(*cc.egui_ctx.style()).clone();style.visuals=egui::Visuals::light();cc.egui_ctx.set_style(style);Ok(Box::new(App::new(path,smoke,character_smoke)))
     }));
     if let Some(p)=diagnostic{let message=match &result{Ok(())=>String::from("eframe returned success"),Err(e)=>format!("eframe error: {e}")};let _=std::fs::write(p,message);}
     if !smoke{if let Err(e)=&result{rfd::MessageDialog::new().set_title("Nymi — erro de inicialização").set_description(e.to_string()).show();}}

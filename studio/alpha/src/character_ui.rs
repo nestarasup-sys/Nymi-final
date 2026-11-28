@@ -1,0 +1,174 @@
+use super::{renderer,RenderRequest,RenderResult};
+use eframe::egui::{self,Color32,RichText};
+use nymi_project::{self as project,characters::*};
+use std::{path::PathBuf,sync::mpsc::{SyncSender,Receiver},time::{Instant,Duration}};
+pub const NAV:[&str;8]=["Customizar","Roteiros","Editor V6","Base de vídeos","Studio","Biblioteca V6","Logs Dev","Fabricador Dev"];
+const TABS:[&str;6]=["Modelos","Corpo","Cabeça","Roupas","Outros","Perfil"];
+const FAB:[&str;12]=["Modelos Dev","Poses Dev","Roupas Dev","Olhos Dev","Rosto Dev","Preset Expressão Dev","Animador Rosto Dev","Cabeças extra dev","Cabelos Dev","Animação Cabelo Dev","Animador Dev","Design Dev"];
+pub fn nav(ctx:&egui::Context,active:usize)->Option<usize>{
+    let mut target=None;egui::TopBottomPanel::top("ecosystem-nav").show(ctx,|ui|{
+        ui.horizontal(|ui|{
+            for (start,end,bg,ink,accent) in [(0,4,[251,232,241],[99,53,79],[161,52,107]),(4,6,[238,232,251],[78,58,112],[112,72,162]),(6,8,[233,239,247],[53,76,101],[66,104,142])]{
+                if start==6{ui.add_space((ui.available_width()-253.).max(0.));}
+                egui::Frame::new().fill(Color32::from_rgb(bg[0],bg[1],bg[2])).corner_radius(13).inner_margin(3).show(ui,|ui|{
+                    ui.horizontal(|ui|{ui.spacing_mut().item_spacing.x=2.;for i in start..end{
+                        let active_color=Color32::from_rgb(accent[0],accent[1],accent[2]);let text=RichText::new(NAV[i]).size(13.).strong().color(Color32::from_rgb(ink[0],ink[1],ink[2]));
+                        let r=ui.add_sized([0.,38.],egui::Button::new(text).fill(if active==i{Color32::WHITE}else{Color32::TRANSPARENT}).corner_radius(8));
+                        if i==active{ui.painter().line_segment([r.rect.left_bottom()+egui::vec2(9.,-2.),r.rect.right_bottom()+egui::vec2(-9.,-2.)],(2.,active_color));}
+                        if r.clicked(){target=Some(i);}
+                    }});
+                });
+            }
+        });
+    });target
+}
+pub struct CharacterUi{
+    store:Option<LibraryStore>,library:Library,head:Option<String>,status:String,query:String,name:String,gender:String,tab:usize,fab:usize,
+    model_slot:u8,bone:usize,pose_slot:u8,component_category:String,component_name:String,component_x:f64,component_y:f64,component_w:f64,component_h:f64,
+    serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>,tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,
+    motion_play:bool,motion_start:Instant,frame:u32,smoke:bool,smoke_phase:u8,
+}
+impl CharacterUi{
+    pub fn new(smoke_root:Option<PathBuf>)->Self{
+        let(tx,rx)=renderer();let smoke=smoke_root.is_some();
+        let mut me=Self{store:None,library:Library::default(),head:None,status:"Abra uma biblioteca Nymi".into(),query:String::new(),name:"Novo personagem".into(),gender:"female".into(),tab:0,fab:0,model_slot:1,bone:0,pose_slot:1,component_category:"roupa".into(),component_name:"Componente".into(),component_x:0.,component_y:0.,component_w:120.,component_h:80.,serial:1,submitted:0,shown:0,texture:None,tx,rx,motion_play:false,motion_start:Instant::now(),frame:0,smoke,smoke_phase:0};
+        let root=smoke_root.or_else(||std::env::var_os("LOCALAPPDATA").map(|p|PathBuf::from(p).join("Nymi-next").join("characters")));
+        if let Some(root)=root{me.open(root);}me
+    }
+    fn open(&mut self,root:PathBuf){
+        let result=(||->project::Result<_>{let s=LibraryStore::open(root)?;let(l,h,skipped)=s.load()?;Ok((s,l,h,skipped))})();
+        match result{Ok((s,l,h,skipped))=>{self.store=Some(s);self.library=l;self.head=h;self.status=format!("Biblioteca aberta • {skipped} gerações inválidas ignoradas");self.refresh();},Err(e)=>self.status=e.to_string()}
+    }
+    fn refresh(&mut self){self.serial=self.serial.saturating_add(1);}
+    fn commit(&mut self,f:impl FnOnce(&mut Library,&project::Store)->project::Result<()>){
+        let Some(s)=&self.store else{return};let mut candidate=self.library.clone();
+        match f(&mut candidate,&s.assets).and_then(|_|s.save(&mut candidate,self.head.as_deref())){
+            Ok(head)=>{self.head=Some(head);self.library=candidate;self.status="Alterações salvas neste dispositivo".into();self.refresh();}
+            Err(e)=>self.status=e.to_string(),
+        }
+    }
+    fn selected(&self)->Option<Character>{self.library.selected.as_ref().and_then(|id|self.library.characters.get(id)).cloned()}
+    fn edit(&mut self,c:&Character,f:impl FnOnce(&mut Character)){
+        self.commit(|l,_|{if !l.edit(&c.id,c.revision,f)?{return Err(project::bad("Personagem mudou; atualização rejeitada"));}Ok(())})
+    }
+    fn demo(&mut self){let slot=self.model_slot;self.commit(|l,s|{let mut m=demo_model(s)?;m.slot=slot;l.publish_model(m)?;Ok(())});}
+    fn create(&mut self){let name=self.name.clone();let gender=self.gender.clone();let slot=self.model_slot;
+        self.commit(|l,_|{let h=l.slots.get(&slot).ok_or_else(||project::bad("Crie ou importe um modelo primeiro"))?.clone();l.create(name,h,gender)?;Ok(())});
+    }
+    fn pump(&mut self,ctx:&egui::Context){
+        while let Ok(r)=self.rx.try_recv(){if r.serial==self.serial{
+            self.shown=r.serial;match r.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=&mut self.texture{t.set(im,egui::TextureOptions::LINEAR)}else{self.texture=Some(ctx.load_texture("character-preview",im,egui::TextureOptions::LINEAR));}},Err(e)=>{self.texture=None;self.status=e}}
+        }}
+        if self.submitted!=self.serial{
+            if let(Some(c),Some(s))=(self.selected(),&self.store){
+                match self.library.resolve(&c,self.frame){Ok(doc)=>{let req=RenderRequest{serial:self.serial,doc,store:s.assets.clone(),frame:0,gpu:false};if self.tx.try_send(req).is_ok(){self.submitted=self.serial;}},Err(e)=>{self.status=e.to_string();self.shown=self.serial;self.submitted=self.serial;self.texture=None;}}
+            }else{self.texture=None;self.submitted=self.serial;self.shown=self.serial;}
+        }
+        if self.shown!=self.serial{ctx.request_repaint_after(Duration::from_millis(16));}
+    }
+    pub fn show(&mut self,ctx:&egui::Context,area:usize){
+        if self.motion_play&&self.shown==self.serial{let f=(self.motion_start.elapsed().as_secs_f64()*30.)as u32;if f!=self.frame{self.frame=f;self.refresh();}ctx.request_repaint_after(Duration::from_millis(33));}
+        self.pump(ctx);
+        egui::TopBottomPanel::bottom("character-status").show(ctx,|ui|{ui.horizontal(|ui|{ui.label(&self.status);if ui.button("Abrir biblioteca").clicked(){if let Some(p)=rfd::FileDialog::new().pick_folder(){self.open(p);}}});});
+        if area==7{self.fabricator(ctx);}else{
+            egui::SidePanel::left("roster").exact_width(218.).show(ctx,|ui|{
+                ui.heading("Sua coleção");ui.text_edit_singleline(&mut self.query);
+                ui.horizontal(|ui|{ui.label("Modelo");ui.add(egui::DragValue::new(&mut self.model_slot).range(1..=10));});
+                ui.text_edit_singleline(&mut self.name);
+                ui.horizontal(|ui|{ui.selectable_value(&mut self.gender,"female".into(),"Feminino");ui.selectable_value(&mut self.gender,"male".into(),"Masculino");});
+                if ui.button("+ Novo personagem").clicked(){self.create();}
+                ui.separator();
+                let list=self.library.characters.values().filter(|c|!c.archived&&c.name.to_lowercase().contains(&self.query.to_lowercase())).cloned().collect::<Vec<_>>();
+                egui::ScrollArea::vertical().show(ui,|ui|for c in list{if ui.selectable_label(self.library.selected.as_ref()==Some(&c.id),format!("{} • {}",c.name,if c.gender=="female"{"Feminino"}else{"Masculino"})).clicked(){self.commit(|l,_|{l.selected=Some(c.id);Ok(())});}});
+            });
+            egui::SidePanel::right("character-modules").exact_width(352.).show(ctx,|ui|{
+                ui.heading("Personalização");
+                egui::Grid::new("customizer-tabs").num_columns(3).spacing([7.,7.]).show(ui,|ui|{for(i,tab)in TABS.iter().enumerate(){
+                    let fill=if self.tab==i{Color32::WHITE}else{Color32::from_rgb(173,52,127)};
+                    if ui.add_sized([100.,70.],egui::Button::new(RichText::new(*tab).strong().color(if self.tab==i{Color32::from_rgb(150,51,110)}else{Color32::WHITE})).fill(fill)).clicked(){self.tab=i;}if i%3==2{ui.end_row();}
+                }});
+                let Some(c)=self.selected()else{ui.label("Crie um personagem para começar.");return};
+                let Some(m)=self.library.models.get(&c.model).cloned()else{return};
+                egui::ScrollArea::vertical().show(ui,|ui|{
+                    match self.tab{
+                        0=>{ui.label(format!("Modelo: {} • revisão fixada",m.name));ui.label("Pose");if ui.selectable_label(c.pose.is_none(),"Base").clicked(){self.edit(&c,|c|c.pose=None);}
+                            for (slot,p) in &m.poses{if ui.selectable_label(c.pose==Some(*slot),format!("{slot:02} • {}",p.name)).clicked(){self.edit(&c,|c|c.pose=Some(*slot));}}}
+                        1=>{for(i,(label,min,max))in [("Escala",50,150),("Cabeça",60,150),("Largura cabeça",60,140),("Altura cabeça",60,140),("Largura",60,140),("Altura",60,140)].into_iter().enumerate(){
+                            let mut v=c.proportions[i];ui.horizontal(|ui|{if ui.add(egui::Slider::new(&mut v,min..=max).text(label).suffix("%")).changed(){self.edit(&c,|c|c.proportions[i]=v);}else if ui.button("100").clicked(){self.edit(&c,|c|c.proportions[i]=100);}});
+                        }
+                        self.bone_controls(ui,&c,&m);}
+                        2=>{ui.label("Cabelo · Olhos · Rosto · Extras · Ajustar");self.equipment(ui,&c,&["backHair","rearHair","ponytail","frontHair","ahoge","olhos","rosto","extras"]);}
+                        3=>{ui.label("Roupas — componente experimental");self.equipment(ui,&c,&["roupa"]);}
+                        4=>{self.bone_controls(ui,&c,&m);}
+                        _=>{ui.label(&c.id);ui.text_edit_singleline(&mut self.name);if ui.button("Salvar nome").clicked(){let n=self.name.clone();self.edit(&c,|c|c.name=n);}
+                            if ui.button("Arquivar personagem").clicked()&&rfd::MessageDialog::new().set_title("Arquivar").set_description("Remover da coleção ativa? O histórico e as referências serão preservados.").set_buttons(rfd::MessageButtons::YesNo).show()==rfd::MessageDialogResult::Yes{self.commit(|l,_|l.archive(&c.id));}}
+                    }
+                });
+            });
+            egui::CentralPanel::default().show(ctx,|ui|{
+                ui.heading(self.selected().map(|c|c.name).unwrap_or_else(||"Crie um personagem".into()));self.preview(ui);
+                if let Some(c)=self.selected(){ui.horizontal(|ui|{if ui.button(if self.motion_play{"Pausar"}else{"Animar"}).clicked(){self.motion_play=!self.motion_play;self.motion_start=Instant::now();}
+                    let mut f=self.frame.min(c.motion.as_ref().map_or(1,|m|m.frames-1));if ui.add(egui::Slider::new(&mut f,0..=c.motion.as_ref().map_or(1,|m|m.frames-1)).text("Quadro")).changed(){self.frame=f;self.refresh();}
+                });}
+            });
+        }
+        if self.smoke{
+            if self.smoke_phase==0{self.demo();self.create();let c=self.selected().expect("smoke character");self.edit(&c,|c|c.proportions[1]=120);self.smoke_phase=1;ctx.request_repaint();}
+            else if self.shown==self.serial&&self.texture.is_some(){let(s,_,_)=self.store.as_ref().unwrap().load().unwrap();assert_eq!(s,self.library);assert_eq!(s.characters.values().next().unwrap().proportions[1],120);std::fs::write(self.store.as_ref().unwrap().assets.root.join("character-smoke.ok"),"saved and rendered").unwrap();ctx.send_viewport_cmd(egui::ViewportCommand::Close);}
+        }
+    }
+    fn preview(&self,ui:&mut egui::Ui){
+        if let Some(t)=&self.texture{let w=ui.available_width().min((ui.available_height()-80.).max(100.)*16./9.);ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));}else{ui.label("Prévia do personagem");}
+    }
+    fn equipment(&mut self,ui:&mut egui::Ui,c:&Character,cats:&[&str]){
+        for cat in cats{ui.collapsing(*cat,|ui|{
+            if ui.selectable_label(!c.equipped.contains_key(*cat),"Nenhum").clicked(){self.edit(c,|c|{c.equipped.remove(*cat);});}
+            let choices=self.library.components.iter().filter(|(_,a)|a.category==*cat&&a.model==c.model).map(|(h,a)|(h.clone(),a.name.clone())).collect::<Vec<_>>();
+            for (h,name)in choices{if ui.selectable_label(c.equipped.get(*cat)==Some(&h),name).clicked(){self.edit(c,|c|{c.equipped.insert((*cat).into(),h);});}}
+        });}
+    }
+    fn bone_controls(&mut self,ui:&mut egui::Ui,c:&Character,m:&Model){
+        self.bone=self.bone.min(m.bones.len().saturating_sub(1));let Some(b)=m.bones.get(self.bone)else{return};
+        egui::ComboBox::from_id_salt("bone").selected_text(&b.name).show_ui(ui,|ui|for(i,b)in m.bones.iter().enumerate(){ui.selectable_value(&mut self.bone,i,&b.name);});
+        let b=&m.bones[self.bone];let mut o=c.overrides.get(&b.id).cloned().unwrap_or_default();let mut t=o.transform.clone().unwrap_or_else(||m.poses.get(&c.pose.unwrap_or(0)).and_then(|p|p.transforms.get(&b.id)).unwrap_or(&b.transform).clone());
+        let mut changed=ui.add(egui::DragValue::new(&mut t.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut t.y).prefix("Y ")).changed();changed|=ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação ")).changed();
+        if changed{o.transform=Some(t);}changed|=ui.checkbox(&mut o.hidden,"Ocultar").changed();changed|=ui.add(egui::Slider::new(&mut o.opacity,0..=255).text("Opacidade")).changed();
+        if changed{let id=b.id.clone();self.edit(c,|c|{c.overrides.insert(id,o);});}
+        if ui.button("Restaurar parte").clicked(){self.edit(c,|c|{c.overrides.remove(&b.id);});}
+    }
+    fn fabricator(&mut self,ctx:&egui::Context){
+        egui::TopBottomPanel::top("fabricator-tabs").show(ctx,|ui|{ui.horizontal_wrapped(|ui|{for(i,n)in FAB.iter().enumerate(){ui.selectable_value(&mut self.fab,i,*n);}});});
+        egui::SidePanel::left("fabricator-model").exact_width(218.).show(ctx,|ui|{
+            ui.heading("Modelos Dev");ui.add(egui::DragValue::new(&mut self.model_slot).range(1..=10).prefix("Slot "));
+            if ui.button("Modelo sintético").clicked(){self.demo();}
+            if ui.button("Importar JSON com imagens").clicked(){if let Some(p)=rfd::FileDialog::new().add_filter("JSON",&["json"]).pick_file(){self.commit(|l,s|{l.publish_model(import_model(&p,s)?)?;Ok(())});}}
+            for(slot,h)in &self.library.slots{if let Some(m)=self.library.models.get(h){ui.selectable_value(&mut self.model_slot,*slot,format!("{slot:02} • {}",m.name));}}
+            ui.label("Publicações criam novas revisões; personagens existentes mantêm sua fonte.");
+        });
+        egui::CentralPanel::default().show(ctx,|ui|{
+            ui.heading(FAB[self.fab]);
+            let Some(h)=self.library.slots.get(&self.model_slot).cloned()else{ui.label("Selecione um slot com modelo.");return};
+            let mut m=self.library.models[&h].clone();self.bone=self.bone.min(m.bones.len().saturating_sub(1));let Some(b)=m.bones.get(self.bone).cloned()else{return};
+            egui::ComboBox::from_id_salt("fabricator-bone").selected_text(&b.name).show_ui(ui,|ui|for(i,b)in m.bones.iter().enumerate(){ui.selectable_value(&mut self.bone,i,&b.name);});
+            let b=m.bones[self.bone].clone();let mut t=b.transform.clone();
+            match self.fab{
+                0|11=>{ui.text_edit_singleline(&mut m.name);ui.add(egui::DragValue::new(&mut t.x).prefix("X "));ui.add(egui::DragValue::new(&mut t.y).prefix("Y "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação "));m.bones[self.bone].transform=t;if ui.button("Publicar revisão").clicked(){self.commit(|l,_|{l.publish_model(m)?;Ok(())});}}
+                1=>{ui.add(egui::DragValue::new(&mut self.pose_slot).range(1..=12).prefix("Pose "));ui.add(egui::DragValue::new(&mut t.rotation).prefix("Rotação da parte "));
+                    if ui.button("Publicar pose").clicked(){let p=m.poses.entry(self.pose_slot).or_insert(Pose{name:format!("Pose {}",self.pose_slot),transforms:Default::default()});p.transforms.insert(b.id,t);self.commit(|l,_|{l.publish_model(m)?;Ok(())});}}
+                2|3|4|7|8=>{ui.label("Importação individual PNG/JPEG/WebP • âncora na parte selecionada");ui.text_edit_singleline(&mut self.component_name);
+                    egui::ComboBox::from_id_salt("component-category").selected_text(&self.component_category).show_ui(ui,|ui|for cat in ["roupa","olhos","rosto","extras","backHair","rearHair","ponytail","frontHair","ahoge"]{ui.selectable_value(&mut self.component_category,cat.into(),cat);});
+                    ui.add(egui::DragValue::new(&mut self.component_x).prefix("X "));ui.add(egui::DragValue::new(&mut self.component_y).prefix("Y "));ui.add(egui::DragValue::new(&mut self.component_w).range(1.0..=4096.0).prefix("Largura "));ui.add(egui::DragValue::new(&mut self.component_h).range(1.0..=4096.0).prefix("Altura "));
+                    if ui.button("Importar e publicar componente").clicked(){if let Some(path)=rfd::FileDialog::new().add_filter("Imagem",&["png","jpg","jpeg","webp"]).pick_file(){
+                        let(name,category,x,y,w,hh)=(self.component_name.clone(),self.component_category.clone(),self.component_x,self.component_y,self.component_w,self.component_h);
+                        self.commit(|l,s|{let bytes=project::read_bounded(&path,project::MAX_ASSET)?;project::decode(&bytes)?;let image=s.put(&bytes)?;l.publish_component(Component{name,category,model:h,bone:b.id,image,rect:[-w/2.,-hh/2.,w,hh],layer:10,transform:Transform{x,y,..Default::default()}})?;Ok(())});
+                    }}
+                }
+                5|6|9|10=>{ui.label("Animação local experimental, sem deformação de malha ou presets faciais completos.");
+                    if let Some(c)=self.selected().filter(|c|c.model==h){let mut raised=t.clone();ui.add(egui::DragValue::new(&mut raised.rotation).prefix("Rotação no quadro 30 "));if ui.button("Criar animação 60 quadros").clicked(){self.edit(&c,|c|{c.motion=Some(Motion{frames:60,channels:std::collections::BTreeMap::from([(b.id,vec![MotionKey{frame:0,transform:t.clone()},MotionKey{frame:30,transform:raised},MotionKey{frame:59,transform:t}])])});});}}else{ui.label("Selecione um personagem da revisão atual para animar.");}}
+                _=>{}
+            }
+            ui.separator();self.preview(ui);
+            for w in &self.library.models[&h].warnings{ui.label(w);}
+        });
+    }
+}

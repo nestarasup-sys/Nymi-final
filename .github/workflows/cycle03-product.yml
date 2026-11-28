@@ -1,4 +1,4 @@
-name: Cycle 03 Windows product
+name: Windows product and character ecosystem
 on:
   push:
     paths: ['product/**','fixtures/editor-v6-subset*.json','studio/alpha/**','platform-win/**','render-rs/**','.github/workflows/cycle03-product.yml']
@@ -61,13 +61,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $check
           if ($check -notmatch "revision=3 ") { throw "GUI did not persist smoke edit/undo/redo" }
+      - name: Character creation GUI smoke
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory character-smoke | Out-Null
+          $exe = Resolve-Path 'studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe'
+          $p = Start-Process -FilePath $exe -ArgumentList @('character-smoke','--character-smoke') -PassThru
+          if (-not $p.WaitForExit(60000)) { Stop-Process -Id $p.Id -Force; throw 'Character GUI smoke timeout' }
+          if ($p.ExitCode -ne 0 -or -not (Test-Path character-smoke/character-smoke.ok)) { throw 'Character GUI smoke failed' }
+          Get-Content character-smoke/character-smoke.ok
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: nymi-alpha01-windows
+          name: nymi-alpha02-windows
           path: |
             studio/alpha/target/x86_64-pc-windows-msvc/release/nymi-alpha.exe
             studio/alpha/Cargo.lock
             product/Cargo.lock
             smoke-project/
+            character-smoke/
             studio/alpha/README.md
