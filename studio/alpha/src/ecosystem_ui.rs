@@ -1,4 +1,4 @@
-use eframe::egui;
+use eframe::egui::{self,RichText};
 use nymi_project::{self as project,characters::Library,ecosystem::*};
 use std::path::PathBuf;
 use super::{renderer,RenderRequest,RenderResult};
@@ -6,10 +6,10 @@ use std::sync::mpsc::{SyncSender,Receiver};
 pub struct EcosystemUi{
     store:Option<WorkspaceStore>,w:Workspace,head:Option<String>,status:String,script:Option<String>,scene:Option<String>,video:Option<String>,sheet:Option<String>,title:String,query:String,section:usize,
     script_draft:Option<Script>,sheet_draft:Option<Sheet>,video_draft:Option<Video>,scene_draft:Option<SceneDoc>,view_sheets:bool,config:bool,script_open:bool,kind:String,
-    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>, media_tools:Option<PathBuf>, media_frame:u32, media_result:Option<Receiver<(PathBuf,String,Result<(u32,Vec<u8>),String>)>>, media_texture:Option<egui::TextureHandle>,backup_result:Option<Receiver<Result<String,String>>>,
+    tx:SyncSender<RenderRequest>,rx:Receiver<RenderResult>,serial:u64,submitted:u64,shown:u64,texture:Option<egui::TextureHandle>, media_tools:Option<PathBuf>, media_frame:u32, media_result:Option<Receiver<(PathBuf,String,Result<(u32,Vec<u8>),String>)>>, media_texture:Option<egui::TextureHandle>,backup_result:Option<Receiver<Result<String,String>>>,studio_actor:Option<String>,studio_tool:usize,
 }
 impl EcosystemUi{
-    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,config:false,script_open:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None,backup_result:None}}
+    pub fn new()->Self{let(tx,rx)=renderer();Self{store:None,w:Workspace::default(),head:None,status:"Biblioteca não aberta".into(),script:None,scene:None,video:None,sheet:None,title:String::new(),query:String::new(),section:0,script_draft:None,sheet_draft:None,video_draft:None,scene_draft:None,view_sheets:false,config:false,script_open:false,kind:"background".into(),tx,rx,serial:1,submitted:0,shown:0,texture:None,media_tools:None,media_frame:0,media_result:None,media_texture:None,backup_result:None,studio_actor:None,studio_tool:0}}
     pub fn ensure(&mut self,root:&std::path::Path,l:&Library){
         if self.store.as_ref().is_some_and(|s|s.assets.root==root){return;}
         let result=(||->project::Result<_>{let s=WorkspaceStore::open(root.to_owned())?;let(w,h,n)=s.load(l)?;Ok((s,w,h,n))})();
@@ -182,30 +182,76 @@ impl EcosystemUi{
         egui::TopBottomPanel::top("studio-header").show(ctx,|ui|{ui.horizontal(|ui|{ui.heading("Studio");ui.text_edit_singleline(&mut self.title);if ui.button("+ Novo Studio").clicked()&&self.flush(l){let title=self.title.clone();let mut id=String::new();if self.commit(l,|w,_|{id=w.create_scene(title)?;Ok(())}){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.refresh();}}
             if ui.button("Print PNG").clicked()&&self.flush(l){if let(Some(id),Some(s))=(self.scene.as_ref(),self.store.as_ref()){if let Some(path)=rfd::FileDialog::new().set_file_name("studio.png").save_file(){self.status=match print_scene(&self.w,id,&s.assets,&path){Ok(())=>"PNG salvo".into(),Err(e)=>e.to_string()};}}}
         });});
-        egui::SidePanel::left("studio-projects").exact_width(200.).show(ctx,|ui|{
-            ui.heading("Projetos");let rows=self.w.scenes.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
-            for(id,title)in rows{if ui.selectable_label(self.scene.as_ref()==Some(&id),title).clicked()&&self.flush(l){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.refresh();}}
-            if let Some(id)=self.scene.clone(){ui.separator();ui.heading("Elenco");for c in l.characters.values().filter(|c|!c.archived){if ui.button(format!("+ {}",c.name)).clicked()&&self.flush(l){if self.commit(l,|w,s|{w.add_actor_baked(&id,l,&c.id,s)?;Ok(())}){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
-                ui.separator();ui.heading("Objetos");let images=self.w.images.values().filter(|a|a.kind=="object").cloned().collect::<Vec<_>>();for a in images{if ui.button(&a.name).clicked()&&self.flush(l){if self.commit(l,|w,_|add_object(w,&id,&a.id)){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
-            }
-        });
-        egui::SidePanel::right("studio-inspector").exact_width(276.).show(ctx,|ui|{
-            ui.heading("Editor • Custom • Presets");let mut changed=false;
-            if let Some(s)=self.scene_draft.as_mut(){ui.text_edit_singleline(&mut s.title);let mut c=egui::Color32::from_rgba_unmultiplied(s.background as u8,(s.background>>8)as u8,(s.background>>16)as u8,255);if ui.color_edit_button_srgba(&mut c).changed(){s.background=u32::from_le_bytes(c.to_array());changed=true;}
+        egui::SidePanel::left("studio-tools").exact_width(276.).show(ctx,|ui|{
+            ui.horizontal(|ui|{ui.label(RichText::new("Studio").strong());if ui.button("Salvar").clicked(){self.flush(l);}});
+            egui::ComboBox::from_id_salt("studio-project-list").selected_text(self.scene.as_ref().and_then(|id|self.w.scenes.get(id)).map_or("Selecionar projeto",|s|s.title.as_str())).show_ui(ui,|ui|{
+                let rows=self.w.scenes.values().map(|s|(s.id.clone(),s.title.clone())).collect::<Vec<_>>();
+                for(id,title)in rows{if ui.selectable_label(self.scene.as_ref()==Some(&id),title).clicked()&&self.flush(l){self.scene=Some(id.clone());self.scene_draft=self.w.scenes.get(&id).cloned();self.studio_actor=None;self.refresh();}}
+            });
+            ui.add_space(10.);
+            egui::Grid::new("studio-tools-grid").num_columns(2).spacing([8.,8.]).show(ui,|ui|{
+                for(i,name)in ["FUNDO","OBJETOS","NARRADOR","FALA","PENSAMENTO"].iter().enumerate(){
+                    let fill=if self.studio_tool==i+1{egui::Color32::from_rgb(251,221,234)}else{egui::Color32::from_rgb(255,249,252)};
+                    if ui.add_sized([120.,70.],egui::Button::new(egui::RichText::new(*name).strong().color(egui::Color32::from_rgb(139,64,96))).fill(fill).corner_radius(12).stroke(egui::Stroke::new(1.,egui::Color32::from_rgb(241,173,199)))).clicked(){
+                        self.studio_tool=i+1;
+                        if i>=2{if let Some(s)=self.scene_draft.as_mut(){let mut n=s.captions.len()+1;while s.captions.iter().any(|c|c.id==format!("caption-{n}")){n+=1;}
+                            let kind=["narrador","fala","pensamento"][i-2];s.captions.push(Caption{id:format!("caption-{n}"),kind:kind.into(),text:"Texto".into(),english:String::new(),character_id:None,x:960.,y:if i==2{160.}else{920.},width:800.,height:150.});self.refresh();}}
+                    }if i%2==1{ui.end_row();}
+                }
+            });
+            ui.separator();
+            let mut changed=false;
+            if self.studio_tool==1{if let Some(s)=self.scene_draft.as_mut(){
+                let mut c=egui::Color32::from_rgba_unmultiplied(s.background as u8,(s.background>>8)as u8,(s.background>>16)as u8,255);if ui.color_edit_button_srgba(&mut c).changed(){s.background=u32::from_le_bytes(c.to_array());changed=true;}
                 egui::ComboBox::from_id_salt("studio-bg").selected_text(s.background_asset.as_ref().and_then(|id|self.w.images.get(id)).map_or("Cor de fundo",|a|a.name.as_str())).show_ui(ui,|ui|{changed|=ui.selectable_value(&mut s.background_asset,None,"Cor de fundo").changed();for a in self.w.images.values().filter(|a|a.kind=="background"){changed|=ui.selectable_value(&mut s.background_asset,Some(a.id.clone()),&a.name).changed();}});
-                egui::ScrollArea::vertical().show(ui,|ui|{
-                    let mut remove=None;for(i,a)in s.actors.iter_mut().enumerate(){ui.collapsing(format!("{} • {}",l.characters.get(&a.link.character_id).map_or("Personagem",|c|c.name.as_str()),a.id),|ui|{
-                        changed|=ui.add(egui::DragValue::new(&mut a.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut a.y).prefix("Y ")).changed();changed|=ui.add(egui::Slider::new(&mut a.scale,0.1..=3.).text("Escala")).changed();changed|=ui.checkbox(&mut a.flip,"Espelhar").changed();if ui.button("Remover").clicked(){remove=Some(i);}
-                    });}if let Some(i)=remove{s.actors.remove(i);changed=true;}
-                    for p in &mut s.objects{ui.collapsing(&p.name,|ui|{if let Some(k)=p.keys.first_mut(){changed|=ui.add(egui::DragValue::new(&mut k.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.y).prefix("Y ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.rotation).prefix("Rotação ")).changed();}});}
-                    if ui.button("+ Texto / narrador").clicked(){let n=s.captions.len()+1;s.captions.push(Caption{id:format!("caption-{n}"),kind:"narrador".into(),text:"Texto".into(),english:String::new(),character_id:None,x:960.,y:160.,width:400.,height:90.});changed=true;}
-                    for c in &mut s.captions{changed|=ui.text_edit_multiline(&mut c.text).changed();ui.label("English");changed|=ui.text_edit_multiline(&mut c.english).changed();changed|=ui.selectable_value(&mut c.kind,"narrador".into(),"Narrador").changed();changed|=ui.selectable_value(&mut c.kind,"fala".into(),"Fala").changed();changed|=ui.selectable_value(&mut c.kind,"pensamento".into(),"Pensamento").changed();for (label,value) in [("X",&mut c.x),("Y",&mut c.y),("Largura",&mut c.width),("Altura",&mut c.height)]{changed|=ui.add(egui::DragValue::new(value).prefix(label)).changed();}}
-                });
-            }
+            }}
+            if self.studio_tool==2{if let Some(id)=self.scene.clone(){
+                let images=self.w.images.values().filter(|a|a.kind=="object").cloned().collect::<Vec<_>>();for a in images{if ui.button(format!("+ {}",a.name)).clicked()&&self.flush(l){if self.commit(l,|w,_|add_object(w,&id,&a.id)){self.scene_draft=self.w.scenes.get(&id).cloned();}}}
+                if let Some(s)=self.scene_draft.as_mut(){for p in &mut s.objects{ui.collapsing(&p.name,|ui|{if let Some(k)=p.keys.first_mut(){changed|=ui.add(egui::DragValue::new(&mut k.x).prefix("X ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.y).prefix("Y ")).changed();changed|=ui.add(egui::DragValue::new(&mut k.rotation).prefix("Rotação ")).changed();}});}}
+            }}
+            if self.studio_tool>=3{if let Some(s)=self.scene_draft.as_mut(){egui::ScrollArea::vertical().show(ui,|ui|{
+                let mut remove=None;for(i,c)in s.captions.iter_mut().enumerate(){ui.group(|ui|{
+                    ui.horizontal(|ui|{ui.label(&c.kind);if ui.button("×").clicked(){remove=Some(i);}});
+                    changed|=ui.text_edit_multiline(&mut c.text).changed();ui.label("English");changed|=ui.text_edit_multiline(&mut c.english).changed();
+                    for (label,value) in [("X",&mut c.x),("Y",&mut c.y),("Largura",&mut c.width),("Altura",&mut c.height)]{changed|=ui.add(egui::DragValue::new(value).prefix(label)).changed();}
+                });}if let Some(i)=remove{s.captions.remove(i);changed=true;}
+            });}}
             if changed{self.refresh();}
         });
+        egui::SidePanel::right("studio-roster").exact_width(276.).show(ctx,|ui|{
+            let count=self.scene_draft.as_ref().map_or(0,|s|s.actors.len());
+            ui.horizontal(|ui|{ui.heading("Elenco");ui.label(format!("{count} na cena"));});
+            if let Some(id)=self.scene.clone(){ui.collapsing("+ Adicionar",|ui|for c in l.characters.values().filter(|c|!c.archived){if ui.button(&c.name).clicked()&&self.flush(l){let mut actor=String::new();if self.commit(l,|w,s|{actor=w.add_actor_baked(&id,l,&c.id,s)?;Ok(())}){self.scene_draft=self.w.scenes.get(&id).cloned();self.studio_actor=Some(actor);}}});}
+            ui.separator();ui.label("NA CENA");
+            let rows=self.scene_draft.as_ref().map(|s|s.actors.iter().map(|a|(a.id.clone(),a.link.character_id.clone())).collect::<Vec<_>>()).unwrap_or_default();
+            let mut remove=None;for(id,character)in rows{ui.horizontal(|ui|{
+                if ui.selectable_label(self.studio_actor.as_ref()==Some(&id),l.characters.get(&character).map_or("Personagem",|c|c.name.as_str())).clicked(){self.studio_actor=Some(id.clone());}
+                if ui.button("×").clicked(){remove=Some(id);}
+            });}if let Some(id)=remove{if let Some(s)=self.scene_draft.as_mut(){s.actors.retain(|a|a.id!=id);}if self.studio_actor.as_ref()==Some(&id){self.studio_actor=None;}self.refresh();}
+        });
         self.pump_scene(ctx);
-        egui::CentralPanel::default().show(ctx,|ui|{if let Some(t)=&self.texture{let w=ui.available_width().min(ui.available_height()*16./9.);let r=ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));let _=r;}else{ui.label("Prévia Studio");}});
+        let mut preview_rect=None;
+        egui::CentralPanel::default().show(ctx,|ui|{if let Some(t)=&self.texture{
+            let w=ui.available_width().min(ui.available_height()*16./9.).max(80.);ui.add_space(12.);let r=ui.add(egui::Image::new((t.id(),egui::vec2(w,w*9./16.))));preview_rect=Some(r.rect);
+        }else{ui.label("Prévia Studio");}});
+        if let(Some(rect),Some(id))=(preview_rect,self.studio_actor.clone()){
+            let mut changed=false;
+            let mut close=false;
+            if let Some(a)=self.scene_draft.as_mut().and_then(|s|s.actors.iter_mut().find(|a|a.id==id)){
+                egui::Area::new(egui::Id::new("studio-overlay-inspector")).fixed_pos(egui::pos2((rect.right()-194.).max(rect.left()),rect.top()+4.)).order(egui::Order::Foreground).show(ctx,|ui|{
+                    egui::Frame::new().fill(egui::Color32::from_rgb(255,249,252)).corner_radius(8).inner_margin(6).stroke(egui::Stroke::new(1.,egui::Color32::from_rgb(238,218,231))).show(ui,|ui|{
+                        ui.set_width(180.);ui.horizontal(|ui|{ui.label(egui::RichText::new("Editor").strong());ui.label("Custom");if ui.button("×").clicked(){close=true;}});
+                        ui.label("Presets");ui.label(l.characters.get(&a.link.character_id).map_or("Personagem",|c|c.name.as_str()));
+                        egui::ScrollArea::vertical().max_height((rect.height()-58.).max(65.)).show(ui,|ui|{
+                            changed|=ui.add(egui::Slider::new(&mut a.x,-960.0..=960.).text("X")).changed();
+                            changed|=ui.add(egui::Slider::new(&mut a.y,-540.0..=540.).text("Y")).changed();
+                            changed|=ui.add(egui::Slider::new(&mut a.scale,0.1..=3.).text("Scale")).changed();
+                            changed|=ui.checkbox(&mut a.flip,"Espelhar").changed();
+                        });
+                    });
+                });
+            }if changed{self.refresh();}if close{self.studio_actor=None;}
+        }
     }
     fn pump_scene(&mut self,ctx:&egui::Context){
         while let Ok(r)=self.rx.try_recv(){if r.serial==self.serial{self.shown=r.serial;match r.pixels{Ok(b)=>{let im=egui::ColorImage::from_rgba_premultiplied([1920,1080],&b);if let Some(t)=&mut self.texture{t.set(im,egui::TextureOptions::LINEAR)}else{self.texture=Some(ctx.load_texture("studio-scene",im,egui::TextureOptions::LINEAR));}},Err(e)=>self.status=e}}}
