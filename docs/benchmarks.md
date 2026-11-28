@@ -38,3 +38,6 @@ Usar perfil [legacy-turbo.json](../benchmarks/profiles/legacy-turbo.json); compo
 
 ## Ciclo 02
 [Comparação otimizada](../benchmarks/results/cycle02-engine-first.json) e [rig/mídia/UI](../benchmarks/results/cycle02-rig-media-ui.json). 1080p C++/Rust 0,487171/0,453124 s e pico 11600/11228 KiB; 4K 0,421509/0,384523 s, pico 35952/35512 KiB. NMP1 hashes iguais, software Vulkan também Full HD. NMP2 60 frames 320x240 CPU/software GPU idênticos. Mídia 24->30 FPS, 48 kHz, 4 frames de preview iguais antes do encode, repetição e cancelamento verificados; não comparar a Turbo. Falhas iniciais de determinismo registradas. Baseline Windows 200s pendente (fixture exata ausente e harness sintético bloqueado). Hardware GPU/VRAM e latência UI real não medidos. Ver docs/cycle-02.md.
+
+## Mudança de alvo
+Não executar 4K nem Linux como gate de produto; dados anteriores são históricos. [Resultados pareados finais](../benchmarks/results/cycle02-paired-final.json) e [perfil Windows Full HD](target-hardware.md). [Qualificação física](../tools/windows/README.md). Medir no mesmo RX7600/4600G, sem misturar hosted CI com máquina real.

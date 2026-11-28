@@ -7,3 +7,6 @@ Legado Windows: 584/586 testes, dois identificados; bundles, runtime, SQLite e F
 
 ## Continuidade
 Aguardar aprovação de [Ciclo 03](cycle-03-proposed.md). Verificar runs pendentes antes de afirmar sucesso. Priorizar importação de subset real, núcleo de documento e editor Windows, paridade e GPU física quando disponível. Os cinco passos novos exigem autorização de conjunto, não de subtarefas.
+
+## Preparação autorizada antes do Ciclo 03
+Novo alvo Windows 11 x64/Ryzen 4600G/RX7600/16 GiB/SATA/1080p; nenhuma nova qualificação Linux ou 4K. DX12 prioritário com Vulkan comparador e seleção estrita RX7600, probe DXGI 64-bit, helpers de orçamento/worker (ainda não ligados a cache/scheduler), qualificação física local sem upload. Workflows históricos arquivados; CI Windows. Resultado pareado Ciclo 02 concluído: Full HD buffer antigo/novo 0,770483/0,576822 s; GPU software naïve/tiled 5,680372/1,201938 s, mesmo hash. Não representa GPU física. Inventário 1725 caminhos e scanner ZIP 1739; matriz seed 60 famílias (43 não implementadas, 17 parciais, 0 paridade validada). [Prompt Codex](parity/codex-inventory-prompt.md) complementar, nenhuma obrigação de esperar. [Perfil](target-hardware.md), [ADR](adr/0006-windows-rx7600.md), [roadmap 03–07](cycles-03-07.md). Aguardar aprovação do Ciclo 03 revisado. Relatar resultados de CI e limites no relatório de preparação.

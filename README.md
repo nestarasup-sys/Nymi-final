@@ -32,3 +32,6 @@ Comandos acima para Linux single-config; no Windows use o executável build/Rele
 Trabalhar por ciclos de cinco passos aprovados, com autonomia nas subtarefas. Registrar resultados, commits, limites, testes e próximos cinco para aprovação. Não declarar desempenho sem medições comparáveis; não migrar dados reais in-place. Preservar contratos funcionais, não restrições tecnológicas.
 
 - [NMP2](contracts/NMP2.md) · [mídia](media/README.md) · [protótipos de interface](studio/README.md) · [ADR 0005](docs/adr/0005-rig-ui.md).
+
+## Alvo exclusivo e próximos ciclos
+Windows 11 x64, Ryzen 5 4600G, RX 7600 8 GiB, 16 GiB RAM, SSD SATA. Full HD 1920x1080, 30 FPS padrão/24 legado; sem 4K ou portabilidade como gate. [Perfil](docs/target-hardware.md), [ADR 0006](docs/adr/0006-windows-rx7600.md), [matriz](docs/parity/README.md), [planejamento 03–07](docs/cycles-03-07.md), [qualificação local](tools/windows/README.md). Exemplos históricos acima podem conter Linux, não são alvo de manutenção. CI atual Windows. Não há medição na RX7600 até teste físico. 

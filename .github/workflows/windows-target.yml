@@ -21,9 +21,11 @@ jobs:
           python tools/verify_reference.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Push-Location tools
-          python -m unittest -v test_legacy_inventory test_prepare_reference test_import_snapshot test_reference_audit
+          python -m unittest -v test_legacy_inventory test_prepare_reference test_import_snapshot test_reference_audit test_check_parity
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
+          python tools/check_parity.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python tools/legacy_inventory.py --output inventory.json
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Contract tests
@@ -33,7 +35,12 @@ jobs:
         run: |
           cmake -S core -B build -A x64
           cmake --build build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ctest --test-dir build -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $probe = & build/Release/nymi_dxgi_probe.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $probe | ConvertFrom-Json | Out-Null
       - name: Rust CPU and DX12/Vulkan compile (no target GPU claimed)
         run: |
           cargo test --locked --manifest-path render-rs/Cargo.toml --target x86_64-pc-windows-msvc
